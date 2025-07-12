@@ -1,0 +1,66 @@
+mod link_module;
+
+use crate::link_module::link_verification;
+use std::{env, error::Error, sync::Arc};
+use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
+use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
+use twilight_http::Client as HttpClient;
+use twilight_model::id::Id;
+use twilight_model::id::marker::ChannelMarker;
+
+const PREFIX: char = '~';
+const ADD_LINKS: Id<ChannelMarker> = Id::new(1390113377300381787);
+
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+    dotenv::dotenv().ok();
+    tracing_subscriber::fmt::init();
+
+    let token = env::var("DISCORD_TOKEN")?;
+
+    let mut shard = Shard::new(
+        ShardId::ONE,
+        token.clone(),
+        Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT,
+    );
+
+    let http = Arc::new(HttpClient::new(token));
+
+    let cache = DefaultInMemoryCache::builder()
+        .resource_types(ResourceType::MESSAGE)
+        .build();
+
+    while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
+        let Ok(event) = item else {
+            tracing::warn!(source = ?item.unwrap_err(), "error receiving event");
+
+            continue;
+        };
+
+        cache.update(&event);
+
+        tokio::spawn(handle_event(event, Arc::clone(&http)));
+    }
+
+    Ok(())
+}
+
+async fn handle_event(
+    event: Event,
+    http: Arc<HttpClient>,
+) -> Result<(), Box<dyn Error + Send + Sync>> {
+    match event {
+        Event::MessageCreate(msg) if !msg.author.bot => {
+            if msg.content.starts_with(PREFIX) {
+            } else if msg.channel_id == ADD_LINKS {
+                link_verification(msg, http).await;
+            }
+        }
+
+        _ => {}
+    }
+
+    Ok(())
+}
+
+pub async fn ember_builder() {}
