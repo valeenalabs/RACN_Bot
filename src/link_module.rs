@@ -4,13 +4,30 @@ use std::sync::Arc;
 use std::sync::{LazyLock, Mutex};
 use twilight_http::Client as HttpClient;
 use twilight_model::gateway::payload::incoming::MessageCreate;
+use twilight_model::id::Id;
+use twilight_model::user::User;
+use twilight_model::util::Timestamp;
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 
 #[derive(Debug)]
-struct WikiLink {
-
+struct WikiUrl {
+	url: String
 }
 
+#[derive(Debug)]
+struct UrlQueue {
+	url: String,
+	submitter: Id<User>,
+	date: Timestamp
+}
+
+#[derive(Debug)]
+struct RemoveSitesUrl {
+	url: String,
+	submitter: Id<User>,
+	date: Timestamp,
+	reason: String
+}
 
 static IN_QUEUE_VEC: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static IN_WIKI_VEC: Mutex<Vec<String>> = Mutex::new(Vec::new());
