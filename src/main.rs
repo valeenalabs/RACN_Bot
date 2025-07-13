@@ -1,4 +1,5 @@
 mod link_module;
+mod database;
 
 use crate::link_module::link_verification;
 use std::{env, error::Error, sync::Arc};
@@ -14,8 +15,11 @@ const ADD_LINKS: Id<ChannelMarker> = Id::new(1390113377300381787);
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenv::dotenv().ok();
-    tracing_subscriber::fmt::init();
-
+    
+	tracing_subscriber::fmt::init();
+	
+	database::start().expect("TODO: panic message");
+	
     let token = env::var("DISCORD_TOKEN")?;
 
     let mut shard = Shard::new(
