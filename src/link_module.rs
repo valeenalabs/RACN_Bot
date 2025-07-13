@@ -1,4 +1,7 @@
+use crate::database::{add_to_queue, is_in_queue, is_in_wiki};
+use crate::discord_ids::DEV_ADD_LINKS;
 use regex::Regex;
+use sqlx::{Row, SqlitePool};
 use std::string::String;
 use std::sync::Arc;
 use std::sync::{LazyLock, Mutex};
@@ -7,6 +10,9 @@ use twilight_model::gateway::payload::incoming::MessageCreate;
 use twilight_model::id::Id;
 use twilight_model::user::User;
 use twilight_model::util::Timestamp;
+use twilight_model::guild::audit_log::AuditLogChange::ChannelId;
+use twilight_model::id::AnonymizableId::Id;
+use twilight_model::id::marker::ChannelMarker;
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 
 #[derive(Debug)]
@@ -41,10 +47,60 @@ static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     ]
 });
 
-pub async fn link_verification(msg: Box<MessageCreate>, _http: Arc<HttpClient>) {
-	if !IN_QUEUE_VEC.lock().unwrap().contains(&"fmhy.net".to_string()) {
-		IN_QUEUE_VEC.lock().unwrap().push("fmhy.net".to_string());
-	}
+pub async fn link_verification(
+    msg: Box<MessageCreate>,
+    http: Arc<HttpClient>,
+    pool: Arc<SqlitePool>,
+) {
+    let valid_urls = verify_link(&msg.content);
+
+    if msg.channel_id == DEV_ADD_LINKS {}
+
+    if let Some(urls) = valid_urls {
+        let mut final_urls: Vec<String> = Vec::new();
+        let mut dupe_wiki_urls: Vec<String> = Vec::new();
+        let mut dupe_queue_urls: Vec<String> = Vec::new();
+
+        for submitted_url in urls.iter() {
+            if is_in_wiki(&pool, submitted_url).await.is_ok() {
+                dupe_wiki_urls.push(submitted_url.to_string());
+                continue;
+            }
+
+            // Check if URL is already in queue
+            if is_in_queue(&pool, submitted_url).await.is_ok() {
+                dupe_queue_urls.push(submitted_url.to_string());
+                continue;
+            }
+
+            // Add to queue and final urls
+            let user_id = msg.author.id.to_string();
+            if add_to_queue(&pool, submitted_url, Some(&user_id))
+                .await
+                .is_ok()
+            {
+                final_urls.push(submitted_url.to_string())
+            }
+        }
+    }
+}
+
+async fn add_links_process(pool: &SqlitePool) {}
+
+//
+
+/* pub async fn old_link_verification(
+    msg: Box<MessageCreate>,
+    _http: Arc<HttpClient>,
+    _pool: Arc<SqlitePool>,
+) {
+    if !IN_QUEUE_VEC
+        .lock()
+        .unwrap()
+        .contains(&"fmhy.net".to_string())
+    {
+        IN_QUEUE_VEC.lock().unwrap().push("fmhy.net".to_string());
+    }
     let valid_urls = verify_link(&msg.content);
     let mut final_urls: Vec<String> = Vec::new();
     let mut dupe_wiki_urls: Vec<String> = Vec::new();
@@ -73,22 +129,27 @@ pub async fn link_verification(msg: Box<MessageCreate>, _http: Arc<HttpClient>) 
             }
         }
     }
-    if !dupe_queue_urls.is_empty() {
-        let embed =
-            EmbedBuilder::new()
-                .title("URLs already in queues")
-                .field(EmbedFieldBuilder::new(
-                    "URLS",
-                    dupe_queue_urls.join("\n").to_string(),
-                ))
-	            .validate().expect("REASON")
-	            .build();
 
-	    _http.create_message(msg.channel_id).embeds(&vec![embed]).await.expect("TODO: panic message");
+    if !dupe_queue_urls.is_empty() {
+        let embed = EmbedBuilder::new()
+            .title("URLs already in queues")
+            .field(EmbedFieldBuilder::new(
+                "URLS",
+                dupe_queue_urls.join("\n").to_string(),
+            ))
+            .validate()
+            .expect("REASON")
+            .build();
+
+        _http
+            .create_message(msg.channel_id)
+            .embeds(&vec![embed])
+            .await
+            .expect("TODO: panic message");
     }
 
     //if !dupe_wiki_urls.is_empty() {}
-}
+}*/
 
 pub fn verify_link(url: &str) -> Option<Vec<String>> {
     if !contains_url(url) {

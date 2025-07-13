@@ -1,7 +1,10 @@
+mod database;
+mod discord_ids;
 mod link_module;
 mod database;
 
 use crate::link_module::link_verification;
+use sqlx::sqlite::SqlitePool;
 use std::{env, error::Error, sync::Arc};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
@@ -15,11 +18,8 @@ const ADD_LINKS: Id<ChannelMarker> = Id::new(1390113377300381787);
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenv::dotenv().ok();
-    
-	tracing_subscriber::fmt::init();
-	
-	database::start().expect("TODO: panic message");
-	
+    tracing_subscriber::fmt::init();
+
     let token = env::var("DISCORD_TOKEN")?;
 
     let mut shard = Shard::new(
@@ -43,7 +43,7 @@ async fn main() -> anyhow::Result<()> {
 
         cache.update(&event);
 
-        tokio::spawn(handle_event(event, Arc::clone(&http)));
+        tokio::spawn(handle_event(event, Arc::clone(&http), Arc::clone(&pool)));
     }
 
     Ok(())
@@ -52,12 +52,13 @@ async fn main() -> anyhow::Result<()> {
 async fn handle_event(
     event: Event,
     http: Arc<HttpClient>,
+    pool: Arc<SqlitePool>,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     match event {
         Event::MessageCreate(msg) if !msg.author.bot => {
             if msg.content.starts_with(PREFIX) {
             } else if msg.channel_id == ADD_LINKS {
-                link_verification(msg, http).await;
+                link_verification(msg, http, pool).await;
             }
         }
 
@@ -66,5 +67,3 @@ async fn handle_event(
 
     Ok(())
 }
-
-pub async fn ember_builder() {}
