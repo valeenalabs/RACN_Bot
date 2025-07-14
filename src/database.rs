@@ -1,12 +1,5 @@
 use crate::link_module::QueuedUrl;
-use sqlx::sqlite::SqliteRow;
-use sqlx::{Row, SqlitePool};
-use std::sync::Arc;
-use tracing_subscriber::filter::FilterExt;
-use twilight_model::gateway::presence::UserOrId;
-use twilight_model::id::Id;
-use twilight_model::user::User;
-use twilight_model::util::Timestamp;
+use sqlx::SqlitePool;
 
 /*pub async fn initialize_database(pool: &SqlitePool) -> Result<>
     // Base SQL Structure

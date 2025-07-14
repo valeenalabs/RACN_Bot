@@ -1,14 +1,26 @@
-//use crate::discord_ids::DEV_ADD_LINKS;
 use crate::database::{add_queued_url, is_in_queue};
-use crate::discord_ids::DEV_ADD_LINKS;
+#[allow(unused_imports)]
+use crate::discord_ids::*;
 use regex::Regex;
-use sqlx::{Error, SqlitePool};
+use sqlx::SqlitePool;
+use std::ptr::fn_addr_eq;
 use std::string::String;
-use std::sync::{Arc, LazyLock};
+use std::sync::LazyLock;
 use twilight_http::Client as HttpClient;
-use twilight_model::id::Id;
-use twilight_model::id::marker::UserMarker;
+use twilight_http::request::channel::reaction::RequestReactionType;
+use twilight_model::channel::message::EmojiReactionType;
+#[allow(unused_imports)]
+use twilight_model::channel::message::{
+    MessageFlags,
+    component::{ActionRow, Button, ButtonStyle, Component},
+};
+use twilight_model::gateway::payload::incoming::MessageCreate;
 use twilight_model::util::Timestamp;
+#[allow(unused_imports)]
+use twilight_util::builder::{
+    InteractionResponseDataBuilder,
+    embed::{EmbedAuthorBuilder, EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder},
+};
 
 static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     vec![
@@ -19,6 +31,7 @@ static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     ]
 });
 
+#[allow(unused)]
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct QueuedUrl {
     pub id: Option<i64>,
@@ -40,6 +53,7 @@ impl QueuedUrl {
     }
 }
 
+#[allow(unused)]
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct WikiUrl {
     pub id: Option<i64>,
@@ -57,6 +71,7 @@ impl WikiUrl {
     }
 }
 
+#[allow(unused)]
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct RemovedUrl {
     pub id: Option<i64>,
@@ -67,6 +82,7 @@ pub struct RemovedUrl {
     pub removal_type: RemovalType,
 }
 
+#[allow(unused)]
 #[derive(Debug, Clone, sqlx::Type)]
 #[sqlx(type_name = "TEXT")]
 pub enum RemovalType {
@@ -75,6 +91,7 @@ pub enum RemovalType {
     NsfwRemoved,
 }
 
+#[allow(unused)]
 impl RemovedUrl {
     pub fn new(
         url: String,
@@ -94,12 +111,11 @@ impl RemovedUrl {
 }
 
 pub async fn url_processor(
-    content: &str,
-    user_id: Id<UserMarker>,
+    msg: &MessageCreate,
     pool: &SqlitePool,
     http: &HttpClient,
 ) -> Result<ProcessingResult, UrlVerificationError> {
-    let urls = verify_link(content).ok_or(UrlVerificationError::NoValidUrls)?;
+    let urls = verify_link(&msg.content).ok_or(UrlVerificationError::NoValidUrls)?;
 
     let mut result = ProcessingResult::default();
 
@@ -109,10 +125,6 @@ pub async fn url_processor(
 
         match is_in_queue(&submitted_url, pool).await {
             Ok(true) => {
-                let _ = http
-                    .create_message(DEV_ADD_LINKS)
-                    .content("URL already in queue!")
-                    .await;
                 println!("URL already in queue: {submitted_url}");
                 result.duplicate_queue.push(submitted_url.to_string())
             }
@@ -122,29 +134,55 @@ pub async fn url_processor(
             _ => {}
         }
 
-        let queued_url = QueuedUrl::new(submitted_url.clone(), user_id.to_string(), false);
+        let queued_url = QueuedUrl::new(submitted_url.clone(), msg.author.id.to_string(), false);
 
-        match add_queued_url(pool, &queued_url).await {
-            Ok(true) => {
-                let _ = http
-                    .create_message(DEV_ADD_LINKS)
-                    .content("Added URL to queue: {submitted_url}")
-                    .await
-                    .is_ok();
-                println!("Added URL to queue: {submitted_url}");
-                result.added.push(submitted_url);
-            }
-            Ok(false) => {
-                result.duplicate_queue.push(submitted_url);
-            }
-            _ => {}
+        if let Ok(true) = add_queued_url(pool, &queued_url).await {
+            let _ = http
+                .create_reaction(
+                    msg.channel_id,
+                    msg.id,
+                    &RequestReactionType::Unicode { name: "✅" },
+                )
+                .await;
+            println!("Added URL to queue: {submitted_url}");
+            result.added.push(submitted_url);
         }
     }
 
-    println!("{result:?}");
+    if result.added.is_empty() || !result.duplicate_queue.is_empty() {
+        let urls = result.duplicate_queue.join("\n");
+        let emoji = EmojiReactionType::Unicode {
+            name: "❌".to_string(),
+        };
+        let embed = EmbedBuilder::new()
+            .title("Warning!")
+            .field(EmbedFieldBuilder::new("URL(S) already in queue:", urls))
+            .footer(EmbedFooterBuilder::new("Press 'X' to remove this message"))
+            .build();
+
+        let remove_button = Component::ActionRow(ActionRow {
+            components: Vec::from([Component::Button(Button {
+                style: ButtonStyle::Primary,
+                emoji: Option::from(emoji),
+                label: None,
+                custom_id: Some("remove_message".to_string()),
+                url: None,
+                disabled: false,
+                sku_id: None,
+            })]),
+        });
+
+        let _ = http
+            .create_message(DEV_ADD_LINKS)
+            .embeds(&vec![embed])
+            .components(&[remove_button])
+            .await;
+    }
+
     Ok(result)
 }
 
+#[allow(unused)]
 #[derive(Default, Debug)]
 pub struct ProcessingResult {
     pub added: Vec<String>,

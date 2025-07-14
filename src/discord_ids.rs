@@ -1,9 +1,13 @@
 use twilight_model::id::Id;
-use twilight_model::id::marker::ChannelMarker;
+use twilight_model::id::marker::{ChannelMarker, UserMarker};
 
 // SFW Links
+pub const BOT_ID: Id<UserMarker> = Id::new(1390147658525573220);
+#[allow(unused)]
 pub const DEV_ADD_LINKS: Id<ChannelMarker> = Id::new(1390113377300381787);
+#[allow(unused)]
 pub const DEV_DEAD_SITES: Id<ChannelMarker> = Id::new(1390113391158366288);
+#[allow(unused)]
 pub const DEV_REMOVE_SITES: Id<ChannelMarker> = Id::new(1390113408204144812);
 //const DEV_NON_ENG: Id<ChannelMarker> =
 //const DEV_LINK_TESTING: Id<ChannelMarker> =
