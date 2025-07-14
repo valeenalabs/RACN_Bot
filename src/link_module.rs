@@ -1,8 +1,11 @@
 //use crate::discord_ids::DEV_ADD_LINKS;
+use crate::database::{add_queued_url, is_in_queue};
+use crate::discord_ids::DEV_ADD_LINKS;
 use regex::Regex;
+use sqlx::{Error, SqlitePool};
 use std::string::String;
-use std::sync::LazyLock;
-use twilight_model::gateway::presence::UserOrId;
+use std::sync::{Arc, LazyLock};
+use twilight_http::Client as HttpClient;
 use twilight_model::id::Id;
 use twilight_model::id::marker::UserMarker;
 use twilight_model::util::Timestamp;
@@ -20,13 +23,13 @@ static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 pub struct QueuedUrl {
     pub id: Option<i64>,
     pub url: String,
-    pub added_by_user_id: Id<UserMarker>,
+    pub added_by_user_id: String,
     pub added_at: Timestamp,
     pub in_testing: bool,
 }
 
 impl QueuedUrl {
-    pub fn new(url: String, user_id: Id<UserMarker>, in_testing: bool) -> Self {
+    pub fn new(url: String, user_id: String, in_testing: bool) -> Self {
         Self {
             id: None,
             url,
@@ -60,13 +63,13 @@ pub struct RemovedUrl {
     pub url: String,
     pub reason: Option<String>,
     pub marked_removed_at: Timestamp,
-    pub added_by_user_id: Id<UserMarker>,
+    pub added_by_user_id: String,
     pub removal_type: RemovalType,
 }
 
 #[derive(Debug, Clone, sqlx::Type)]
 #[sqlx(type_name = "TEXT")]
-enum RemovalType {
+pub enum RemovalType {
     Dead,
     Removed,
     NsfwRemoved,
@@ -76,7 +79,7 @@ impl RemovedUrl {
     pub fn new(
         url: String,
         reason: Option<String>,
-        user_id: Id<UserMarker>,
+        user_id: String,
         removal_type: RemovalType,
     ) -> Self {
         Self {
@@ -90,109 +93,70 @@ impl RemovedUrl {
     }
 }
 
-/*pub async fn link_verification(
-    msg: Box<MessageCreate>,
-    http: Arc<HttpClient>,
-    pool: Arc<SqlitePool>,
-) {
-    let valid_urls = verify_link(&msg.content);
+pub async fn url_processor(
+    content: &str,
+    user_id: Id<UserMarker>,
+    pool: &SqlitePool,
+    http: &HttpClient,
+) -> Result<ProcessingResult, UrlVerificationError> {
+    let urls = verify_link(content).ok_or(UrlVerificationError::NoValidUrls)?;
 
-    if msg.channel_id == DEV_ADD_LINKS {}
+    let mut result = ProcessingResult::default();
 
-    if let Some(urls) = valid_urls {
-        let mut final_urls: Vec<String> = Vec::new();
-        let mut dupe_wiki_urls: Vec<String> = Vec::new();
-        let mut dupe_queue_urls: Vec<String> = Vec::new();
+    for url_str in urls {
+        let submitted_url: String = clean_url(&url_str).parse().unwrap(); //let in_wiki =
+        //let is_removed =
 
-        for submitted_url in urls.iter() {
-            if is_in_wiki(&pool, submitted_url).await.is_ok() {
-                dupe_wiki_urls.push(submitted_url.to_string());
-                continue;
+        match is_in_queue(&submitted_url, pool).await {
+            Ok(true) => {
+                let _ = http
+                    .create_message(DEV_ADD_LINKS)
+                    .content("URL already in queue!")
+                    .await;
+                println!("URL already in queue: {submitted_url}");
+                result.duplicate_queue.push(submitted_url.to_string())
             }
-
-            // Check if URL is already in queue
-            if is_in_queue(&pool, submitted_url).await.is_ok() {
-                dupe_queue_urls.push(submitted_url.to_string());
-                continue;
+            Ok(false) => {
+                println!("URL {submitted_url} not in queue")
             }
+            _ => {}
+        }
 
-            // Add to queue and final urls
-            let user_id = msg.author.id.to_string();
-            if add_to_queue(&pool, submitted_url, Some(&user_id))
-                .await
-                .is_ok()
-            {
-                final_urls.push(submitted_url.to_string())
+        let queued_url = QueuedUrl::new(submitted_url.clone(), user_id.to_string(), false);
+
+        match add_queued_url(pool, &queued_url).await {
+            Ok(true) => {
+                let _ = http
+                    .create_message(DEV_ADD_LINKS)
+                    .content("Added URL to queue: {submitted_url}")
+                    .await
+                    .is_ok();
+                println!("Added URL to queue: {submitted_url}");
+                result.added.push(submitted_url);
             }
+            Ok(false) => {
+                result.duplicate_queue.push(submitted_url);
+            }
+            _ => {}
         }
     }
+
+    println!("{result:?}");
+    Ok(result)
 }
 
-async fn add_links_process(pool: &SqlitePool) {}
+#[derive(Default, Debug)]
+pub struct ProcessingResult {
+    pub added: Vec<String>,
+    pub duplicate_wiki: Vec<String>,
+    pub duplicate_queue: Vec<String>,
+}
 
-//
-
-/* pub async fn old_link_verification(
-    msg: Box<MessageCreate>,
-    _http: Arc<HttpClient>,
-    _pool: Arc<SqlitePool>,
-) {
-    if !IN_QUEUE_VEC
-        .lock()
-        .unwrap()
-        .contains(&"fmhy.net".to_string())
-    {
-        IN_QUEUE_VEC.lock().unwrap().push("fmhy.net".to_string());
-    }
-    let valid_urls = verify_link(&msg.content);
-    let mut final_urls: Vec<String> = Vec::new();
-    let mut dupe_wiki_urls: Vec<String> = Vec::new();
-    let mut dupe_queue_urls: Vec<String> = Vec::new();
-    //let author_id = msg.re
-    if valid_urls.is_some() {
-        for submitted_url in valid_urls.unwrap().iter() {
-            for in_wiki_url in IN_WIKI_VEC.lock().unwrap().iter() {
-                if submitted_url == in_wiki_url {
-                    dupe_wiki_urls.push(submitted_url.to_string());
-                    continue;
-                }
-            }
-
-            for in_queue_url in IN_QUEUE_VEC.lock().unwrap().iter() {
-                if dupe_wiki_urls.contains(submitted_url) {
-                    continue;
-                }
-                if submitted_url == in_queue_url {
-                    dupe_queue_urls.push(submitted_url.to_string());
-                    continue;
-                }
-
-                IN_QUEUE_VEC.lock().unwrap().push(submitted_url.to_string());
-                final_urls.push(submitted_url.to_string());
-            }
-        }
-    }*/
-
-    if !dupe_queue_urls.is_empty() {
-        let embed = EmbedBuilder::new()
-            .title("URLs already in queues")
-            .field(EmbedFieldBuilder::new(
-                "URLS",
-                dupe_queue_urls.join("\n").to_string(),
-            ))
-            .validate()
-            .expect("REASON")
-            .build();
-
-        _http
-            .create_message(msg.channel_id)
-            .embeds(&vec![embed])
-            .await
-            .expect("TODO: panic message");
-    }
-
-    //if !dupe_wiki_urls.is_empty() {}
-}*/
+#[derive(Debug)]
+pub enum UrlVerificationError {
+    NoValidUrls,
+    Database(sqlx::Error),
+}
 
 pub fn verify_link(url: &str) -> Option<Vec<String>> {
     if !contains_url(url) {
@@ -203,7 +167,8 @@ pub fn verify_link(url: &str) -> Option<Vec<String>> {
     let mut found_urls: Vec<String> = Vec::new();
     for regex in URL_REGEXES.iter() {
         for capture in regex.find_iter(url.as_ref()) {
-            found_urls.push(capture.as_str().to_string())
+            let cleaned_url = clean_url(capture.as_str());
+            found_urls.push(cleaned_url.to_string())
         }
     }
     found_urls.sort();
@@ -224,11 +189,4 @@ fn clean_url(_url: &str) -> &str {
         .trim_start_matches("http://")
         .trim_start_matches("www.")
         .trim_end_matches('/')
-}
-
-fn url_matches(_url1: &str, _url2: &str) -> bool {
-    let url1_cleaned = clean_url(_url1);
-    let url2_cleaned = clean_url(_url2);
-
-    url1_cleaned == url2_cleaned
 }

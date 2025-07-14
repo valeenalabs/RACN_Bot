@@ -1,25 +1,14 @@
-use std::sync::Arc;
+use crate::link_module::QueuedUrl;
 use sqlx::sqlite::SqliteRow;
-use sqlx::SqlitePool;
+use sqlx::{Row, SqlitePool};
+use std::sync::Arc;
+use tracing_subscriber::filter::FilterExt;
 use twilight_model::gateway::presence::UserOrId;
 use twilight_model::id::Id;
 use twilight_model::user::User;
 use twilight_model::util::Timestamp;
 
-pub enum UrlError {
-	#[error("URL already exists in queue")]
-	AlreadyInQueue,
-	#[error("URL already exists in wiki")]
-	AlreadyInWiki,
-	#[error("Database error: {0")]
-	Database(#[from]sqlx::Error),
-	#[error("Invalid URL format")]
-	InvalidFormat,
-}
-
-pub type Result<T> = std::result::Result<T, UrlError>
-
-pub async fn initialize_database(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+/*pub async fn initialize_database(pool: &SqlitePool) -> Result<>
     // Base SQL Structure
     /*sqlx::query(
         r#"
@@ -48,7 +37,8 @@ pub async fn initialize_database(pool: &SqlitePool) -> Result<(), sqlx::Error> {
 			"#,
     )
     .execute(pool)
-    .await?;
+    .await
+    .expect("TODO: panic message");
 
     // Table: wiki_urls
     sqlx::query(
@@ -61,7 +51,8 @@ pub async fn initialize_database(pool: &SqlitePool) -> Result<(), sqlx::Error> {
 		"#,
     )
     .execute(pool)
-    .await?;
+    .await
+    .expect("TODO: panic message");
 
     // Table: dead_sites
     sqlx::query(
@@ -91,7 +82,8 @@ pub async fn initialize_database(pool: &SqlitePool) -> Result<(), sqlx::Error> {
 		"#,
     )
     .execute(pool)
-    .await?;
+    .await
+    .expect("TODO: panic message");
 
     // Table: NSFW removed-sites
 
@@ -107,41 +99,34 @@ pub async fn initialize_database(pool: &SqlitePool) -> Result<(), sqlx::Error> {
 		"#,
     )
     .execute(pool)
-    .await?;
+    .await
+    .expect("TODO: panic message");
 
     Ok(())
-}
+}*/
 
-
-pub async fn add_to_queue(
-		pool: &SqlitePool,
-		url: &str,
-		user_id: Option<&str>,
-		added_at: &str,
-		is_in_testing: bool,
-	) -> Result<bool, sqlx::Error> {
-		let result = sqlx::query(
-			"
-		INSERT OR IGNORE INTO queue_urls (url, added_at, added_by_user_id, is_in_testing) VALUES
+pub async fn add_queued_url(
+    pool: &SqlitePool,
+    queued_url: &QueuedUrl,
+) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        "INSERT OR IGNORE INTO queue_urls(url, added_by_user_id, added_at, is_in_testing) VALUES \
 		(?, ?, ?, ?)",
-		)
-			.bind(url)
-			.bind(added_at)
-			.bind(user_id)
-			.bind(is_in_testing)
-			.execute(pool)
-			.await?;
+    )
+    .bind(&queued_url.url)
+    .bind(&queued_url.added_by_user_id)
+    .bind(queued_url.added_at.as_secs())
+    .bind(queued_url.in_testing)
+    .execute(pool)
+    .await?;
 
-		Ok(result.rows_affected() > 0)
-}
-// Queue operations
-
-
-pub async fn get_queue_urls(pool: &SqlitePool) -> Result<Vec<SqliteRow>, sqlx::Error> {
-	let rows = sqlx::query("SELECT url FROM queue_urls").fetch_all(pool).await?;
-	Ok(rows)
+    Ok(result.rows_affected() > 0)
 }
 
-// Wiki Urls Operations
-
-pub async fn url_exists_in_wiki(pool: &SqlitePool, url: &str) ->
+pub async fn is_in_queue(url: &String, pool: &SqlitePool) -> Result<bool, sqlx::Error> {
+    let exists: i64 = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM queue_urls WHERE url = ?)")
+        .bind(url)
+        .fetch_one(pool)
+        .await?;
+    Ok(exists == 1)
+}

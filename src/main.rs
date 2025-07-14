@@ -3,6 +3,7 @@ mod discord_ids;
 mod link_module;
 
 //use crate::link_module::link_verification;
+use crate::link_module::url_processor;
 use sqlx::sqlite::SqlitePool;
 use std::{env, error::Error, sync::Arc};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
@@ -20,7 +21,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
 
     let pool = Arc::new(SqlitePool::connect(&env::var("DATABASE_URL")?).await?);
-    database::initialize_database(&pool).await?;
+    //database::initialize_database(&pool).await?;
 
     let token = env::var("DISCORD_TOKEN")?;
 
@@ -60,7 +61,9 @@ async fn handle_event(
         Event::MessageCreate(msg) if !msg.author.bot => {
             if msg.content.starts_with(PREFIX) {
             } else if msg.channel_id == ADD_LINKS {
-                //link_verification(msg, http, pool).await;
+                let _ = url_processor(&msg.content, msg.author.id, &pool, &http)
+                    .await
+                    .is_ok();
             }
         }
 
