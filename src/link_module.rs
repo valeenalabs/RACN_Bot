@@ -1,43 +1,11 @@
-use crate::database::{add_to_queue, is_in_queue, is_in_wiki};
-use crate::discord_ids::DEV_ADD_LINKS;
+//use crate::discord_ids::DEV_ADD_LINKS;
 use regex::Regex;
-use sqlx::{Row, SqlitePool};
 use std::string::String;
-use std::sync::Arc;
-use std::sync::{LazyLock, Mutex};
-use twilight_http::Client as HttpClient;
-use twilight_model::gateway::payload::incoming::MessageCreate;
+use std::sync::LazyLock;
+use twilight_model::gateway::presence::UserOrId;
 use twilight_model::id::Id;
-use twilight_model::user::User;
 use twilight_model::util::Timestamp;
-use twilight_model::guild::audit_log::AuditLogChange::ChannelId;
-use twilight_model::id::AnonymizableId::Id;
-use twilight_model::id::marker::ChannelMarker;
-use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 
-#[derive(Debug)]
-struct WikiUrl {
-	url: String
-}
-
-#[derive(Debug)]
-struct UrlQueue {
-	url: String,
-	submitter: Id<User>,
-	date: Timestamp
-}
-
-#[derive(Debug)]
-struct RemoveSitesUrl {
-	url: String,
-	submitter: Id<User>,
-	date: Timestamp,
-	reason: String
-}
-
-static IN_QUEUE_VEC: Mutex<Vec<String>> = Mutex::new(Vec::new());
-static IN_WIKI_VEC: Mutex<Vec<String>> = Mutex::new(Vec::new());
-//static DEAD_SITES_VEC: Mutex<Vec<String>> = Mutex::new(Vec::new());
 static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     vec![
         Regex::new(r"https?://\S{3,}").unwrap(), // Minimum 3 chars after
@@ -47,7 +15,24 @@ static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     ]
 });
 
-pub async fn link_verification(
+struct UrlInQueue {
+    url: String,
+    added_at: Timestamp,
+    user_id: Id<UserOrId>,
+    is_in_testing: bool,
+}
+
+struct UrlQueue {}
+
+struct UrlInWiki {}
+
+struct WikiUrls {}
+
+struct RemovedUrl {}
+
+struct DeadUrl {}
+
+/*pub async fn link_verification(
     msg: Box<MessageCreate>,
     http: Arc<HttpClient>,
     pool: Arc<SqlitePool>,
@@ -128,7 +113,7 @@ async fn add_links_process(pool: &SqlitePool) {}
                 final_urls.push(submitted_url.to_string());
             }
         }
-    }
+    }*/
 
     if !dupe_queue_urls.is_empty() {
         let embed = EmbedBuilder::new()

@@ -1,9 +1,8 @@
 mod database;
 mod discord_ids;
 mod link_module;
-mod database;
 
-use crate::link_module::link_verification;
+//use crate::link_module::link_verification;
 use sqlx::sqlite::SqlitePool;
 use std::{env, error::Error, sync::Arc};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
@@ -19,6 +18,9 @@ const ADD_LINKS: Id<ChannelMarker> = Id::new(1390113377300381787);
 async fn main() -> anyhow::Result<()> {
     dotenv::dotenv().ok();
     tracing_subscriber::fmt::init();
+
+    let pool = Arc::new(SqlitePool::connect(&env::var("DATABASE_URL")?).await?);
+    database::initialize_database(&pool).await?;
 
     let token = env::var("DISCORD_TOKEN")?;
 
@@ -58,7 +60,7 @@ async fn handle_event(
         Event::MessageCreate(msg) if !msg.author.bot => {
             if msg.content.starts_with(PREFIX) {
             } else if msg.channel_id == ADD_LINKS {
-                link_verification(msg, http, pool).await;
+                //link_verification(msg, http, pool).await;
             }
         }
 
