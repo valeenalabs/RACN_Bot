@@ -4,6 +4,7 @@ use std::string::String;
 use std::sync::LazyLock;
 use twilight_model::gateway::presence::UserOrId;
 use twilight_model::id::Id;
+use twilight_model::id::marker::UserMarker;
 use twilight_model::util::Timestamp;
 
 static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -15,22 +16,79 @@ static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     ]
 });
 
-struct UrlInQueue {
-    url: String,
-    added_at: Timestamp,
-    user_id: Id<UserOrId>,
-    is_in_testing: bool,
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct QueuedUrl {
+    pub id: Option<i64>,
+    pub url: String,
+    pub added_by_user_id: Id<UserMarker>,
+    pub added_at: Timestamp,
+    pub in_testing: bool,
 }
 
-struct UrlQueue {}
+impl QueuedUrl {
+    pub fn new(url: String, user_id: Id<UserMarker>, in_testing: bool) -> Self {
+        Self {
+            id: None,
+            url,
+            added_by_user_id: user_id,
+            added_at: Timestamp::from_secs(chrono::Utc::now().timestamp()).unwrap(),
+            in_testing,
+        }
+    }
+}
 
-struct UrlInWiki {}
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct WikiUrl {
+    pub id: Option<i64>,
+    pub url: String,
+    pub name: String,
+}
 
-struct WikiUrls {}
+impl WikiUrl {
+    pub fn new(url: String, name: String) -> Self {
+        Self {
+            id: None,
+            url,
+            name,
+        }
+    }
+}
 
-struct RemovedUrl {}
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct RemovedUrl {
+    pub id: Option<i64>,
+    pub url: String,
+    pub reason: Option<String>,
+    pub marked_removed_at: Timestamp,
+    pub added_by_user_id: Id<UserMarker>,
+    pub removal_type: RemovalType,
+}
 
-struct DeadUrl {}
+#[derive(Debug, Clone, sqlx::Type)]
+#[sqlx(type_name = "TEXT")]
+enum RemovalType {
+    Dead,
+    Removed,
+    NsfwRemoved,
+}
+
+impl RemovedUrl {
+    pub fn new(
+        url: String,
+        reason: Option<String>,
+        user_id: Id<UserMarker>,
+        removal_type: RemovalType,
+    ) -> Self {
+        Self {
+            id: None,
+            url,
+            reason,
+            marked_removed_at: Timestamp::from_secs(chrono::Utc::now().timestamp()).unwrap(),
+            added_by_user_id: user_id,
+            removal_type,
+        }
+    }
+}
 
 /*pub async fn link_verification(
     msg: Box<MessageCreate>,
