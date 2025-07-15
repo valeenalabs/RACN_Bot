@@ -1,27 +1,20 @@
 mod database;
 mod discord_ids;
 mod link_module;
+mod utils;
 
 //use crate::link_module::link_verification;
-use crate::discord_ids::{BOT_ID, DEV_ADD_LINKS};
-use crate::link_module::url_processor;
-use EmojiReactionType::Custom;
+use crate::discord_ids::{DEV_ADD_LINKS};
+use crate::link_module::{UrlProcessor};
 use sqlx::sqlite::SqlitePool;
 use std::{env, error::Error, sync::Arc};
-use tracing::Instrument;
-use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
+use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
-use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::application::interaction::{InteractionData, InteractionType};
-use twilight_model::channel::message::EmojiReactionType;
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
-use twilight_model::id::Id;
-use twilight_model::id::marker::ChannelMarker;
 
 const PREFIX: char = '~';
-const ADD_LINKS: Id<ChannelMarker> = Id::new(1390113377300381787);
-
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenv::dotenv().ok();
@@ -40,9 +33,12 @@ async fn main() -> anyhow::Result<()> {
 
     let http = Arc::new(HttpClient::new(token));
 
-    let cache = DefaultInMemoryCache::builder()
-        .resource_types(ResourceType::MESSAGE)
-        .build();
+    let cache = Arc::new(
+        DefaultInMemoryCache::builder()
+            .message_cache_size(100)
+            .resource_types(ResourceType::MESSAGE)
+            .build(),
+    );
 
     while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
         let Ok(event) = item else {
@@ -53,7 +49,12 @@ async fn main() -> anyhow::Result<()> {
 
         cache.update(&event);
 
-        tokio::spawn(handle_event(event, Arc::clone(&http), Arc::clone(&pool)));
+        tokio::spawn(handle_event(
+            event,
+            Arc::clone(&http),
+            Arc::clone(&pool),
+            Arc::clone(&cache),
+        ));
     }
 
     Ok(())
@@ -63,14 +64,23 @@ async fn handle_event(
     event: Event,
     http: Arc<HttpClient>,
     pool: Arc<SqlitePool>,
+    _cache: Arc<InMemoryCache>,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     #[allow(clippy::single_match)]
     match event {
         Event::MessageCreate(msg) => {
             if !msg.author.bot {
                 if msg.content.starts_with(PREFIX) {
-                } else if msg.channel_id == ADD_LINKS {
-                    let _ = url_processor(&msg, &pool, &http).await.is_ok();
+                } else if msg.channel_id == DEV_ADD_LINKS {
+	                let url_processor = UrlProcessor::new(
+		                msg.content.to_string(),
+		                msg.channel_id,
+		                msg.author.id,
+		                msg.guild_id,
+		                pool,
+		                http
+	                );
+                    UrlProcessor::triage(&url_processor).await;
                 }
             }
         }
@@ -109,19 +119,6 @@ async fn handle_event(
             }
             _ => {}
         },
-
-        Event::ReactionAdd(reaction) => {
-            if reaction.channel_id == DEV_ADD_LINKS
-                || reaction.message_author_id == Option::from(BOT_ID)
-            {
-                let emoji = &EmojiReactionType::Unicode {
-                    name: "❌".parse().unwrap(),
-                };
-                if &reaction.emoji == emoji {
-                    println!("X pressed!")
-                }
-            }
-        }
 
         _ => {}
     }

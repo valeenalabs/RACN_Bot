@@ -1,35 +1,15 @@
-use crate::database::{add_queued_url, is_in_queue};
-#[allow(unused_imports)]
+use crate::database::DbOperations;
 use crate::discord_ids::*;
+use crate::utils;
+use chrono::prelude::*;
 use regex::Regex;
 use sqlx::SqlitePool;
-use std::ptr::fn_addr_eq;
 use std::string::String;
-use std::sync::LazyLock;
+use std::sync::Arc;
+use tracing::{Level, event};
 use twilight_http::Client as HttpClient;
-use twilight_http::request::channel::reaction::RequestReactionType;
-use twilight_model::channel::message::EmojiReactionType;
-#[allow(unused_imports)]
-use twilight_model::channel::message::{
-    MessageFlags,
-    component::{ActionRow, Button, ButtonStyle, Component},
-};
-use twilight_model::gateway::payload::incoming::MessageCreate;
-use twilight_model::util::Timestamp;
-#[allow(unused_imports)]
-use twilight_util::builder::{
-    InteractionResponseDataBuilder,
-    embed::{EmbedAuthorBuilder, EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder},
-};
-
-static URL_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
-    vec![
-        Regex::new(r"https?://\S{3,}").unwrap(), // Minimum 3 chars after
-        // protocol
-        Regex::new(r"(?i)\bwww\.[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
-        Regex::new(r"(?i)\b[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
-    ]
-});
+use twilight_model::id::Id;
+use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
 
 #[allow(unused)]
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -37,17 +17,17 @@ pub struct QueuedUrl {
     pub id: Option<i64>,
     pub url: String,
     pub added_by_user_id: String,
-    pub added_at: Timestamp,
-    pub in_testing: bool,
+    pub added_at: DateTime<Utc>,
+	pub in_testing: bool,
 }
 
 impl QueuedUrl {
-    pub fn new(url: String, user_id: String, in_testing: bool) -> Self {
+	pub fn new(url: String, added_by_user_id: String, added_at: DateTime<Utc>, in_testing: bool) -> Self {
         Self {
             id: None,
             url,
-            added_by_user_id: user_id,
-            added_at: Timestamp::from_secs(chrono::Utc::now().timestamp()).unwrap(),
+            added_by_user_id,
+            added_at,
             in_testing,
         }
     }
@@ -61,6 +41,7 @@ pub struct WikiUrl {
     pub name: String,
 }
 
+#[allow(unused)]
 impl WikiUrl {
     pub fn new(url: String, name: String) -> Self {
         Self {
@@ -77,7 +58,7 @@ pub struct RemovedUrl {
     pub id: Option<i64>,
     pub url: String,
     pub reason: Option<String>,
-    pub marked_removed_at: Timestamp,
+    pub added_at: DateTime<Utc>,
     pub added_by_user_id: String,
     pub removal_type: RemovalType,
 }
@@ -96,135 +77,182 @@ impl RemovedUrl {
     pub fn new(
         url: String,
         reason: Option<String>,
-        user_id: String,
+        added_at: DateTime<Utc>,
+        added_by_user_id: String,
         removal_type: RemovalType,
     ) -> Self {
         Self {
             id: None,
             url,
             reason,
-            marked_removed_at: Timestamp::from_secs(chrono::Utc::now().timestamp()).unwrap(),
-            added_by_user_id: user_id,
+            added_at,
+            added_by_user_id,
             removal_type,
         }
     }
 }
 
-pub async fn url_processor(
-    msg: &MessageCreate,
-    pool: &SqlitePool,
-    http: &HttpClient,
-) -> Result<ProcessingResult, UrlVerificationError> {
-    let urls = verify_link(&msg.content).ok_or(UrlVerificationError::NoValidUrls)?;
-
-    let mut result = ProcessingResult::default();
-
-    for url_str in urls {
-        let submitted_url: String = clean_url(&url_str).parse().unwrap(); //let in_wiki =
-        //let is_removed =
-
-        match is_in_queue(&submitted_url, pool).await {
-            Ok(true) => {
-                println!("URL already in queue: {submitted_url}");
-                result.duplicate_queue.push(submitted_url.to_string())
-            }
-            Ok(false) => {
-                println!("URL {submitted_url} not in queue")
-            }
-            _ => {}
-        }
-
-        let queued_url = QueuedUrl::new(submitted_url.clone(), msg.author.id.to_string(), false);
-
-        if let Ok(true) = add_queued_url(pool, &queued_url).await {
-            let _ = http
-                .create_reaction(
-                    msg.channel_id,
-                    msg.id,
-                    &RequestReactionType::Unicode { name: "✅" },
-                )
-                .await;
-            println!("Added URL to queue: {submitted_url}");
-            result.added.push(submitted_url);
-        }
-    }
-
-    if result.added.is_empty() || !result.duplicate_queue.is_empty() {
-        let urls = result.duplicate_queue.join("\n");
-        let emoji = EmojiReactionType::Unicode {
-            name: "❌".to_string(),
-        };
-        let embed = EmbedBuilder::new()
-            .title("Warning!")
-            .field(EmbedFieldBuilder::new("URL(S) already in queue:", urls))
-            .footer(EmbedFooterBuilder::new("Press 'X' to remove this message"))
-            .build();
-
-        let remove_button = Component::ActionRow(ActionRow {
-            components: Vec::from([Component::Button(Button {
-                style: ButtonStyle::Primary,
-                emoji: Option::from(emoji),
-                label: None,
-                custom_id: Some("remove_message".to_string()),
-                url: None,
-                disabled: false,
-                sku_id: None,
-            })]),
-        });
-
-        let _ = http
-            .create_message(DEV_ADD_LINKS)
-            .embeds(&vec![embed])
-            .components(&[remove_button])
-            .await;
-    }
-
-    Ok(result)
-}
-
 #[allow(unused)]
 #[derive(Default, Debug)]
 pub struct ProcessingResult {
-    pub added: Vec<String>,
-    pub duplicate_wiki: Vec<String>,
-    pub duplicate_queue: Vec<String>,
+    pub added: Vec<QueuedUrl>,
+    pub duplicate_wiki: Vec<WikiUrl>,
+    pub duplicate_removed: Vec<RemovedUrl>,
+    pub duplicate_queue: Vec<QueuedUrl>,
 }
 
+#[allow(unused)]
 #[derive(Debug)]
 pub enum UrlVerificationError {
     NoValidUrls,
     Database(sqlx::Error),
 }
 
-pub fn verify_link(url: &str) -> Option<Vec<String>> {
-    if !contains_url(url) {
-        println!("Invalid URL: {url}");
-        return None;
-    }
+#[allow(unused)]
+#[derive(Debug)]
+pub struct UrlProcessor {
+    msg_content: String,
+    channel: Id<ChannelMarker>,
+    user: Id<UserMarker>,
+    guild: Option<Id<GuildMarker>>,
+    pool: Arc<SqlitePool>,
+    client: Arc<HttpClient>,
+}
 
-    let mut found_urls: Vec<String> = Vec::new();
-    for regex in URL_REGEXES.iter() {
-        for capture in regex.find_iter(url.as_ref()) {
-            let cleaned_url = clean_url(capture.as_str());
-            found_urls.push(cleaned_url.to_string())
+#[allow(unused)]
+impl UrlProcessor {
+    pub fn new(
+        msg_content: String,
+        channel: Id<ChannelMarker>,
+        user: Id<UserMarker>,
+        guild: Option<Id<GuildMarker>>,
+        pool: Arc<SqlitePool>,
+        client: Arc<HttpClient>,
+    ) -> Self {
+        Self {
+            msg_content,
+            channel,
+            user,
+            guild,
+            pool,
+            client,
         }
     }
-    found_urls.sort();
-    found_urls.dedup();
 
-    println!("Valid URL(s) found: {found_urls:?}");
+    pub async fn triage(&self) {
+        let valid_urls = Self::url_validation(self).await;
 
-    Some(found_urls)
-}
+        match Some(&valid_urls).is_some() {
+            true => {
+                if self.channel == DEV_ADD_LINKS {
+                    self.new_url_submission(&valid_urls.unwrap().to_vec());
+                } else if self.channel == DEV_DEAD_SITES {
+                    todo!()
+                } else if self.channel == DEV_REMOVE_SITES {
+                    todo!()
+                }
+            }
+            false => {}
+            _ => todo!(),
+        }
+    }
+	// Called by triage when there's a new url submitted
+    async fn new_url_submission(&self, url_vec: &[String]) {
+	    let mut result = ProcessingResult::default();
+	    for url in url_vec {
+		    let in_queue = self.get_from_queue(url.to_string()).await;
+		    let in_wiki = self.get_from_wiki(url.to_string()).await;
+		    let is_removed = self.get_from_removed(url.to_string()).await;
 
-fn contains_url(message: &str) -> bool {
-    URL_REGEXES.iter().any(|regex| regex.is_match(message))
-}
+		    if in_queue.is_some() {
+			    event!(Level::DEBUG, "Flagged URL as already in queue: {url}");
+			    result.duplicate_queue.push(in_queue.unwrap());
+			    continue
+		    } else if in_wiki.is_some() {
+			    event!(Level::DEBUG, "Flagged URL as already in wiki: {url}");
+			    result.duplicate_wiki.push(in_wiki.unwrap());
+			    continue
+		    } else if is_removed.is_some() {
+			    event!(Level::DEBUG, "Flagged URL as already removed: {url}");
+			    result.duplicate_removed.push(is_removed.unwrap());
+			    continue
+		    }
 
-fn clean_url(_url: &str) -> &str {
-    _url.trim()
-        .trim_start_matches("https://")
-        .trim_start_matches("http://")
-        .trim_start_matches("www.")
-        .trim_end_matches('/')
+		    let queue_url = QueuedUrl::new(
+			    url.to_string(),
+			    self.user.to_string(),
+			    Utc::now(),
+			    false,
+		    );
+
+		    event!(Level::DEBUG, "URL added to queue: {url}");
+		    result.added.push(queue_url);
+	    }
+    }
+
+	// Used to verify if the url is in queue
+    async fn get_from_queue(&self, url: String) -> Option<QueuedUrl> {
+        let db = DbOperations::new(&self.pool, Some(url));
+		match DbOperations::get_from_queue(&db).await {
+				Ok(url) => url,
+				Ok(None) => None,
+				Err(e) => {
+					event!(Level::ERROR, "Db error: {e}");
+					None
+				}
+			}
+		}
+
+    // Used to verify if the url is in the wiki
+    async fn get_from_wiki(&self, url: String) -> Option<WikiUrl> {
+        let db = DbOperations::new(&self.pool, Some(url));
+	    match DbOperations::get_from_wiki(&db).await {
+		    Ok(url) => url,
+		    Ok(None) => None,
+		    Err(e) => {
+			    event!(Level::ERROR, "Db error: {e}");
+			    None
+		    }
+	    }
+    }
+    // Used to verify is the url was removed before
+    async fn get_from_removed(&self, url: String) -> Option<RemovedUrl> {
+        let db = DbOperations::new(&self.pool, Some(url));
+	    match DbOperations::get_from_removed(&db).await {
+		    Ok(url) => url,
+		    Ok(None) => None,
+		    Err(e) => {
+			    event!(Level::ERROR, "Db error: {e}");
+			    None
+		    }
+	    }
+    }
+
+    // Method to check and retrieve URLs inside a message
+    async fn url_validation(&self) -> Option<Vec<String>> {
+        let url_regexes = [Regex::new(r"https?://\S{3,}").unwrap(), // Minimum 3 chars after
+            // protocol
+            Regex::new(r"(?i)\bwww\.[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
+            Regex::new(r"(?i)\b[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap()];
+
+        if !url_regexes.iter().any(|regex| regex.is_match(&self.msg_content)) {
+            event!(Level::DEBUG, "Invalid URLs in message: \n{}", self.msg_content);
+            return None;
+        }
+
+        let mut found_urls: Vec<String> = Vec::new();
+
+        for regex in url_regexes.iter() {
+            for capture in regex.find_iter(self.msg_content.as_ref()) {
+                let cleaned_url = utils::clean_url(capture.as_str());
+                found_urls.push(cleaned_url.to_string())
+            }
+        }
+        found_urls.sort();
+        found_urls.dedup();
+
+        println!("Valid URL(s) found: {found_urls:?}");
+
+        Some(found_urls)
+    }
 }
