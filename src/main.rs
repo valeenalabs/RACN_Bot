@@ -5,8 +5,8 @@ mod utils;
 mod wiki_url;
 
 //use crate::link_module::link_verification;
-use crate::discord_ids::{DEV_ADD_LINKS};
-use crate::link_module::{UrlProcessor};
+use crate::discord_ids::DEV_ADD_LINKS;
+use crate::link_module::UrlProcessor;
 use sqlx::sqlite::SqlitePool;
 use std::{env, error::Error, sync::Arc};
 use tracing::warn;
@@ -33,7 +33,7 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let http = Arc::new(HttpClient::new(token));
-	UrlProcessor::process_wiki_urls(&pool).await;
+    UrlProcessor::process_wiki_urls(&pool).await;
     let cache = Arc::new(
         DefaultInMemoryCache::builder()
             .message_cache_size(100)
@@ -57,7 +57,7 @@ async fn main() -> anyhow::Result<()> {
             Arc::clone(&cache),
         ));
     }
-	
+
     Ok(())
 }
 
@@ -73,15 +73,15 @@ async fn handle_event(
             if !msg.author.bot {
                 if msg.content.starts_with(PREFIX) {
                 } else if msg.channel_id == DEV_ADD_LINKS {
-	                let url_processor = UrlProcessor::new(
-		                msg.content.to_string(),
-		                msg.id,
-		                msg.channel_id,
-		                msg.author.id,
-		                msg.guild_id.unwrap(),
-		                pool,
-		                http
-	                );
+                    let url_processor = UrlProcessor::new(
+                        msg.content.to_string(),
+                        msg.id,
+                        msg.channel_id,
+                        msg.author.id,
+                        msg.guild_id.unwrap(),
+                        pool,
+                        http,
+                    );
                     url_processor.triage().await;
                 }
             }
