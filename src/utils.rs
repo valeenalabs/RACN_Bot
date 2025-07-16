@@ -1,5 +1,6 @@
 use crate::link_module::{QueuedUrl, RemovedUrl, WikiUrl};
 use std::sync::Arc;
+
 use twilight_http::Client;
 #[allow(unused_imports)]
 use twilight_model::channel::message::EmojiReactionType;
@@ -56,6 +57,7 @@ impl<'a> MessageBuilder<'a> {
 	}
 
 }
+
 
 
 pub fn clean_url(_url: &str) -> &str {

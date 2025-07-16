@@ -1,5 +1,6 @@
 use crate::link_module::{QueuedUrl, RemovedUrl, WikiUrl};
-use sqlx::SqlitePool;
+use sqlx::{QueryBuilder, SqlitePool};
+use crate::wiki_url::WikiUrlResult;
 /*pub async fn initialize_database(pool: &SqlitePool) -> Result<>
     // Base SQL Structure
     /*sqlx::query(
@@ -106,6 +107,31 @@ impl<'a> DbOperations<'a> {
     pub fn new(pool: &'a SqlitePool, url: Option<String>) -> Self {
         Self { pool, url }
     }
+
+	pub async fn add_wiki_urls(&self, wiki_urls: &[WikiUrlResult]) -> Result<u64,
+		sqlx::Error> {
+		const BATCH_SIZE: usize = 500;
+		let mut total_affected = 0;
+
+		for batch in wiki_urls.chunks(BATCH_SIZE) {
+			let mut tx = self.pool.begin().await?;
+
+			let mut query_builder = QueryBuilder::new(
+				"INSERT OR IGNORE INTO wiki_urls (url, name) "
+			);
+
+			query_builder.push_values(batch, |mut b, wiki_urls| {
+				b.push_bind(&wiki_urls.url).push_bind(&wiki_urls.name);
+			});
+
+			let result = query_builder.build().execute(&mut *tx).await?;
+			tx.commit().await?;
+
+			total_affected += result.rows_affected();
+		}
+
+		Ok(total_affected)
+	}
 
     pub async fn add_queued_url(
         &self,

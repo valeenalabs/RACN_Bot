@@ -2,6 +2,7 @@ mod database;
 mod discord_ids;
 mod link_module;
 mod utils;
+mod wiki_url;
 
 //use crate::link_module::link_verification;
 use crate::discord_ids::{DEV_ADD_LINKS};
@@ -32,7 +33,7 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let http = Arc::new(HttpClient::new(token));
-
+	UrlProcessor::process_wiki_urls(&pool).await;
     let cache = Arc::new(
         DefaultInMemoryCache::builder()
             .message_cache_size(100)
@@ -56,7 +57,7 @@ async fn main() -> anyhow::Result<()> {
             Arc::clone(&cache),
         ));
     }
-
+	
     Ok(())
 }
 

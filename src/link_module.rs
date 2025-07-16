@@ -1,6 +1,6 @@
 use crate::database::DbOperations;
 use crate::discord_ids::*;
-use crate::utils;
+use crate::{utils, wiki_url};
 use chrono::prelude::*;
 use regex::Regex;
 use sqlx::SqlitePool;
@@ -12,6 +12,7 @@ use twilight_http::Client as HttpClient;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker};
 use crate::utils::MessageBuilder;
+use crate::wiki_url::WikiUrlProcessor;
 
 #[allow(unused)]
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -163,14 +164,12 @@ impl UrlProcessor {
 	    let mut result = ProcessingResult::default();
 	    for url in url_vec {
 		    let in_queue = self.get_from_queue(url.to_string()).await;
-		    //let in_wiki = self.get_from_wiki(url.to_string()).await;
-		    let in_wiki = None;
-		    let is_removed = None;
-		    //let is_removed = self.get_from_removed(url.to_string()).await;
+		    let in_wiki = self.get_from_wiki(url.to_string()).await;
+		    let is_removed = self.get_from_removed(url.to_string()).await;
 			info!("Processing URL: {url}");
 		    info!("in_queue var: {}", in_queue.is_some());
-		    //info!("in_wiki var: {}", in_wiki.is_some());
-		    //info!("is_removed var: {}", is_removed.is_some());
+		    info!("in_wiki var: {}", in_wiki.is_some());
+		    info!("is_removed var: {}", is_removed.is_some());
 
 		    if in_queue.is_some() {
 			    info!("Flagged URL as already in queue: {url}");
@@ -288,4 +287,24 @@ impl UrlProcessor {
 
         Some(found_urls)
     }
+
+	pub async fn process_wiki_urls(pool: &SqlitePool) {
+		match WikiUrlProcessor::pull_wiki_urls().await {
+			Ok(wiki_urls_vec) => {
+					let db = DbOperations::new(pool, None);
+					match db.add_wiki_urls(&wiki_urls_vec).await {
+						Ok(rows_affected) => {
+							info!("Total rows affected: {}", rows_affected)
+						}
+						Err(e) => {
+							error!("Eror during DB operations: {:?}", e);
+						}
+					}
+			}
+			Err(e) => {
+				error!("Error pulling wiki URLs: {:?}", e);
+			}
+
+		}
+	}
 }
