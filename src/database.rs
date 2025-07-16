@@ -106,20 +106,21 @@ impl<'a> DbOperations<'a> {
     pub fn new(pool: &'a SqlitePool, url: Option<String>) -> Self {
         Self { pool, url }
     }
-	#[allow(unused)]
+
     pub async fn add_queued_url(
-        pool: &SqlitePool,
+        &self,
         queued_url: &QueuedUrl,
     ) -> Result<bool, sqlx::Error> {
         let result = sqlx::query(
-			"INSERT OR IGNORE INTO queue_urls(url, added_by_user_id, added_at, is_in_testing) VALUES \
+			"INSERT OR IGNORE INTO queue_urls(url, added_at, added_by_user_id, in_testing) \
+			VALUES \
 		(?, ?, ?, ?)",
 		)
 			.bind(&queued_url.url)
+	        .bind(queued_url.added_at)
 			.bind(&queued_url.added_by_user_id)
-			.bind(queued_url.added_at)
 			.bind(queued_url.in_testing)
-			.execute(pool)
+			.execute(self.pool)
 			.await?;
 
         Ok(result.rows_affected() > 0)
@@ -128,10 +129,11 @@ impl<'a> DbOperations<'a> {
     pub async fn get_from_queue(&self) -> Result<Option<QueuedUrl>, sqlx::Error> {
         sqlx::query_as::<_, QueuedUrl>(
             "SELECT
-    			? as url,
+    			id,
+    			url,
     			added_at,
     			added_by_user_id,
-    			is_in_testing
+    			in_testing
         	 FROM queue_urls WHERE url = ?",
               )
 	        .bind(&self.url)
@@ -142,10 +144,11 @@ impl<'a> DbOperations<'a> {
 	pub async fn get_from_wiki(&self) -> Result<Option<WikiUrl>, sqlx::Error> {
 		sqlx::query_as::<_, WikiUrl>(
 			"SELECT
-    			? as url,
+    			id,
+    			url,
     			added_at,
     			added_by_user_id,
-    			is_in_testing
+    			in_testing
         	 FROM queue_urls WHERE url = ?",
 		)
 			.bind(&self.url)
@@ -156,10 +159,11 @@ impl<'a> DbOperations<'a> {
     pub async fn get_from_removed(&self) -> Result<Option<RemovedUrl>, sqlx::Error> {
 	    sqlx::query_as::<_, RemovedUrl>(
 		    "SELECT
-    			? as url,
+    			id,
+    			url,
     			added_at,
     			added_by_user_id,
-    			is_in_testing
+    			in_testing
         	 FROM queue_urls WHERE url = ?",
 	    )
 		    .bind(&self.url)

@@ -8,6 +8,7 @@ use crate::discord_ids::{DEV_ADD_LINKS};
 use crate::link_module::{UrlProcessor};
 use sqlx::sqlite::SqlitePool;
 use std::{env, error::Error, sync::Arc};
+use tracing::warn;
 use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
@@ -21,7 +22,6 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt::init();
 
     let pool = Arc::new(SqlitePool::connect(&env::var("DATABASE_URL")?).await?);
-    //database::initialize_database(&pool).await?;
 
     let token = env::var("DISCORD_TOKEN")?;
 
@@ -42,7 +42,7 @@ async fn main() -> anyhow::Result<()> {
 
     while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
         let Ok(event) = item else {
-            tracing::warn!(source = ?item.unwrap_err(), "error receiving event");
+            warn!(source = ?item.unwrap_err(), "error receiving event");
 
             continue;
         };
@@ -74,13 +74,14 @@ async fn handle_event(
                 } else if msg.channel_id == DEV_ADD_LINKS {
 	                let url_processor = UrlProcessor::new(
 		                msg.content.to_string(),
+		                msg.id,
 		                msg.channel_id,
 		                msg.author.id,
-		                msg.guild_id,
+		                msg.guild_id.unwrap(),
 		                pool,
 		                http
 	                );
-                    UrlProcessor::triage(&url_processor).await;
+                    url_processor.triage().await;
                 }
             }
         }
