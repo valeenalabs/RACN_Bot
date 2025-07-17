@@ -131,7 +131,7 @@ pub struct UrlChannelReply<'a> {
 
 impl<'a> UrlChannelReply<'a> {
     pub async fn send_reply(&self) {
-        let title = String::from("I detected some Invalid Urls...");
+        let title = String::from("❗ I detected some invalid URLs...");
         let footer = String::from("This is a footer.");
         let mut embed = EmbedBuilder::new()
             .title(title)
@@ -143,7 +143,7 @@ impl<'a> UrlChannelReply<'a> {
                 .map(|queued_url| format!("• {}", queued_url.url))
                 .collect::<Vec<String>>()
                 .join("\n");
-            let field = EmbedFieldBuilder::new("URLs already in queue:", url_list).build();
+            let field = EmbedFieldBuilder::new("URLs already in queue ⬇️", url_list).build();
             embed = embed.field(field);
         }
 
@@ -154,7 +154,7 @@ impl<'a> UrlChannelReply<'a> {
                 .collect::<Vec<String>>()
                 .join("\n");
 
-            let field = EmbedFieldBuilder::new("URLs already in wikiL", url_list).build();
+            let field = EmbedFieldBuilder::new("URLs already in wiki ⬇️", url_list).build();
             embed = embed.field(field);
         }
 
@@ -165,7 +165,7 @@ impl<'a> UrlChannelReply<'a> {
                 .collect::<Vec<String>>()
                 .join("\n");
 
-            let field = EmbedFieldBuilder::new("URLs previously removed:", url_list).build();
+            let field = EmbedFieldBuilder::new("URLs previously removed ⬇️", url_list).build();
             embed = embed.field(field);
         }
 
