@@ -1,5 +1,6 @@
 use crate::database::DbOperations;
 use crate::discord_ids::*;
+use crate::url_channel_interactions::reply::UrlChannelReplyBuilder;
 use crate::utils;
 use crate::wiki_url::WikiUrlProcessor;
 use chrono::prelude::*;
@@ -12,7 +13,6 @@ use tracing::*;
 use twilight_http::Client as HttpClient;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker};
-use crate::utils::UrlChannelReplyBuilder;
 
 #[allow(unused)]
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -197,21 +197,22 @@ impl UrlProcessor {
             self.add_to_queue(&queue_url).await;
         }
 
-	    if !result.duplicate_queue.is_empty() || !result.duplicate_wiki.is_empty() || !result
-		    .duplicate_removed.is_empty() {
+        if !result.duplicate_queue.is_empty()
+            || !result.duplicate_wiki.is_empty()
+            || !result.duplicate_removed.is_empty()
+        {
+            let reply = UrlChannelReplyBuilder::new(&self.client)
+                .channel(self.channel)
+                .user(self.user)
+                .message(self.msg_id)
+                .add_queue_urls(result.duplicate_queue)
+                .add_removed_urls(result.duplicate_removed)
+                .add_wiki_urls(result.duplicate_wiki)
+                .build()
+                .expect("Failed to build reply!");
 
-		    let reply = UrlChannelReplyBuilder::new(&self.client)
-			    .channel(self.channel)
-			    .user(self.user)
-			    .message(self.msg_id)
-			    .add_queue_urls(result.duplicate_queue)
-			    .add_removed_urls(result.duplicate_removed)
-			    .add_wiki_urls(result.duplicate_wiki)
-			    .build()
-			    .expect("Failed to build reply!");
-
-		    reply.send_reply().await;
-	    }
+            reply.send_reply().await;
+        }
     }
 
     // Used to verify if the url is in queue

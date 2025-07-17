@@ -41,7 +41,8 @@ impl WikiUrlProcessor {
                     if in_link {
                         in_link = false;
                         let clean_url = clean_url(&url);
-                        let wiki_url = WikiUrlResult::new(clean_url.to_string(), url_text.clone()).await;
+                        let wiki_url =
+                            WikiUrlResult::new(clean_url.to_string(), url_text.clone()).await;
                         info!("{} : {}", wiki_url.url, wiki_url.name);
                         result.push(wiki_url);
                     }

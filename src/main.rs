@@ -1,6 +1,7 @@
 mod database;
 mod discord_ids;
 mod link_module;
+mod url_channel_interactions;
 mod utils;
 mod wiki_url;
 
@@ -9,12 +10,14 @@ use crate::discord_ids::DEV_ADD_LINKS;
 use crate::link_module::UrlProcessor;
 use sqlx::sqlite::SqlitePool;
 use std::{env, error::Error, sync::Arc};
-use tracing::warn;
+use tracing::*;
 use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
 use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
+use twilight_model::id::Id;
+use twilight_model::id::marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker};
 
 const PREFIX: char = '~';
 #[tokio::main]
@@ -72,7 +75,10 @@ async fn handle_event(
         Event::MessageCreate(msg) => {
             if !msg.author.bot {
                 if msg.content.starts_with(PREFIX) {
+                    todo!("Gonna be used for commands")
                 } else if msg.channel_id == DEV_ADD_LINKS {
+                    // When a message enters, if it's detected to come from a link channel, it
+                    // goes to triage
                     let url_processor = UrlProcessor::new(
                         msg.content.to_string(),
                         msg.id,
@@ -87,35 +93,45 @@ async fn handle_event(
             }
         }
 
+        // When an interaction with a message component happens
         Event::InteractionCreate(interaction) => match interaction.kind {
             InteractionType::MessageComponent => {
-                if let Some(InteractionData::MessageComponent(data)) = &interaction.data {
-                    if data.custom_id == "remove_message" {
-                        let channel_id = interaction.message.as_ref().unwrap().channel_id;
-                        let msg_id = interaction.message.as_ref().unwrap().id;
+                if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
+                    match component_data.custom_id.as_str() {
+                        "remove_message" => {
+                            if let Some(message) = &interaction.message {
+                                let original_message_id = interaction
+                                    .message
+                                    .as_ref() // Convert Option<Message> to Option<&Message>
+                                    .and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
+                                    .and_then(|ref_data| ref_data.message_id); // Get Option<Id<MessageMarker>>
 
-                        match http.delete_message(channel_id, msg_id).await {
-                            Ok(_) => {
-                                eprintln!("Deleted message!");
-                            }
-                            Err(e) => {
-                                eprintln!("Error while deleting msg: {e:?}");
+                                if let Err(e) =
+                                    http.delete_message(message.channel_id, message.id).await
+                                {
+                                    error!("Error deleting message: {e:?}");
+                                } else {
+                                    info!("Bot message deleted")
+                                }
+	                            let _ = http.delete_message(message.channel_id,
+                                                    original_message_id.unwrap()
+		                                                                .cast()).await;
+
+                                let response = InteractionResponse {
+                                    kind: InteractionResponseType::DeferredUpdateMessage,
+                                    data: None,
+                                };
+
+                                if let Err(e) = http
+                                    .interaction(interaction.application_id)
+                                    .create_response(interaction.id, &interaction.token, &response)
+                                    .await
+                                {
+                                    error!("Failed to respond to interaction: {e:?}");
+                                }
                             }
                         }
-
-                        // You must respond to the interaction
-                        let response = InteractionResponse {
-                            kind: InteractionResponseType::DeferredUpdateMessage,
-                            data: None,
-                        };
-
-                        if let Err(e) = http
-                            .interaction(interaction.application_id)
-                            .create_response(interaction.id, &interaction.token, &response)
-                            .await
-                        {
-                            eprintln!("Failed to respond to interaction: {e:?}");
-                        }
+                        _ => {}
                     }
                 }
             }
