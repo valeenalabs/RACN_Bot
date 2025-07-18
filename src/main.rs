@@ -15,9 +15,7 @@ use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType}
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
 use twilight_model::application::interaction::{InteractionData, InteractionType};
-use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
-use twilight_model::id::Id;
-use twilight_model::id::marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker};
+use crate::utils::{delete_message};
 
 const PREFIX: char = '~';
 #[tokio::main]
@@ -64,6 +62,21 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[allow(unused)]
+pub struct CommandHandler {
+
+}
+
+#[allow(unused)]
+pub struct EventHandler {
+	event: Event,
+	client: Arc<HttpClient>,
+	pool: Arc<SqlitePool>,
+	cache: Arc<InMemoryCache>,
+
+
+}
+
 async fn handle_event(
     event: Event,
     http: Arc<HttpClient>,
@@ -99,36 +112,26 @@ async fn handle_event(
                 if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
                     match component_data.custom_id.as_str() {
                         "remove_message" => {
-                            if let Some(message) = &interaction.message {
-                                let original_message_id = interaction
-                                    .message
-                                    .as_ref() // Convert Option<Message> to Option<&Message>
-                                    .and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
-                                    .and_then(|ref_data| ref_data.message_id); // Get Option<Id<MessageMarker>>
 
-                                if let Err(e) =
-                                    http.delete_message(message.channel_id, message.id).await
-                                {
-                                    error!("Error deleting message: {e:?}");
-                                } else {
-                                    info!("Bot message deleted")
-                                }
-	                            let _ = http.delete_message(message.channel_id,
-                                                    original_message_id.unwrap()
-		                                                                .cast()).await;
+                            if let Some(_message) = &interaction.message {
 
-                                let response = InteractionResponse {
-                                    kind: InteractionResponseType::DeferredUpdateMessage,
-                                    data: None,
-                                };
+	                            // Extract the original _message ID from the reference
+	                            let original_message_id = interaction.message
+	                                                                 .as_ref()
+	                                                                 .and_then(|msg| msg.reference.as_ref())
+	                                                                 .and_then(|ref_data| ref_data.message_id);
 
-                                if let Err(e) = http
-                                    .interaction(interaction.application_id)
-                                    .create_response(interaction.id, &interaction.token, &response)
-                                    .await
-                                {
-                                    error!("Failed to respond to interaction: {e:?}");
-                                }
+	                            let author = http.message(interaction.channel.clone().unwrap().id,
+	                                                      original_message_id.unwrap().cast())
+		                            .await.unwrap().model().await.unwrap().author.id;
+
+	                            if interaction.author_id() ==
+		                            Option::from(author) {
+		                                let channel = interaction.channel.clone().unwrap().id;
+									delete_message(&http, channel, original_message_id.unwrap().cast()).await;
+		                            delete_message(&http, channel, interaction.message.clone()
+		                                                                      .unwrap().id).await;
+	                            }
                             }
                         }
                         _ => {}
