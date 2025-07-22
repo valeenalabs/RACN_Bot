@@ -1,146 +1,84 @@
-mod database;
-mod discord_ids;
-mod link_module;
-mod url_channel_interactions;
+mod constant;
+mod url_processor;
 mod utils;
-mod wiki_url;
 
-//use crate::link_module::link_verification;
-use crate::discord_ids::DEV_ADD_LINKS;
-use crate::link_module::UrlProcessor;
-use sqlx::sqlite::SqlitePool;
-use std::{env, error::Error, sync::Arc};
-use tracing::*;
-use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
+use crate::url_processor::{pull_wiki_urls, UrlProcessor};
+use sqlx::PgPool;
+use std::{error::Error, sync::Arc};
+use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
-use twilight_http::Client as HttpClient;
-use twilight_model::application::interaction::{InteractionData, InteractionType};
-use crate::utils::{delete_message};
+use twilight_http::Client;
 
-const PREFIX: char = '~';
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    dotenv::dotenv().ok();
-    tracing_subscriber::fmt::init();
+async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
+    let token = dotenvy::var("DISCORD_TOKEN")?;
 
-    let pool = Arc::new(SqlitePool::connect(&env::var("DATABASE_URL")?).await?);
+    // Specify intents requesting events about things like new and updated
+    // messages in a guild and direct messages.
+    let intents = Intents::GUILD_MESSAGES | Intents::DIRECT_MESSAGES | Intents::MESSAGE_CONTENT;
 
-    let token = env::var("DISCORD_TOKEN")?;
+    // Create a single shard.
+    let mut shard = Shard::new(ShardId::ONE, token.clone(), intents);
 
-    let mut shard = Shard::new(
-        ShardId::ONE,
-        token.clone(),
-        Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT,
-    );
+    // The http client is separate from the gateway, so startup a new
+    // one, also use Arc such that it can be cloned to other threads.
+    let http = Arc::new(Client::new(token));
 
-    let http = Arc::new(HttpClient::new(token));
-    UrlProcessor::process_wiki_urls(&pool).await;
-    let cache = Arc::new(
-        DefaultInMemoryCache::builder()
-            .message_cache_size(100)
-            .resource_types(ResourceType::MESSAGE)
-            .build(),
-    );
+    let database_url = dotenvy::var("DATABASE_URL").expect("DATABASE_URL must be set!");
+    let db_pool = Arc::new(PgPool::connect(&database_url).await?);
 
+    // Since we only care about messages, make the cache only process messages.
+    let cache = DefaultInMemoryCache::builder()
+        .resource_types(ResourceType::MESSAGE)
+        .build();
+
+	pull_wiki_urls(Arc::clone(&db_pool)).await.expect("TODO: panic message");
+
+    // Startup the event loop to process each event in the event stream as they
+    // come in.
     while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
         let Ok(event) = item else {
-            warn!(source = ?item.unwrap_err(), "error receiving event");
+            tracing::warn!(source = ?item.unwrap_err(), "error receiving event");
 
             continue;
         };
-
+        // Update the cache.
         cache.update(&event);
 
-        tokio::spawn(handle_event(
-            event,
-            Arc::clone(&http),
-            Arc::clone(&pool),
-            Arc::clone(&cache),
-        ));
+        // Spawn a new task to handle the event
+        tokio::spawn(handle_event(event, Arc::clone(&http), Arc::clone(&db_pool)));
     }
 
     Ok(())
 }
 
-#[allow(unused)]
-pub struct CommandHandler {
-
-}
-
-#[allow(unused)]
-pub struct EventHandler {
-	event: Event,
-	client: Arc<HttpClient>,
-	pool: Arc<SqlitePool>,
-	cache: Arc<InMemoryCache>,
-
-
-}
-
 async fn handle_event(
     event: Event,
-    http: Arc<HttpClient>,
-    pool: Arc<SqlitePool>,
-    _cache: Arc<InMemoryCache>,
+    http: Arc<Client>,
+    db_pool: Arc<PgPool>,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
-    #[allow(clippy::single_match)]
     match event {
         Event::MessageCreate(msg) => {
-            if !msg.author.bot {
-                if msg.content.starts_with(PREFIX) {
-                    todo!("Gonna be used for commands")
-                } else if msg.channel_id == DEV_ADD_LINKS {
-                    // When a message enters, if it's detected to come from a link channel, it
-                    // goes to triage
-                    let url_processor = UrlProcessor::new(
-                        msg.content.to_string(),
-                        msg.id,
-                        msg.channel_id,
-                        msg.author.id,
-                        msg.guild_id.unwrap(),
-                        pool,
-                        http,
-                    );
-                    url_processor.triage().await;
-                }
+            if msg.channel_id.get() as i64 == constant::DEV_ADD_LINKS
+                || msg.channel_id == constant::DEV_LINK_TESTING
+                || msg.channel_id == constant::DEV_REMOVE_SITES
+                || msg.channel_id == constant::DEV_DEAD_SITES
+            {
+	            UrlProcessor::new(
+		            msg.guild_id.unwrap().get() as i64,
+		            msg.channel_id.get() as i64,
+		            msg.id.get() as i64,
+		            msg.author.id.get() as i64,
+		            msg.author.name.to_owned(),
+		            msg.content.to_owned(),
+		            Arc::clone(&db_pool),
+		            Arc::clone(&http),
+	            ).process_submission_request().await;
             }
         }
-
-        // When an interaction with a message component happens
-        Event::InteractionCreate(interaction) => match interaction.kind {
-            InteractionType::MessageComponent => {
-                if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
-                    match component_data.custom_id.as_str() {
-                        "remove_message" => {
-
-                            if let Some(_message) = &interaction.message {
-
-	                            // Extract the original _message ID from the reference
-	                            let original_message_id = interaction.message
-	                                                                 .as_ref()
-	                                                                 .and_then(|msg| msg.reference.as_ref())
-	                                                                 .and_then(|ref_data| ref_data.message_id);
-
-	                            let author = http.message(interaction.channel.clone().unwrap().id,
-	                                                      original_message_id.unwrap().cast())
-		                            .await.unwrap().model().await.unwrap().author.id;
-
-	                            if interaction.author_id() ==
-		                            Option::from(author) {
-		                                let channel = interaction.channel.clone().unwrap().id;
-									delete_message(&http, channel, original_message_id.unwrap().cast()).await;
-		                            delete_message(&http, channel, interaction.message.clone()
-		                                                                      .unwrap().id).await;
-	                            }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            _ => {}
-        },
-
+	    Event::Ready(_) => {
+		    println!("Shard is ready");
+        }
         _ => {}
     }
 
