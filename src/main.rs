@@ -2,19 +2,30 @@ mod constant;
 mod reply;
 mod url_processor;
 mod utils;
+#[allow(unused_imports)]
+use crate::{
+	constant::ids::channels::{DEV_ADD_LINKS, DEV_LINK_TESTING, DEV_REMOVE_SITES, DEV_DEAD_SITES},
+	url_processor::{UrlProcessor, pull_wiki_urls}
+};
 
-use crate::url_processor::{UrlProcessor, pull_wiki_urls};
 use sqlx::PgPool;
-use std::{error::Error, sync::Arc};
-use std::ops::Deref;
-use tracing::*;
+use std::{
+	ops::Deref,
+	error::Error,
+	sync::Arc,
+};
+#[allow(unused_imports)]
+use tracing::{instrument, info, debug, error, warn};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client;
-use twilight_model::application::interaction::{InteractionData, InteractionType};
-use twilight_model::gateway::payload::incoming::{InteractionCreate, MessageCreate};
-use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
-
+#[allow(unused_imports)]
+use twilight_model::{
+	application::interaction::{InteractionData, InteractionType},
+	gateway::payload::incoming::{InteractionCreate, MessageCreate, ThreadCreate},
+	http::interaction::{InteractionResponse, InteractionResponseType},
+	id::marker::{UserMarker},
+};
 #[instrument(level = "debug")]
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -55,18 +66,14 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         cache.update(&event);
 
         // Spawn a new task to handle the event
-       // tokio::spawn(handle_event(event, Arc::clone(&http), Arc::clone(&db_pool)));
-	    let event = Arc::new(event);
-	    let event_handler = EventHandler::new(
-		    Arc::clone(&event),
-		    Arc::clone(&http),
-		    Arc::clone(&db_pool)
-	    ).await;
+        // tokio::spawn(handle_event(event, Arc::clone(&http), Arc::clone(&db_pool)));
+        let event = Arc::new(event);
+        let event_handler =
+            EventHandler::new(Arc::clone(&event), Arc::clone(&http), Arc::clone(&db_pool)).await;
 
-	    tokio::spawn(async move {
-		    event_handler.handle_event().await;
-	    });
-
+        tokio::spawn(async move {
+            event_handler.handle_event().await;
+        });
     }
 
     Ok(())
@@ -74,121 +81,114 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
 
 #[derive(Debug)]
 pub struct EventHandler {
-	event: Arc<Event>,
-	http: Arc<Client>,
-	db_pool: Arc<PgPool>
+    event: Arc<Event>,
+    http: Arc<Client>,
+    db_pool: Arc<PgPool>,
 }
 
 impl EventHandler {
-	pub async fn new (event: Arc<Event>, http: Arc<Client>, db_pool: Arc<PgPool>) -> Self {
-		Self {
-			event,
-			http,
-			db_pool
-		}
-	}
-	pub async fn handle_event(&self) {
-		match &self.event.deref() {
-			Event::MessageCreate(message) => self.message_create(*message.clone()).await,
-			Event::InteractionCreate(interaction) => self.interaction_create(*interaction.clone())
-				.await,
-			_ => {}
-		}
-	}
+    #[instrument(level = "debug")]
+    pub async fn new(event: Arc<Event>, http: Arc<Client>, db_pool: Arc<PgPool>) -> Self {
+        Self {
+            event,
+            http,
+            db_pool,
+        }
+    }
 
-	async fn message_create(&self, message: MessageCreate) {
-		if message.channel_id.get() as i64 == constant::DEV_ADD_LINKS
-			|| message.channel_id == constant::DEV_LINK_TESTING
-			|| message.channel_id == constant::DEV_REMOVE_SITES
-			|| message.channel_id == constant::DEV_DEAD_SITES
-		{
-			UrlProcessor::new(
-				message.guild_id.unwrap().get() as i64,
-				message.channel_id.get() as i64,
-				message.id.get() as i64,
-				message.author.id.get() as i64,
-				message.author.name.to_owned(),
-				message.content.to_owned(),
-				Arc::clone(&self.db_pool),
-				Arc::clone(&self.http),
-			)
-				.process_submission_request()
-				.await;
-		}
-	}
+    #[instrument(level = "debug")]
+    pub async fn handle_event(&self) {
+        match &self.event.deref() {
+            Event::MessageCreate(message) => self.message_create(*message.clone()).await,
+            Event::InteractionCreate(interaction) => {
+                self.interaction_create(*interaction.clone()).await
+            }
+            _ => {}
+        }
+    }
+    #[instrument(level = "debug")]
+    async fn message_create(&self, message: MessageCreate) {
+        if message.channel_id.get() as i64 == DEV_ADD_LINKS
+            || message.channel_id.get() as i64 == DEV_LINK_TESTING
+            || message.channel_id.get() as i64 == DEV_REMOVE_SITES
+            || message.channel_id.get() as i64 == DEV_DEAD_SITES
+        {
+            UrlProcessor::new(
+                message.guild_id.unwrap().get() as i64,
+                message.channel_id.get() as i64,
+                message.id.get() as i64,
+                message.author.id.get() as i64,
+                message.author.name.to_owned(),
+                message.content.to_owned(),
+                Arc::clone(&self.db_pool),
+                Arc::clone(&self.http),
+            )
+            .process_submission_request()
+            .await;
+        }
+    }
 
-	async fn interaction_create(&self, interaction: InteractionCreate) {
-		if interaction.kind == InteractionType::MessageComponent {
-  				if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
-  					if component_data.custom_id.as_str() == "remove_message" {
-       							if let Some(message) = &interaction.message {
-       								let original_message_id = interaction
-       									.message
-       									.as_ref() // Convert Option<Message> to Option<&Message>
-       									.and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
-       									.and_then(|ref_data| ref_data.message_id); // Get Option<Id<MessageMarker>>
+	#[instrument(level = "debug")]
+	#[allow(unused)]
+    async fn thread_create(&self, thread: ThreadCreate) {
+        if thread.clone().parent_id.unwrap().get() as i64 == DEV_LINK_TESTING {
+            UrlProcessor::new(
+                thread.guild_id.unwrap().get() as i64,
+                thread.parent_id.unwrap().get() as i64,
+                thread.id.get() as i64,
+                thread.owner_id.unwrap().get() as i64,
+                thread.owner_id.unwrap().get().to_string(),
+                "to_do".to_string(),
+                Arc::clone(&self.db_pool),
+                Arc::clone(&self.http),
+            )
+            .process_submission_request()
+            .await;
+        }
+    }
 
-       								if let Err(e) =
-       									&self.http.delete_message(message.channel_id, message.id).await
-       								{
-       									error!("Error deleting message: {e:?}");
-       								} else {
-       									info!("Bot message deleted")
-       								}
-       								let _ = &self.http.delete_message(message.channel_id,
-       								                                  original_message_id.unwrap()
-       								                                                     .cast()).await;
+    #[instrument(level = "debug")]
+    async fn interaction_create(&self, interaction: InteractionCreate) {
+        if interaction.kind == InteractionType::MessageComponent {
+            if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
+                if component_data.custom_id.as_str() == "remove_message" {
+                    if let Some(message) = &interaction.message {
+                        let original_message_id = interaction
+                            .message
+                            .as_ref() // Convert Option<Message> to Option<&Message>
+                            .and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
+                            .and_then(|ref_data| ref_data.message_id); // Get Option<Id<MessageMarker>>
 
-       								let response = InteractionResponse {
-       									kind: InteractionResponseType::DeferredUpdateMessage,
-       									data: None,
-       								};
+                        if let Err(e) = &self
+                            .http
+                            .delete_message(message.channel_id, message.id)
+                            .await
+                        {
+                            error!("Error deleting message: {e:?}");
+                        } else {
+                            info!("Bot message deleted")
+                        }
+                        let _ = &self
+                            .http
+                            .delete_message(message.channel_id, original_message_id.unwrap().cast())
+                            .await;
 
-       								if let Err(e) = &self.http
-       								                     .interaction(interaction.application_id)
-       								                     .create_response(interaction.id, &interaction.token, &response)
-       								                     .await
-       								{
-       									error!("Failed to respond to interaction: {e:?}");
-       								}
-       							}
-       						}
-  				}
-  			}
-		#[instrument]
-		async fn handle_event(
-			event: Event,
-			http: Arc<Client>,
-			db_pool: Arc<PgPool>,
-		) -> Result<(), Box<dyn Error + Send + Sync>> {
-			match event {
-				Event::MessageCreate(msg) => {
-					if msg.channel_id.get() as i64 == constant::DEV_ADD_LINKS
-						|| msg.channel_id == constant::DEV_LINK_TESTING
-						|| msg.channel_id == constant::DEV_REMOVE_SITES
-						|| msg.channel_id == constant::DEV_DEAD_SITES
-					{
-						UrlProcessor::new(
-							msg.guild_id.unwrap().get() as i64,
-							msg.channel_id.get() as i64,
-							msg.id.get() as i64,
-							msg.author.id.get() as i64,
-							msg.author.name.to_owned(),
-							msg.content.to_owned(),
-							Arc::clone(&db_pool),
-							Arc::clone(&http),
-						)
-							.process_submission_request()
-							.await;
-					}
-				}
-				Event::Ready(_) => {
-					println!("Shard is ready");
-				}
-				_ => {}
-			}
+                        let response = InteractionResponse {
+                            kind: InteractionResponseType::DeferredUpdateMessage,
+                            data: None,
+                        };
 
-			Ok(())
-		}
-	}
+                        if let Err(e) = &self
+                            .http
+                            .interaction(interaction.application_id)
+                            .create_response(interaction.id, &interaction.token, &response)
+                            .await
+                        {
+                            error!("Failed to respond to interaction: {e:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

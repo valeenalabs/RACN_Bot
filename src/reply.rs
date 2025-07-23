@@ -1,7 +1,11 @@
-use crate::url_processor::UrlRecord;
+use std::iter::Map;
+use std::slice::Iter;
+use std::str::FromStr;
+use crate::url_processor::{UrlRecord, UrlStatus};
 use std::sync::Arc;
 use tracing::{error, info, instrument};
 use twilight_http::Client;
+#[allow(unused_imports)]
 use twilight_model::{
     channel::message::{
         EmojiReactionType,
@@ -13,6 +17,7 @@ use twilight_model::{
     },
 };
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
+use crate::constant::messages::reply_messages::{DELETE_BUTTON_LABEL, DUPLICATE_TITLE, FOOTER_TEXT, QUEUE_FIELD_TITLE, REMOVED_FIELD_TITLE, WIKI_FIELD_TITLE};
 
 #[derive(Debug)]
 pub struct UrlChannelReplyBuilder<'a> {
@@ -38,36 +43,43 @@ impl<'a> UrlChannelReplyBuilder<'a> {
         }
     }
 
-    pub fn channel(mut self, channel: Id<ChannelMarker>) -> Self {
+	#[instrument(level = "debug")]
+	pub fn channel(mut self, channel: Id<ChannelMarker>) -> Self {
         self.channel = Some(channel);
         self
     }
 
-    pub fn user(mut self, user: Id<UserMarker>) -> Self {
+	#[instrument(level = "debug")]
+	pub fn user(mut self, user: Id<UserMarker>) -> Self {
         self.user = Some(user);
         self
     }
 
+	#[instrument(level = "debug")]
     pub fn message(mut self, message: Id<MessageMarker>) -> Self {
         self.message = Some(message);
         self
     }
 
+	#[instrument(level = "debug")]
     pub fn add_queue_urls(mut self, urls: Vec<UrlRecord>) -> Self {
         self.queued_urls = urls;
         self
     }
 
+	#[instrument(level = "debug")]
     pub fn add_removed_urls(mut self, urls: Vec<UrlRecord>) -> Self {
         self.removed_urls = urls;
         self
     }
 
+	#[instrument(level = "debug")]
     pub fn add_wiki_urls(mut self, urls: Vec<UrlRecord>) -> Self {
         self.wiki_urls = urls;
         self
     }
 
+	#[instrument(level = "debug")]
     pub fn build(self) -> Result<UrlChannelReply<'a>, &'static str> {
         // Make sure we have all required fields
         let channel = self.channel.ok_or("Channel is required!");
@@ -132,51 +144,49 @@ pub struct UrlChannelReply<'a> {
 }
 
 impl<'a> UrlChannelReply<'a> {
-	#[instrument(level = "debug")]
-	pub async fn send_reply(&self) {
-        let title = String::from("❗ I detected some invalid URLs...");
-        let footer = String::from("This is a footer.");
+	fn format_url_list(&self, urls: &[UrlRecord]) -> String {
+		urls.iter()
+		    .map(|url| {
+			    match url.status.as_ref() {
+				    "queue_urls" => format!("• {:?}", url.url),
+				    "wiki_urls" => format!("• {:?} - {}", url.url, url.status.display_name()),
+				    "removed_urls" => format!(
+					    "• {:?} - {:?}\nContext: {}",
+					    url.url,
+					    url.status.submission_url(),
+					    url.status.submission_reason()
+				    ),
+				    _ => format!("• {:?} - Unknown status", url.url),
+			    }
+		    })
+		    .collect::<Vec<String>>()
+		    .join("\n")
+	}
+
+    #[instrument(level = "debug")]
+    pub async fn send_reply(&self) {
         let mut embed = EmbedBuilder::new()
-            .title(title)
-            .footer(EmbedFooterBuilder::new(footer));
+            .title(DUPLICATE_TITLE)
+            .footer(EmbedFooterBuilder::new(FOOTER_TEXT));
 
+	    // Embed builder for when URLs are in queue
         if let Some(urls) = &self.queued_url_vec {
-            let url_list = urls
-                .iter()
-                .map(|queued_url| format!("• {}", queued_url.url))
-                .collect::<Vec<String>>()
-                .join("\n");
-            let field = EmbedFieldBuilder::new("URLs already in queue ⬇️", url_list).build();
+            let url_list = self.format_url_list(urls);
+            let field = EmbedFieldBuilder::new(QUEUE_FIELD_TITLE, url_list).build();
             embed = embed.field(field);
         }
 
+	    // Embed builder for when URLs are on wiki
         if let Some(urls) = &self.in_wiki_url_vec {
-            let url_list = urls
-                .iter()
-                .map(|wiki_url| format!("• {} - {}", wiki_url.url, wiki_url.status.display_name()))
-                .collect::<Vec<String>>()
-                .join("\n");
-
-            let field = EmbedFieldBuilder::new("URLs already in wiki ⬇️", url_list).build();
+            let url_list = self.format_url_list(urls);
+            let field = EmbedFieldBuilder::new(WIKI_FIELD_TITLE, url_list).build();
             embed = embed.field(field);
         }
 
+	    // Embed builder for when URLs are removed / dead
         if let Some(urls) = &self.removed_url_vec {
-            let url_list = urls
-                .iter()
-                .map(|removed_url| {
-                    format!(
-                        "• {} - {:?}
-                        Context: {}",
-                        removed_url.url,
-                        removed_url.status.submission_url(),
-                        removed_url.status.submission_reason()
-                    )
-                })
-                .collect::<Vec<String>>()
-                .join("\n");
-
-            let field = EmbedFieldBuilder::new("URLs previously removed ⬇️", url_list).build();
+            let url_list = self.format_url_list(urls);
+            let field = EmbedFieldBuilder::new(REMOVED_FIELD_TITLE, url_list).build();
             embed = embed.field(field);
         }
 
@@ -186,11 +196,12 @@ impl<'a> UrlChannelReply<'a> {
             name: "❌".parse().unwrap(),
         };
 
+	    // Builder for the 'X' button
         let delete_btn = Component::ActionRow(ActionRow {
             components: Vec::from([Component::Button(Button {
                 custom_id: Some("remove_message".to_owned()),
                 disabled: false,
-                label: None,
+                label: Some(DELETE_BUTTON_LABEL.parse().unwrap()),
                 emoji: Some(delete_btn_emoji),
                 style: ButtonStyle::Primary,
                 url: None,
@@ -210,4 +221,14 @@ impl<'a> UrlChannelReply<'a> {
             Err(e) => error!("Failed to send reply: {e:?}"),
         }
     }
+
+	async fn url_submission_reply(&self) {
+
+	}
+
+	async fn url_removal_reply(&self) {
+
+	}
+
+
 }
