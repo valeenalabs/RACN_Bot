@@ -212,7 +212,7 @@ impl<'a> UrlChannelReply<'a> {
             .components(&[delete_btn])
             .await.is_ok() {
 	         true => Ok(()),
-	         false => Err(anyhow!("Error"))
+	         false => Err(anyhow!("Error while sending the reply"))
          }
 
     }

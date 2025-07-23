@@ -211,7 +211,7 @@ impl UrlProcessor {
 		}
 	}
 
-	#[instrument(level = "debug", "error")]
+	#[instrument(level = "debug")]
 	async fn batch_save_urls(&self, urls: &[String]) -> Result<(), SqlxError> {
 		if urls.is_empty() {
 			return Ok(());
@@ -423,61 +423,6 @@ impl UrlProcessor {
 		    .trim_start_matches("www.")
 		    .trim_end_matches('/')
 	}
-
-	// Do I still need this? Prob not
-	/*#[instrument(level = "debug")]
-	async fn save_url_record(&self, record: &UrlRecord) -> Result<(), SqlxError> {
-		match &record.status {
-			UrlStatus::InQueue {
-				added_at,
-				added_by,
-				submission_url,
-			} => {
-				sqlx::query(
-					"INSERT INTO queue_urls(url, added_at, added_by, submission_url) \
-				VALUES  ($1, $2, $3, $4)",
-				)
-				.bind(&record.url)
-				.bind(added_at)
-				.bind(added_by)
-				.bind(submission_url)
-				.execute(&*self.db_pool)
-				.await?;
-			}
-
-			UrlStatus::Removed {
-				added_at,
-				added_by,
-				submission_url,
-				submission_reason,
-				removal_type,
-			} => {
-				query(
-					"INSERT INTO removed_urls (url, added_at, added_by, submission_url, \
-				submission_reason, removal_type) VALUES ($1, $2, $3, $4, $5, $6)",
-				)
-				.bind(&record.url)
-				.bind(added_at)
-				.bind(added_by)
-				.bind(submission_url)
-				.bind(submission_reason)
-				.bind(removal_type.as_ref().to_string())
-				.execute(&*self.db_pool)
-				.await?;
-			}
-			UrlStatus::InWiki { name } => {
-				query("INSERT INTO wiki_urls (url, name) VALUES ($1, $2)")
-					.bind(&record.url)
-					.bind(name)
-					.execute(&*self.db_pool)
-					.await?;
-			}
-			UrlStatus::None => {
-				drop(SqlxError::RowNotFound);
-			}
-		}
-		Ok(())
-	}*/
 }
 
 #[instrument(level = "debug")]

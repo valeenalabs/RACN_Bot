@@ -33,7 +33,8 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     info!("Starting the bot...");
     // Specify intents requesting events about things like new and updated
     // messages in a guild and direct messages.
-    let intents = Intents::GUILD_MESSAGES | Intents::DIRECT_MESSAGES | Intents::MESSAGE_CONTENT;
+    let intents = Intents::GUILD_MESSAGES | Intents::DIRECT_MESSAGES | Intents::MESSAGE_CONTENT |
+	    Intents::GUILDS;
 
     // Create a single shard.
     let mut shard = Shard::new(ShardId::ONE, token.clone(), intents);
@@ -99,9 +100,9 @@ impl EventHandler {
     pub async fn handle_event(&self) {
         match &self.event.deref() {
             Event::MessageCreate(message) => self.message_create(*message.clone()).await,
-            Event::InteractionCreate(interaction) => {
-                self.interaction_create(*interaction.clone()).await
-            }
+            Event::InteractionCreate(interaction) => self.interaction_create(*interaction.clone()
+            ).await,
+	        Event::ThreadCreate(thread) => self.thread_create(*thread.clone()).await,
             _ => {}
         }
     }
@@ -130,7 +131,14 @@ impl EventHandler {
 	#[instrument(level = "debug")]
 	#[allow(unused)]
     async fn thread_create(&self, thread: ThreadCreate) {
-        if thread.clone().parent_id.unwrap().get() as i64 == DEV_LINK_TESTING {
+		println!("THREAD: {thread:?}");
+        if thread.clone().id.get() as i64 == DEV_LINK_TESTING {
+
+	        info!("THREAD CREATED");
+	        let message_id = thread.last_message_id;
+	        let content = message_id.unwrap().to_string();
+	        info!("{content}");
+
             UrlProcessor::new(
                 thread.guild_id.unwrap().get() as i64,
                 thread.parent_id.unwrap().get() as i64,
