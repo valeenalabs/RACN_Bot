@@ -1,10 +1,9 @@
-mod constant;
+mod utils;
 mod reply;
 mod url_processor;
-mod utils;
 #[allow(unused_imports)]
 use crate::{
-	constant::ids::channels::{DEV_ADD_LINKS, DEV_LINK_TESTING, DEV_REMOVE_SITES, DEV_DEAD_SITES},
+	utils::constants::channels::{DEV_ADD_LINKS, DEV_LINK_TESTING, DEV_REMOVE_SITES, DEV_DEAD_SITES},
 	url_processor::{UrlProcessor, pull_wiki_urls}
 };
 

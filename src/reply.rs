@@ -1,24 +1,22 @@
-use std::iter::Map;
-use std::slice::Iter;
-use std::str::FromStr;
-use crate::url_processor::{UrlRecord, UrlStatus};
+use crate::url_processor::UrlRecord;
+use crate::utils::helpers::SubmissionType;
 use std::sync::Arc;
-use tracing::{error, info, instrument};
+use anyhow::anyhow;
+use strum::EnumProperty;
+use tracing::instrument;
 use twilight_http::Client;
 #[allow(unused_imports)]
 use twilight_model::{
-    channel::message::{
-        EmojiReactionType,
-        component::{ActionRow, Button, ButtonStyle, Component},
-    },
-    id::{
-        Id,
-        marker::{ChannelMarker, MessageMarker, UserMarker},
-    },
+	channel::message::{
+		component::{ActionRow, Button, ButtonStyle, Component},
+		EmojiReactionType,
+	},
+	id::{
+		marker::{ChannelMarker, MessageMarker, UserMarker},
+		Id,
+	},
 };
-use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
-use crate::constant::messages::reply_messages::{DELETE_BUTTON_LABEL, DUPLICATE_TITLE, FOOTER_TEXT, QUEUE_FIELD_TITLE, REMOVED_FIELD_TITLE, WIKI_FIELD_TITLE};
-
+use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 #[derive(Debug)]
 pub struct UrlChannelReplyBuilder<'a> {
     client: &'a Arc<Client>,
@@ -143,57 +141,55 @@ pub struct UrlChannelReply<'a> {
     pub in_wiki_url_vec: Option<Vec<UrlRecord>>,
 }
 
+
 impl<'a> UrlChannelReply<'a> {
 	fn format_url_list(&self, urls: &[UrlRecord]) -> String {
 		urls.iter()
 		    .map(|url| {
 			    match url.status.as_ref() {
-				    "queue_urls" => format!("• {:?}", url.url),
-				    "wiki_urls" => format!("• {:?} - {}", url.url, url.status.display_name()),
-				    "removed_urls" => format!(
-					    "• {:?} - {:?}\nContext: {}",
-					    url.url,
-					    url.status.submission_url(),
-					    url.status.submission_reason()
-				    ),
-				    _ => format!("• {:?} - Unknown status", url.url),
+				    "queue_urls" => {
+					    url.url.iter()
+					       .map(|u| format!("• {u}"))
+					       .collect::<Vec<String>>()
+					       .join("\n")
+				    },
+				    "wiki_urls" => {
+					    url.url.iter()
+					       .map(|u| format!("• {} - {}", u, url.status.display_name()))
+					       .collect::<Vec<String>>()
+					       .join("\n")
+				    },
+				    "removed_urls" => {
+					    url.url.iter()
+					       .map(|u| format!(
+						       "• {} - {}\nContext: Coming soon:tm:",
+						       u,
+						       url.status.submission_url(),
+					       ))
+					       .collect::<Vec<String>>()
+					       .join("\n")
+				    },
+				    _ => {
+					    url.url.iter()
+					       .map(|u| format!("• {u} - Unknown status"))
+					       .collect::<Vec<String>>()
+					       .join("\n")
+				    },
 			    }
 		    })
 		    .collect::<Vec<String>>()
 		    .join("\n")
 	}
 
+
     #[instrument(level = "debug")]
-    pub async fn send_reply(&self) {
-        let mut embed = EmbedBuilder::new()
-            .title(DUPLICATE_TITLE)
-            .footer(EmbedFooterBuilder::new(FOOTER_TEXT));
+    pub async fn send_reply(&self) -> anyhow::Result<()>{
 
-	    // Embed builder for when URLs are in queue
-        if let Some(urls) = &self.queued_url_vec {
-            let url_list = self.format_url_list(urls);
-            let field = EmbedFieldBuilder::new(QUEUE_FIELD_TITLE, url_list).build();
-            embed = embed.field(field);
-        }
+	    let embed: Option<EmbedBuilder> = self.reply_embed().await;
 
-	    // Embed builder for when URLs are on wiki
-        if let Some(urls) = &self.in_wiki_url_vec {
-            let url_list = self.format_url_list(urls);
-            let field = EmbedFieldBuilder::new(WIKI_FIELD_TITLE, url_list).build();
-            embed = embed.field(field);
-        }
-
-	    // Embed builder for when URLs are removed / dead
-        if let Some(urls) = &self.removed_url_vec {
-            let url_list = self.format_url_list(urls);
-            let field = EmbedFieldBuilder::new(REMOVED_FIELD_TITLE, url_list).build();
-            embed = embed.field(field);
-        }
-
-        let built_embed = embed.build();
-
+	    let built_embed = embed.expect("REASON").build();
         let delete_btn_emoji = EmojiReactionType::Unicode {
-            name: "❌".parse().unwrap(),
+            name: "❌".parse()?,
         };
 
 	    // Builder for the 'X' button
@@ -201,7 +197,7 @@ impl<'a> UrlChannelReply<'a> {
             components: Vec::from([Component::Button(Button {
                 custom_id: Some("remove_message".to_owned()),
                 disabled: false,
-                label: Some(DELETE_BUTTON_LABEL.parse().unwrap()),
+                label: Some("DELETE MESSAGE".parse()?),
                 emoji: Some(delete_btn_emoji),
                 style: ButtonStyle::Primary,
                 url: None,
@@ -209,26 +205,48 @@ impl<'a> UrlChannelReply<'a> {
             })]),
         });
 
-        match self
-            .client
+         match self.client
             .create_message(self.channel)
             .reply(self.message)
             .embeds(&[built_embed])
             .components(&[delete_btn])
-            .await
-        {
-            Ok(_) => info!("Reply sent successfully!"),
-            Err(e) => error!("Failed to send reply: {e:?}"),
-        }
+            .await.is_ok() {
+	         true => Ok(()),
+	         false => Err(anyhow!("Error"))
+         }
+
     }
 
-	async fn url_submission_reply(&self) {
+	async fn reply_embed(&self)  -> Option<EmbedBuilder> {
+		let st: SubmissionType = SubmissionType::get(self.channel)
+			.unwrap_or_default();
+		let mut embed = EmbedBuilder::new()
+			.title(st.get_str("Title").unwrap().to_string());
 
+		// Embed builder for when URLs are in queue
+		if let Some(urls) = &self.queued_url_vec {
+			let url_list = self.format_url_list(urls);
+			let field = EmbedFieldBuilder::new(st.get_str("QueueFieldTitle").unwrap().to_string()
+			                                   , url_list).build();
+			embed = embed.field(field)}
+
+		// Embed builder for when URLs are on wiki
+		if let Some(urls) = &self.in_wiki_url_vec {
+			let url_list = self.format_url_list(urls);
+			let field = EmbedFieldBuilder::new(st.get_str("WikiFieldTitle").unwrap().to_string(), url_list).build();
+			embed = embed.field(field);
+		}
+
+		// Embed builder for when URLs are removed / dead
+		if let Some(urls) = &self.removed_url_vec {
+			let url_list = self.format_url_list(urls);
+			let field = EmbedFieldBuilder::new(st.get_str("RemovedFieldTitle").unwrap().to_string(), url_list)
+				.build();
+			embed = embed.field(field);
+		}
+
+		Some(embed)
 	}
-
-	async fn url_removal_reply(&self) {
-
-	}
-
-
 }
+
+
