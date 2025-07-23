@@ -1,6 +1,6 @@
 use crate::url_processor::UrlRecord;
 use std::sync::Arc;
-use tracing::{error, info};
+use tracing::{error, info, instrument};
 use twilight_http::Client;
 use twilight_model::{
     channel::message::{
@@ -111,12 +111,14 @@ impl<'a> UrlChannelReplyBuilder<'a> {
     }
 }
 
+#[derive(Debug)]
 pub enum UrlChannelReplyReason {
     InQueue,
     Removed,
     InWiki,
 }
 
+#[derive(Debug)]
 #[allow(unused)]
 pub struct UrlChannelReply<'a> {
     pub client: &'a Arc<Client>,
@@ -130,7 +132,8 @@ pub struct UrlChannelReply<'a> {
 }
 
 impl<'a> UrlChannelReply<'a> {
-    pub async fn send_reply(&self) {
+	#[instrument(level = "debug")]
+	pub async fn send_reply(&self) {
         let title = String::from("❗ I detected some invalid URLs...");
         let footer = String::from("This is a footer.");
         let mut embed = EmbedBuilder::new()

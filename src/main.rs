@@ -10,8 +10,11 @@ use tracing::*;
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client;
+use twilight_model::application::interaction::{InteractionData, InteractionType};
+use twilight_model::gateway::payload::incoming::{InteractionCreate, MessageCreate};
+use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 
-#[instrument]
+#[instrument(level = "debug")]
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
     let token = dotenvy::var("DISCORD_TOKEN")?;
@@ -51,12 +54,102 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         cache.update(&event);
 
         // Spawn a new task to handle the event
-        tokio::spawn(handle_event(event, Arc::clone(&http), Arc::clone(&db_pool)));
+       // tokio::spawn(handle_event(event, Arc::clone(&http), Arc::clone(&db_pool)));
+	    tokio::spawn(EventHandler::new(event, Arc::clone(&http), Arc::clone(&db_pool)).handle_event());
     }
 
     Ok(())
 }
 
+#[derive(Debug)]
+pub struct EventHandler {
+	event: Event,
+	http: Arc<Client>,
+	db_pool: Arc<PgPool>
+}
+
+impl EventHandler {
+	pub fn new (event: Event, http: Arc<Client>, db_pool: Arc<PgPool>) -> Self {
+		Self {
+			event,
+			http,
+			db_pool
+		}
+	}
+	pub async fn handle_event(&self) {
+		match &self.event {
+			Event::MessageCreate(message) => self.message_create(*message.clone()).await,
+			Event::InteractionCreate(interaction) => self.interaction_create(*interaction.clone())
+				.await,
+			_ => {}
+		}
+	}
+
+	async fn message_create(&self, message: MessageCreate) {
+		if message.channel_id.get() as i64 == constant::DEV_ADD_LINKS
+			|| message.channel_id == constant::DEV_LINK_TESTING
+			|| message.channel_id == constant::DEV_REMOVE_SITES
+			|| message.channel_id == constant::DEV_DEAD_SITES
+		{
+			UrlProcessor::new(
+				message.guild_id.unwrap().get() as i64,
+				message.channel_id.get() as i64,
+				message.id.get() as i64,
+				message.author.id.get() as i64,
+				message.author.name.to_owned(),
+				message.content.to_owned(),
+				Arc::clone(&self.db_pool),
+				Arc::clone(&self.http),
+			)
+				.process_submission_request()
+				.await;
+		}
+	}
+
+	async fn interaction_create(&self, interaction: InteractionCreate) {
+		match interaction.kind {
+			InteractionType::MessageComponent => {
+				if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
+					match component_data.custom_id.as_str() {
+						"remove_message" => {
+							if let Some(message) = &interaction.message {
+								let original_message_id = interaction
+									.message
+									.as_ref() // Convert Option<Message> to Option<&Message>
+									.and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
+									.and_then(|ref_data| ref_data.message_id); // Get Option<Id<MessageMarker>>
+
+								if let Err(e) =
+									&self.http.delete_message(message.channel_id, message.id).await
+								{
+									error!("Error deleting message: {e:?}");
+								} else {
+									info!("Bot message deleted")
+								}
+								let _ = &self.http.delete_message(message.channel_id,
+								                            original_message_id.unwrap()
+								                                               .cast()).await;
+
+								let response = InteractionResponse {
+									kind: InteractionResponseType::DeferredUpdateMessage,
+									data: None,
+								};
+
+								if let Err(e) = &self.http
+									.interaction(interaction.application_id)
+									.create_response(interaction.id, &interaction.token, &response)
+									.await
+								{
+									error!("Failed to respond to interaction: {e:?}");
+								}
+							}
+						}
+						_ => {}
+					}
+				}
+	}
+			_ => {}
+		}
 #[instrument]
 async fn handle_event(
     event: Event,
