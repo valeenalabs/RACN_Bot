@@ -20,3 +20,6 @@ sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "macro
 chrono = { version = "0.4.41", features = ["serde"] }
 reqwest = { version = "0.12"}
 strum = { version = "0.27.2", features = ["derive"] }
+enum_dispatch = "0.3.13"
+derive_more = "2.0.1"
+typed-builder = "0.21.0"

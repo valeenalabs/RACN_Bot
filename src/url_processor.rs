@@ -9,18 +9,23 @@ use crate::{
 };
 use anyhow::{Result};
 use chrono::prelude::*;
+use enum_dispatch::enum_dispatch;
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use regex::Regex;
 use sqlx::{Error as SqlxError, PgPool, QueryBuilder, Row, query, raw_sql};
 use strum::{AsRefStr, EnumString};
 #[allow(unused_imports)]
 use tracing::{instrument, debug, error, info, warn};
+use twilight_gateway::Message;
 use twilight_http::Client;
+use twilight_http::request::channel::message::GetMessage;
+use twilight_model::gateway::payload::incoming::{MessageCreate, MessageDelete};
 #[allow(unused_imports)]
 use twilight_model::id::{
 	Id,
 	marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker},
 };
+use crate::utils::SubmissionType;
 
 #[derive(Debug)]
 pub struct UrlRecord {
@@ -114,40 +119,39 @@ pub enum RemovalType {
 	#[strum(serialize = "dead")]
 	Dead,
 }
+
+pub enum UrlProcessorRequest {
+	MessageCreate,
+	DeleteMessage,
+	ThreadCreate,
+	ThreadUpdate,
+	ThreadDelete,
+}
+#[enum_dispatch]
+trait EventExtractor {
+	fn guild_id(&self) -> Option<i64>;
+	fn channel_id(&self) -> i64;
+	fn message_id(&self) -> i64;
+	fn author_id(&self) -> Option<i64>;
+	fn author_name(&self) -> Option<String>;
+	fn content(&self) -> Option<String>;
+}
+
 #[allow(unused)]
 #[derive(Debug)]
 pub struct UrlProcessor {
-	guild_id: i64,
-	channel_id: i64,
-	message_id: i64,
-	author_id: i64,
-	author_name: String,
-	msg_content: String,
-	db_pool: Arc<PgPool>,
-	client: Arc<Client>,
+	pub db_pool: Arc<PgPool>,
+	pub client: Arc<Client>,
+	request: UrlProcessorRequest
 }
 
 #[allow(clippy::too_many_arguments)]
 impl UrlProcessor {
-	pub fn new(
-		guild_id: i64,
-		channel_id: i64,
-		message_id: i64,
-		author_id: i64,
-		author_name: String,
-		msg_content: String,
-		db_pool: Arc<PgPool>,
-		client: Arc<Client>,
-	) -> Self {
+	pub fn new(message: GetMessage, db_pool: Arc<PgPool>, client: Arc<Client>) -> Self {
 		Self {
-			guild_id,
-			channel_id,
-			message_id,
-			author_id,
-			author_name,
-			msg_content,
+			message,
 			db_pool,
-			client,
+			client
 		}
 	}
 
@@ -158,6 +162,8 @@ impl UrlProcessor {
 			Some(urls) => urls,
 			None => return,
 		};
+
+	//	let submission_type = SubmissionType::get(Id::new(self.channel_id as u64));
 
 		// Batch check for existing URLs
 		let urls_in_db = &self.url_in_db(&urls).await;
@@ -199,15 +205,15 @@ impl UrlProcessor {
 		// If the one of the 'dupe' vectors contains any data, it will send a reply
 		if !wiki_dupe_vec.is_empty() || !removed_dupe_vec.is_empty() || !queue_dupe_vec.is_empty() {
 			let reply = UrlChannelReplyBuilder::new(&self.client)
-				.channel(Id::new(self.channel_id as u64))
-				.user(Id::new(self.author_id as u64))
+				.channel(Id::new(Some(self.channel_id) as u64))
+				.user(Id::new(Some(self.author_id) as u64))
 				.message(Id::new(self.message_id as u64))
 				.add_queue_urls(queue_dupe_vec)
 				.add_removed_urls(removed_dupe_vec)
 				.add_wiki_urls(wiki_dupe_vec)
 				.build()
 				.expect("Failed to build reply!");
-			reply.send_reply().await.expect("TODO: panic message");
+			reply.send_reply().await.expect("Failed to send reply");
 		}
 	}
 
@@ -298,37 +304,55 @@ impl UrlProcessor {
 	}
 
 	#[instrument(level = "debug")]
-	fn validate_url(&self) -> Option<Vec<String>> {
-		let url_regexes = [
-			Regex::new(r"https?://\S{3,}").unwrap(), // Minimum 3 chars after
-			// protocol
-			Regex::new(r"(?i)\bwww\.[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
-			Regex::new(r"(?i)\b[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
-		];
-
-		if !url_regexes
-			.iter()
-			.any(|regex| regex.is_match(&self.msg_content))
-		{
-			info!("Invalid URLs in message: \n{}", self.msg_content);
-			return None;
+	async fn batch_delete_urls(&self, urls: &[String]) -> Result<(), SqlxError> {
+		if urls.is_empty() {
+			return Ok(());
 		}
 
-		let mut found_urls: Vec<String> = Vec::new();
+		// Start a transaction for atomicity
+		let mut tx = self.db_pool.begin().await?;
 
-		for regex in url_regexes.iter() {
-			for capture in regex.find_iter(self.msg_content.as_ref()) {
-				let cleaned_url = Self::clean_url(capture.as_str());
-				found_urls.push(cleaned_url.to_string())
+		match self.channel_id {
+			DEV_ADD_LINKS => {
+				let mut query_builder = QueryBuilder::new("DELETE FROM queue_urls WHERE url IN (");
+
+				let mut separated = query_builder.separated(',');
+				for url in urls {
+					separated.push_bind(url);
+				}
+				separated.push_unseparated(")");
+
+				query_builder.build().execute(&mut *tx).await?;
+			}
+
+			DEV_REMOVE_SITES | DEV_DEAD_SITES => {
+				let mut query_builder = QueryBuilder::new("DELETE FROM removed_urls WHERE url IN (");
+
+				let mut separated = query_builder.separated(',');
+				for url in urls {
+					separated.push_bind(url);
+				}
+				separated.push_unseparated(")");
+
+				query_builder.build().execute(&mut *tx).await?;
+			}
+
+			_ => {
+				// Invalid channel, rollback transaction
+				tx.rollback().await?;
+				return Ok(());
 			}
 		}
-		found_urls.sort();
-		found_urls.dedup();
 
-		info!("Valid URL(s) found: {found_urls:?}");
+		// Commit the transaction
+		tx.commit().await?;
+		info!("Successfully deleted {} URLs", urls.len());
 
-		Some(found_urls)
+		Ok(())
 	}
+
+
+
 
 	async fn url_in_db(&self, urls: &[String]) -> Result<HashMap<String, UrlRecord>, SqlxError> {
 		if urls.is_empty() {

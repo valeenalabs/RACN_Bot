@@ -1,5 +1,4 @@
 use crate::url_processor::UrlRecord;
-use crate::utils::helpers::SubmissionType;
 use std::sync::Arc;
 use anyhow::anyhow;
 use strum::EnumProperty;
@@ -17,6 +16,8 @@ use twilight_model::{
 	},
 };
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
+use crate::utils::{MessageProvider, SubmissionType};
+
 #[derive(Debug)]
 pub struct UrlChannelReplyBuilder<'a> {
     client: &'a Arc<Client>,
@@ -29,7 +30,7 @@ pub struct UrlChannelReplyBuilder<'a> {
 }
 
 impl<'a> UrlChannelReplyBuilder<'a> {
-    pub fn new(client: &'a Arc<Client>) -> Self {
+    pub fn new(client: &Option<Arc<Client>>) -> Self {
         Self {
             client,
             channel: None,
@@ -141,7 +142,6 @@ pub struct UrlChannelReply<'a> {
     pub in_wiki_url_vec: Option<Vec<UrlRecord>>,
 }
 
-
 impl<'a> UrlChannelReply<'a> {
 	fn format_url_list(&self, urls: &[UrlRecord]) -> String {
 		urls.iter()
@@ -197,7 +197,7 @@ impl<'a> UrlChannelReply<'a> {
             components: Vec::from([Component::Button(Button {
                 custom_id: Some("remove_message".to_owned()),
                 disabled: false,
-                label: Some("DELETE MESSAGE".parse()?),
+                label: None,
                 emoji: Some(delete_btn_emoji),
                 style: ButtonStyle::Primary,
                 url: None,
@@ -221,26 +221,25 @@ impl<'a> UrlChannelReply<'a> {
 		let st: SubmissionType = SubmissionType::get(self.channel)
 			.unwrap_or_default();
 		let mut embed = EmbedBuilder::new()
-			.title(st.get_str("Title").unwrap().to_string());
+			.title(st.get_title());
 
 		// Embed builder for when URLs are in queue
 		if let Some(urls) = &self.queued_url_vec {
 			let url_list = self.format_url_list(urls);
-			let field = EmbedFieldBuilder::new(st.get_str("QueueFieldTitle").unwrap().to_string()
-			                                   , url_list).build();
+			let field = EmbedFieldBuilder::new(st.get_queue_field_title(), url_list).build();
 			embed = embed.field(field)}
 
 		// Embed builder for when URLs are on wiki
 		if let Some(urls) = &self.in_wiki_url_vec {
 			let url_list = self.format_url_list(urls);
-			let field = EmbedFieldBuilder::new(st.get_str("WikiFieldTitle").unwrap().to_string(), url_list).build();
+			let field = EmbedFieldBuilder::new(st.get_wiki_field_title(), url_list).build();
 			embed = embed.field(field);
 		}
 
 		// Embed builder for when URLs are removed / dead
 		if let Some(urls) = &self.removed_url_vec {
 			let url_list = self.format_url_list(urls);
-			let field = EmbedFieldBuilder::new(st.get_str("RemovedFieldTitle").unwrap().to_string(), url_list)
+			let field = EmbedFieldBuilder::new(st.get_removed_field_title(), url_list)
 				.build();
 			embed = embed.field(field);
 		}

@@ -10,45 +10,71 @@ pub mod constants {
 	}
 }
 
-pub mod helpers {
-	use crate::utils::constants::channels::{DEV_ADD_LINKS, DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES};
-	use strum::{AsRefStr, EnumProperty, EnumString};
-	use twilight_model::id::marker::ChannelMarker;
-	use twilight_model::id::Id;
+use crate::utils::constants::channels::{DEV_ADD_LINKS, DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES};
+use strum::{AsRefStr, EnumProperty, EnumString};
+use twilight_model::id::marker::ChannelMarker;
+use twilight_model::id::Id;
 
-	#[derive(Default, Debug, PartialEq, AsRefStr, EnumProperty, EnumString)]
-	pub enum SubmissionType {
-		// NEW SUBMISSION
-		#[default]
-		#[strum(props(
-			Title = "Duplicate URLs found!",
-			QueueFieldTitle = "📋 URLs Already in Queue",
-			WikiFieldTitle =
-		"📚 URLs Already Present in Wiki",
-			RemovedFieldTitle = "🗑️ URLs Removed"))]
-		New,
-		//
-		// REMOVAL SUBMISSION
-		#[strum(props(
-			Title = "❗ Warning! Is this intended?",
-			QueueFieldTitle = "URLs currently \
-		in queue!\nDo you want to remove them from it?",
-			WikiFieldTitle = "URLs present in the \
-		wiki\nAre you asking for their \
-		removal?",
-			RemovedFieldTitle = "URLs already removed!\nDo you want to add more information?"))]
-		Removal
+#[derive(Default, Debug, PartialEq, AsRefStr, EnumProperty, EnumString)]
+pub enum SubmissionType {
+	// NEW SUBMISSION
+	#[strum(props(
+		Title =
+		"⚠️ Invalid Links Were Found!",
+		QueueFieldTitle =
+		"📋 Links already in queue ⬇️",
+		WikiFieldTitle =
+		"📚 Link(s) already present in the wiki ⬇️",
+		RemovedFieldTitle =
+		"🗑️ Previously removed links ⬇️"))]
+	New,
+	//
+	// REMOVAL SUBMISSION
+	#[strum(props(
+		Title = "❗ Warning!",
+		QueueFieldTitle =
+		"Links already in queue!\nDo you want to remove them from it?",
+		WikiFieldTitle =
+		"Link(s) already present in the wiki\nAre you asking for their removal?",
+		RemovedFieldTitle =
+		"Link(s) previously removed\nDo you want to add more information?"))]
+	Removal,
+	#[default]
+	None
+}
+
+pub trait MessageProvider {
+	fn get_title(&self) -> &str;
+	fn get_queue_field_title(&self) -> &str;
+	fn get_wiki_field_title(&self) -> &str;
+	fn get_removed_field_title(&self) -> &str;
+}
+
+impl MessageProvider for SubmissionType {
+	fn get_title(&self) -> &str {
+		self.get_str("Title").unwrap_or_default()
 	}
+	fn get_queue_field_title(&self) -> &str {
+		self.get_str("QueueFieldTitle").unwrap_or_default()
+	}
+	fn get_wiki_field_title(&self) -> &str {
+		self.get_str("WikiFieldTitle").unwrap_or_default()
+	}
+	fn get_removed_field_title(&self) -> &str {
+		self.get_str("RemovedFieldTitle").unwrap_or_default()
+	}
+}
 
-	impl SubmissionType {
-		pub fn get(channel: Id<ChannelMarker>) -> Option<SubmissionType> {
-			if channel == DEV_ADD_LINKS || channel == DEV_LINK_TESTING {
-				Some(SubmissionType::New)
-			} else if channel == DEV_REMOVE_SITES || channel == DEV_DEAD_SITES {
-				Some(SubmissionType::Removal)
-			} else {
-				None
-			}
+
+
+impl SubmissionType {
+	pub fn get(channel: Id<ChannelMarker>) -> Option<SubmissionType> {
+		if channel == DEV_ADD_LINKS || channel == DEV_LINK_TESTING {
+			Some(SubmissionType::New)
+		} else if channel == DEV_REMOVE_SITES || channel == DEV_DEAD_SITES {
+			Some(SubmissionType::Removal)
+		} else {
+			None
 		}
 	}
 }
