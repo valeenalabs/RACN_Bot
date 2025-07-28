@@ -3,6 +3,7 @@ mod message_data;
 mod url_service;
 mod utils;
 mod db_operations;
+mod reply;
 
 use crate::message_data::{Builder, MessageDataBuilder};
 use crate::url_service::UrlService;

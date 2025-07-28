@@ -1,9 +1,8 @@
 use crate::message_data::MessageData;
-use sqlx::PgPool;
 use std::sync::Arc;
 use regex::Regex;
 use tracing::log::info;
-use twilight_http::Client;
+use crate::db_operations::{DbEntry, DbOperations, DbTable};
 use crate::Service;
 
 #[derive(Clone, Debug)]
@@ -16,21 +15,9 @@ impl UrlService {
         Self { service }
     }
 
-
-
 	// this method is called by the event handler when a new message is created in the
 	// submissions channels
-    pub fn handle_message_create(&self, message_data: MessageData) {
-		// Vec containing the URLs in the message
-		let urls = self.extract_urls(message_data.message_content.unwrap_or_default());
-
-		// Will run if urls vec is not empty
-		if urls.is_some() {
-			for url in urls.into_iter() {
-
-			}
-		}
-
+    pub async fn handle_message_create(&self, message_data: MessageData) {
 		// What happens here ?
 		// Oh, a new message!
 		// 1. Does it contain links? Yes => we'll iter over them No => bye
@@ -40,7 +27,39 @@ impl UrlService {
 		// 5. Did the link pass the previous checks ? Yes => add it to relevant & react | No =>
 		// call for a reply
 		// The End
-    }
+
+		// Vec containing the URLs in the message
+		let urls = self.extract_urls(message_data.message_content.unwrap_or_default());
+
+		if urls.is_none() {
+			return;
+		}
+
+		let mut in_wiki_vec: Vec<String> = Vec::new();
+		let mut in_queue_vec: Vec<DbEntry> = Vec::new();
+		let mut removed_vec: Vec<DbEntry> = Vec::new();
+		for url in urls.unwrap() {
+			match DbOperations::find_url_entry(self.service.clone(), &url).await {
+				Ok(Some((DbTable::Wiki, _))) => {
+					in_wiki_vec.push(url);
+					continue
+				},
+				Ok(Some((DbTable::Removed, db_entry))) => {
+					removed_vec.push(db_entry);
+					continue
+				},
+				Ok(Some((DbTable::Queue, db_entry))) => {
+					in_queue_vec.push(db_entry);
+					continue
+				},
+				_ => {}
+			}
+		}
+		if !in_wiki_vec.is_empty() || !in_queue_vec.is_empty() || !removed_vec.is_empty() {
+			self.clone().reply(in_wiki_vec.clone(), removed_vec.clone(), in_queue_vec.clone())
+			    .await;
+		}
+	}
 
 	// this method is called by the event handler when a message is edited in the
 	// submissions channels
@@ -56,6 +75,11 @@ impl UrlService {
     pub fn handle_message_delete(&self, message_data: MessageData) {
 		// What happens here ?
 		// 1. Does the message contain links ? Yes => Remove them from the relevant DB. No ? Bye
+	}
+
+	async fn reply(self, in_wiki_vec: Vec<String>, removed_vec: Vec<DbEntry>, in_queue_vec:
+	Vec<DbEntry>) {
+
 	}
 
     fn extract_urls(&self, msg_content: String) -> Option<Vec<String>> {

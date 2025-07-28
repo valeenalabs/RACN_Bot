@@ -1,13 +1,7 @@
-use std::sync::Arc;
-use crate::message_data::MessageData;
 use crate::Service;
-use sqlx::{Error as SqlxError, PgPool, Postgres, QueryBuilder, Row};
-use strum::{AsRefStr, EnumIter};
-use tracing::info;
-use twilight_model::id::Id;
-use twilight_model::id::marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker};
-use crate::utils::constants::channels::{DEV_ADD_LINKS, DEV_DEAD_SITES, DEV_REMOVE_SITES, DEV_LINK_TESTING};
-use iter_tools::iter::prelude;
+use sqlx::{Error as SqlxError, QueryBuilder, Row};
+use std::sync::Arc;
+use strum::AsRefStr;
 #[derive(AsRefStr)]
 pub enum DbTable {
 	#[strum(serialize = "queue_urls")]
@@ -83,6 +77,8 @@ impl Builder for DbEntryBuilder {
 		)
 	}
 }
+
+#[derive(Debug, Clone)]
 pub struct DbEntry {
 	url: Option<String>,
 	channel_id: Option<i64>,
@@ -126,11 +122,11 @@ impl DbOperations {
 	}
 
 	pub async fn find_url_entry(
-		self,
-		url: &str
+		service: Arc<Service>,
+		url: &String
 	) -> Result<Option<(DbTable, DbEntry)>, SqlxError> {
 		let tables = [DbTable::Wiki, DbTable::Removed, DbTable::Queue];
-		let db_pool = &self.service.db_pool;
+		let db_pool = &service.db_pool;
 
 		for table in tables {
 			let query = format!(
