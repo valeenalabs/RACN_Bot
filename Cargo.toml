@@ -21,5 +21,6 @@ chrono = { version = "0.4.41", features = ["serde"] }
 reqwest = { version = "0.12"}
 strum = { version = "0.27.2", features = ["derive"] }
 enum_dispatch = "0.3.13"
-derive_more = "2.0.1"
+#derive_more = { version = "2.0.1", features = ["default"]}
 typed-builder = "0.21.0"
+iter_tools = "0.30.0"
