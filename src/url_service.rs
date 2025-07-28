@@ -16,11 +16,15 @@ impl UrlService {
         Self { service }
     }
 
+
+
 	// this method is called by the event handler when a new message is created in the
 	// submissions channels
     pub fn handle_message_create(&self, message_data: MessageData) {
+		// Vec containing the URLs in the message
 		let urls = self.extract_urls(message_data.message_content.unwrap_or_default());
 
+		// Will run if urls vec is not empty
 		if urls.is_some() {
 			for url in urls.into_iter() {
 

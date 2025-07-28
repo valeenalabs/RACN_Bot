@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use crate::message_data::MessageData;
 use crate::Service;
-use sqlx::{Error as SqlxError, PgPool, Postgres, QueryBuilder};
+use sqlx::{Error as SqlxError, PgPool, Postgres, QueryBuilder, Row};
 use strum::{AsRefStr, EnumIter};
 use tracing::info;
 use twilight_model::id::Id;
@@ -110,8 +110,6 @@ impl DbEntry {
 	}
 }
 
-
-
 pub struct DbOperations {
 	pub db_entries: Vec<DbEntry>,
 	pub service: Arc<Service>,
@@ -126,6 +124,40 @@ impl DbOperations {
 			db_table
 		}
 	}
+
+	pub async fn find_url_entry(
+		self,
+		url: &str
+	) -> Result<Option<(DbTable, DbEntry)>, SqlxError> {
+		let tables = [DbTable::Wiki, DbTable::Removed, DbTable::Queue];
+		let db_pool = &self.service.db_pool;
+
+		for table in tables {
+			let query = format!(
+				"SELECT url, message_id, channel_id, guild_id, user_id FROM {} WHERE url = $1 LIMIT 1",
+				table.as_ref()
+			);
+
+			let row = sqlx::query(&query)
+				.bind(url)
+				.fetch_optional(db_pool.as_ref())
+				.await?;
+
+			if let Some(row) = row {
+				let entry = DbEntry::new(
+					row.get("url"),
+					row.get("message_id"),
+					row.get("channel_id"),
+					row.get("guild_id"),
+					row.get("user_id"),
+				);
+				return Ok(Some((table, entry)));
+			}
+		}
+
+		Ok(None)
+	}
+
 	async fn insert(&self) -> Result<(), SqlxError> {
 
 		// Start a transaction for atomicity
