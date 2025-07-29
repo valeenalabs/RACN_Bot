@@ -3,7 +3,6 @@ mod message_data;
 mod url_service;
 mod utils;
 mod db_operations;
-mod reply;
 
 use crate::message_data::{Builder, MessageDataBuilder};
 use crate::url_service::UrlService;
@@ -12,7 +11,7 @@ use crate::utils::constants::channels::{
 };
 use anyhow::Error;
 use sqlx::PgPool;
-use std::{env, sync::Arc};
+use std::{sync::Arc};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
@@ -52,7 +51,7 @@ async fn main() -> anyhow::Result<()> {
     // Initialize the tracing subscriber.
     tracing_subscriber::fmt::init();
 
-    let token = env::var("DISCORD_TOKEN")?;
+    let token = dotenvy::var("DISCORD_TOKEN")?;
 
     // TODO : pull wiki urls
 
@@ -68,7 +67,7 @@ async fn main() -> anyhow::Result<()> {
     let database_url = dotenvy::var("DATABASE_URL").expect("DATABASE_URL must be set!");
     let db_pool = Arc::new(PgPool::connect(&database_url).await?);
 	let service = Arc::new(Service::new(Arc::clone(&http), Arc::clone(&db_pool)));
-    let url_service = Arc::new(Arc::clone(&service));
+	Arc::new(Arc::clone(&service));
     // Since we only care about new messages, make the cache only
     // cache new messages.
     let cache = DefaultInMemoryCache::builder()
@@ -129,6 +128,7 @@ fn is_submission_channel(channel: Id<ChannelMarker>) -> bool {
 }
 async fn handle_message_create(message: &MessageCreate, service: &Arc<Service>) {
     if is_submission_channel(message.channel_id) {
+	    if message.author.bot { return }
         let builder = MessageDataBuilder::new()
             .set_channel_id(message.channel_id)
             .set_user_id(message.author.id)
@@ -137,12 +137,13 @@ async fn handle_message_create(message: &MessageCreate, service: &Arc<Service>) 
             .set_message_content((*message.content.to_string()).parse().unwrap())
             .clone()
             .build();
-	    UrlService::new(Arc::clone(service)).handle_message_create(builder);
+	    UrlService::new(Arc::clone(service)).handle_message_create(builder).await;
     }
 }
 
 async fn handle_message_update(message: &MessageUpdate, service: &Arc<Service>) {
     if is_submission_channel(message.channel_id) {
+	    if message.author.bot { return }
         let builder = MessageDataBuilder::new()
             .set_channel_id(message.channel_id)
             .set_user_id(message.author.id)
@@ -187,7 +188,7 @@ async fn handle_thread_create(
             .set_message_content(msg.to_owned().content)
             .clone()
             .build();
-	    UrlService::new(Arc::clone(service)).handle_message_create(builder);
+	    UrlService::new(Arc::clone(service)).handle_message_create(builder).await;
 
     }
     Ok(())

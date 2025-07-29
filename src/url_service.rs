@@ -2,8 +2,15 @@ use crate::message_data::MessageData;
 use std::sync::Arc;
 use regex::Regex;
 use tracing::log::info;
-use crate::db_operations::{DbEntry, DbOperations, DbTable};
-use crate::Service;
+use twilight_model::channel::message::{Component, EmojiReactionType};
+use twilight_model::channel::message::component::{ActionRow, Button, ButtonStyle};
+use twilight_model::id::marker::{ChannelMarker, MessageMarker};
+use twilight_model::id::Id as TwilightID;
+use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
+use crate::db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable};
+use crate::db_operations::DbTable::Queue;
+use crate::{db_operations, Service};
+use crate::utils::{MessageProvider, SubmissionType};
 
 #[derive(Clone, Debug)]
 pub struct UrlService {
@@ -29,7 +36,7 @@ impl UrlService {
 		// The End
 
 		// Vec containing the URLs in the message
-		let urls = self.extract_urls(message_data.message_content.unwrap_or_default());
+		let urls = self.extract_urls(message_data.clone().message_content.unwrap_or_default());
 
 		if urls.is_none() {
 			return;
@@ -38,26 +45,52 @@ impl UrlService {
 		let mut in_wiki_vec: Vec<String> = Vec::new();
 		let mut in_queue_vec: Vec<DbEntry> = Vec::new();
 		let mut removed_vec: Vec<DbEntry> = Vec::new();
+		let mut valid_urls_vec: Vec<DbEntry> = Vec::new();
 		for url in urls.unwrap() {
 			match DbOperations::find_url_entry(self.service.clone(), &url).await {
 				Ok(Some((DbTable::Wiki, _))) => {
+					info!("In Wiki: {}", url.clone());
 					in_wiki_vec.push(url);
 					continue
 				},
 				Ok(Some((DbTable::Removed, db_entry))) => {
+					info!("Removed: {}", db_entry.clone().url.unwrap_or_default());
+
 					removed_vec.push(db_entry);
 					continue
 				},
 				Ok(Some((DbTable::Queue, db_entry))) => {
+					info!("In Queue: {}", db_entry.clone().url.unwrap_or_default());
 					in_queue_vec.push(db_entry);
 					continue
 				},
-				_ => {}
+				_ => {
+					let db_entry = DbEntryBuilder::new()
+						.set_url(url)
+						.set_channel_id(message_data.channel_id)
+						.set_user_id(message_data.user_id.unwrap_or_default())
+						.set_message_id(message_data.message_id.unwrap_or_default())
+						.set_guild_id(message_data.guild_id.unwrap_or_default())
+						.clone().build();
+
+					valid_urls_vec.push(db_entry);
+					continue
+				}
 			}
 		}
+
 		if !in_wiki_vec.is_empty() || !in_queue_vec.is_empty() || !removed_vec.is_empty() {
-			self.clone().reply(in_wiki_vec.clone(), removed_vec.clone(), in_queue_vec.clone())
+			self.clone().reply(message_data.clone(), in_wiki_vec.clone(), removed_vec.clone(),
+			                   in_queue_vec.clone())
 			    .await;
+		}
+
+		if !valid_urls_vec.is_empty() {
+			let _ = DbOperations::new(
+				valid_urls_vec,
+				self.clone().service,
+				DbTable::Queue,
+			).insert().await;
 		}
 	}
 
@@ -77,10 +110,81 @@ impl UrlService {
 		// 1. Does the message contain links ? Yes => Remove them from the relevant DB. No ? Bye
 	}
 
-	async fn reply(self, in_wiki_vec: Vec<String>, removed_vec: Vec<DbEntry>, in_queue_vec:
+
+	async fn reply(self, message_data: MessageData, in_wiki_vec: Vec<String>, removed_vec:
+	Vec<DbEntry>, in_queue_vec:
 	Vec<DbEntry>) {
 
+		let delete_btn = Component::ActionRow(ActionRow {
+			components: Vec::from([Component::Button(Button {
+				custom_id: Some("remove_message".to_owned()),
+				disabled: false,
+				label: None,
+				emoji: Some(EmojiReactionType::Unicode { name: "❌".to_string() }),
+				style: ButtonStyle::Primary,
+				url: None,
+				sku_id: None,
+			})]),
+		});
+
+		let submission_type = SubmissionType::get(message_data.channel_id);
+
+		let mut embed = EmbedBuilder::new().title(submission_type.get_title());
+
+		if !in_wiki_vec.is_empty() {
+			let url_list = in_wiki_vec.iter().map(|u| format!("• {u}"))
+				.collect::<Vec<String>>()
+				.join("\n");
+			let field = EmbedFieldBuilder::new(
+				submission_type.get_wiki_field_title(), url_list
+			).build();
+			embed = embed.field(field);
+		}
+
+		if !removed_vec.is_empty() {
+			let url_list = removed_vec.iter()
+				.map(|entry| format!("• {} - https://discord.com/channels/{}/{}/{}",
+					entry.clone().url.unwrap(),
+					entry.guild_id.unwrap(),
+					entry.channel_id.unwrap(),
+					entry.message_id.unwrap()
+				)).collect::<Vec<String>>().join("\n");
+			let field = EmbedFieldBuilder::new(
+				submission_type.get_removed_field_title(), url_list).build();
+			embed = embed.field(field);
+		}
+
+		if !in_queue_vec.is_empty() {
+			let url_list = in_queue_vec.iter().map(|entry| format!("• {} - https://discord\
+			.com/channels/{}/{}/{}",
+			entry.clone().url.unwrap(),
+			entry.guild_id.unwrap(),
+			entry.channel_id.unwrap(),
+			entry.message_id.unwrap()))
+				.collect::<Vec<String>>().join("\n");
+
+			let field = EmbedFieldBuilder::new(
+				submission_type.get_queue_field_title(), url_list).build();
+
+			embed = embed.field(field);
+		}
+
+		let embed = embed.build();
+
+		let twilight_channel_id: TwilightID::<ChannelMarker> = TwilightID::new(message_data
+			.channel_id	as
+			u64);
+		let twilight_message_id: TwilightID::<MessageMarker> = TwilightID::new(message_data
+			.message_id
+			.unwrap() as u64);
+
+		self.service.http.create_message(twilight_channel_id).reply(twilight_message_id).embeds
+		(&[embed]).components(&[delete_btn]).await.expect("Failed to send reply!");
+
+
 	}
+
+
 
     fn extract_urls(&self, msg_content: String) -> Option<Vec<String>> {
         let url_regexes = [

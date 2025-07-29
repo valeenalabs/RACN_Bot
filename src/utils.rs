@@ -14,8 +14,6 @@ use crate::utils::constants::channels::{
     DEV_ADD_LINKS, DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES,
 };
 use strum::{AsRefStr, EnumProperty, EnumString};
-use twilight_model::id::Id;
-use twilight_model::id::marker::ChannelMarker;
 
 #[derive(Default, Debug, PartialEq, AsRefStr, EnumProperty, EnumString)]
 pub enum SubmissionType {
@@ -63,13 +61,13 @@ impl MessageProvider for SubmissionType {
 }
 
 impl SubmissionType {
-    pub fn get(channel: Id<ChannelMarker>) -> Option<SubmissionType> {
+    pub fn get(channel: i64) -> SubmissionType {
         if channel == DEV_ADD_LINKS || channel == DEV_LINK_TESTING {
-            Some(SubmissionType::New)
+            SubmissionType::New
         } else if channel == DEV_REMOVE_SITES || channel == DEV_DEAD_SITES {
-            Some(SubmissionType::Removal)
+            SubmissionType::Removal
         } else {
-            None
+            SubmissionType::None
         }
     }
 }

@@ -2,6 +2,8 @@ use crate::Service;
 use sqlx::{Error as SqlxError, QueryBuilder, Row};
 use std::sync::Arc;
 use strum::AsRefStr;
+use tracing::info;
+
 #[derive(AsRefStr)]
 pub enum DbTable {
 	#[strum(serialize = "queue_urls")]
@@ -21,6 +23,7 @@ pub trait Builder {
 	fn build(self) -> DbEntry;
 }
 
+#[derive(Clone)]
 pub struct DbEntryBuilder {
 	url: Option<String>,
 	channel_id: Option<i64>,
@@ -80,11 +83,11 @@ impl Builder for DbEntryBuilder {
 
 #[derive(Debug, Clone)]
 pub struct DbEntry {
-	url: Option<String>,
-	channel_id: Option<i64>,
-	user_id: Option<i64>,
-	message_id: Option<i64>,
-	guild_id: Option<i64>,
+	pub url: Option<String>,
+	pub channel_id: Option<i64>,
+	pub user_id: Option<i64>,
+	pub message_id: Option<i64>,
+	pub guild_id: Option<i64>,
 }
 
 
@@ -123,38 +126,62 @@ impl DbOperations {
 
 	pub async fn find_url_entry(
 		service: Arc<Service>,
-		url: &String
+		url: &str,
 	) -> Result<Option<(DbTable, DbEntry)>, SqlxError> {
-		let tables = [DbTable::Wiki, DbTable::Removed, DbTable::Queue];
-		let db_pool = &service.db_pool;
 
-		for table in tables {
-			let query = format!(
-				"SELECT url, message_id, channel_id, guild_id, user_id FROM {} WHERE url = $1 LIMIT 1",
-				table.as_ref()
+		// Check wiki_urls first (only url and name columns)
+		if let Some(row) = sqlx::query("SELECT url FROM wiki_urls WHERE url = $1")
+			.bind(url)
+			.fetch_optional(&*service.db_pool)
+			.await?
+		{
+			let db_entry = DbEntry::new(
+				Some(row.get("url")),
+				None, None, None, None
 			);
+			return Ok(Some((DbTable::Wiki, db_entry)));
+		}
 
-			let row = sqlx::query(&query)
-				.bind(url)
-				.fetch_optional(db_pool.as_ref())
-				.await?;
+		// Check removed_urls table
+		if let Some(row) = sqlx::query(
+			"SELECT url, channel_id, user_id, message_id, guild_id FROM removed_urls WHERE url = $1"
+		)
+			.bind(url)
+			.fetch_optional(&*service.db_pool)
+			.await?
+		{
+			let db_entry = DbEntry::new(
+				row.get("url"),
+				row.get("channel_id"),
+				row.get("user_id"),
+				row.get("message_id"),
+				row.get("guild_id"),
+			);
+			return Ok(Some((DbTable::Removed, db_entry)));
+		}
 
-			if let Some(row) = row {
-				let entry = DbEntry::new(
-					row.get("url"),
-					row.get("message_id"),
-					row.get("channel_id"),
-					row.get("guild_id"),
-					row.get("user_id"),
-				);
-				return Ok(Some((table, entry)));
-			}
+		// Check queue_urls table
+		if let Some(row) = sqlx::query(
+			"SELECT url, channel_id, user_id, message_id, guild_id FROM queue_urls WHERE url = $1"
+		)
+			.bind(url)
+			.fetch_optional(&*service.db_pool)
+			.await?
+		{
+			let db_entry = DbEntry::new(
+				row.get("url"),
+				row.get("channel_id"),
+				row.get("user_id"),
+				row.get("message_id"),
+				row.get("guild_id"),
+			);
+			return Ok(Some((DbTable::Queue, db_entry)));
 		}
 
 		Ok(None)
 	}
 
-	async fn insert(&self) -> Result<(), SqlxError> {
+	pub async fn insert(&self) -> Result<(), SqlxError> {
 
 		// Start a transaction for atomicity
 		let mut tx = self.service.db_pool.begin().await?;
