@@ -1,8 +1,7 @@
 use crate::Service;
-use sqlx::{Error as SqlxError, QueryBuilder, Row};
+use sqlx::{Error as SqlxError, Execute, QueryBuilder, Row};
 use std::sync::Arc;
 use strum::AsRefStr;
-use tracing::info;
 
 #[derive(AsRefStr)]
 pub enum DbTable {
@@ -191,16 +190,16 @@ impl DbOperations {
 
 		query_builder.push_values(self.db_entries.iter().map(|entry| (
 			&entry.url,
-			&entry.channel_id,
-			&entry.user_id,
 			&entry.message_id,
-			&entry.guild_id)),
-			|mut b, (url, channel_id, user_id, message_id, guild_id)|{
+			&entry.channel_id,
+			&entry.guild_id,
+			&entry.user_id)),
+			|mut b, (url, message_id, channel_id, guild_id, user_id)|{
 				b.push_bind(url)
-					.push_bind(channel_id)
-					.push_bind(user_id)
 					.push_bind(message_id)
-					.push_bind(guild_id);
+					.push_bind(channel_id)
+					.push_bind(guild_id)
+					.push_bind(user_id);
 			});
 
 		query_builder.push(" ON CONFLICT (url) DO NOTHING");
@@ -213,22 +212,42 @@ impl DbOperations {
 	}
 
 	pub async fn delete(&self) -> Result<(), SqlxError> {
+		tracing::info!("DELETE started!");
+
+		let message_ids: Vec<_> = self.db_entries.iter()
+		                              .filter_map(|entry| entry.message_id)
+		                              .collect();
+
+		if message_ids.is_empty() {
+			tracing::info!("No message IDs to delete");
+			return Ok(());
+		}
+
+		tracing::info!("Deleting {} message IDs: {:?}", message_ids.len(), message_ids);
+		tracing::info!("Table name: {}", self.db_table.as_ref());
 
 		let mut tx = self.service.db_pool.begin().await?;
-		let mut query_builder =
-			QueryBuilder::new(format!("DELETE FROM {} WHERE message = $1", self.db_table.as_ref()));
 
-		query_builder.push_values(self.db_entries.iter().filter_map(|entry| entry.message_id),
-			|mut b, message_id| {
-				b.push_bind(message_id);
-		});
+		let mut query_builder = QueryBuilder::new(format!("DELETE FROM {}", self.db_table.as_ref()));
+		query_builder.push(" WHERE message_id IN (");  // <-- Check this column name!
 
-		query_builder.build().execute(&mut *tx).await?;
+		let mut separated = query_builder.separated(", ");
+		for message_id in message_ids {
+			separated.push_bind(message_id);
+		}
+		query_builder.push(")");
+
+		let query = query_builder.build();
+		tracing::info!("Final query: {}", query.sql());
+
+		let result = query.execute(&mut *tx).await?;
+		tracing::info!("Rows affected: {}", result.rows_affected());
 
 		tx.commit().await?;
-
 		Ok(())
 	}
+
+
 }
 
 

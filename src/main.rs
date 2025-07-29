@@ -4,23 +4,30 @@ mod url_service;
 mod utils;
 mod db_operations;
 
-use crate::message_data::{Builder, MessageDataBuilder};
-use crate::url_service::UrlService;
-use crate::utils::constants::channels::{
-    DEV_ADD_LINKS, DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES,
+use crate::{
+	message_data::{Builder, MessageDataBuilder},
+	url_service::UrlService,
+	utils::constants::channels::{
+		DEV_ADD_LINKS, DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES,
+	}
 };
 use anyhow::Error;
 use sqlx::PgPool;
 use std::{sync::Arc};
-use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
+use iter_tools::Itertools;
+use tracing::{info, Instrument};
+use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
-use twilight_model::gateway::payload::incoming::{
-    InteractionCreate, MessageCreate, MessageDelete, MessageUpdate, ThreadCreate, ThreadDelete,
-    ThreadUpdate,
+use twilight_model::{
+	gateway::payload::incoming::{
+		InteractionCreate, MessageCreate, MessageDelete, MessageUpdate, ThreadCreate, ThreadDelete,
+		ThreadUpdate,
+	},
+	id::Id,
+	id::marker::ChannelMarker
 };
-use twilight_model::id::Id;
-use twilight_model::id::marker::ChannelMarker;
+use twilight_model::gateway::event;
 
 #[derive(Debug)]
 pub struct Service {
@@ -68,48 +75,72 @@ async fn main() -> anyhow::Result<()> {
     let db_pool = Arc::new(PgPool::connect(&database_url).await?);
 	let service = Arc::new(Service::new(Arc::clone(&http), Arc::clone(&db_pool)));
 	Arc::new(Arc::clone(&service));
-    // Since we only care about new messages, make the cache only
-    // cache new messages.
-    let cache = DefaultInMemoryCache::builder()
-        .resource_types(ResourceType::MESSAGE)
-        .build();
+
+	// Cache
+    let cache = Arc::new(DefaultInMemoryCache::builder()
+        .resource_types(ResourceType::MESSAGE | ResourceType::CHANNEL)
+	    .message_cache_size(10000)
+        .build());
 
     // Process each event as they come in.
     while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
         let Ok(event) = item else {
             tracing::warn!(source = ?item.unwrap_err(), "error receiving event");
-
             continue;
         };
 
-        // Update the cache with the event.
-        cache.update(&event);
+	    if event.kind().name().is_some() {
+		    info!("Event Received: {}", event.kind().name().unwrap().to_string());
+	    }
 
         tokio::spawn({
             let _service = service.clone();
+	        let _cache  = Arc::clone(&cache);
             async move {
-                match event {
+                match &event {
                     // Message Events
-                    Event::MessageCreate(msg) => handle_message_create(&msg, &_service).await,
-                    Event::MessageUpdate(msg) => handle_message_update(&msg, &_service).await,
-                    Event::MessageDelete(msg) => handle_message_delete(&msg, &_service).await,
+                    Event::MessageCreate(msg) => {
+	                    _cache.update(&event);
+	                    handle_message_create(msg, &_service).await
+                    },
+                    Event::MessageUpdate(msg) => {
+	                    _cache.update(&event);
+	                    handle_message_update(msg, &_service, _cache)
+		                    .await
+                    },
+                    Event::MessageDelete(msg) => {
+	                    handle_message_delete(msg, &_service, _cache.clone()).await;
+	                    _cache.update(&event);
+
+                    },
 
                     // Thread Events
-                    Event::ThreadCreate(thread) => handle_thread_create(&thread, &_service)
-                        .await
-                        .expect(""),
-                    Event::ThreadUpdate(thread) => handle_thread_update(&thread, &_service)
-                        .await
-                        .expect(""),
+                    Event::ThreadCreate(thread) => {
+	                    _cache.update(&event);
+	                    handle_thread_create(thread, &_service)
+		                    .await
+		                    .expect("")
+
+                    },
+                    Event::ThreadUpdate(thread) => {
+	                    _cache.update(&event);
+	                    handle_thread_update(thread, &_service)
+		                    .await
+		                    .expect("")
+                    },
                     Event::ThreadDelete(thread) => {
-                        handle_thread_delete(&thread, &_service).await;
-                        ().to_owned()
+	                    {
+		                    handle_thread_delete(thread, &_service).await;
+		                    _cache.update(&event);
+	                    }
                     }
 
                     // Interaction Events
                     Event::InteractionCreate(interaction) =>
-                        handle_interaction_create(&interaction, &_service)
-                            .await,
+	                    {
+		                    _cache.update(&event);
+		                    handle_interaction_create(interaction, &_service)
+			                    .await },
 
                     _ => {}
                 }
@@ -127,8 +158,9 @@ fn is_submission_channel(channel: Id<ChannelMarker>) -> bool {
     )
 }
 async fn handle_message_create(message: &MessageCreate, service: &Arc<Service>) {
+
     if is_submission_channel(message.channel_id) {
-	    if message.author.bot { return }
+	    if message.author.bot { return; }
         let builder = MessageDataBuilder::new()
             .set_channel_id(message.channel_id)
             .set_user_id(message.author.id)
@@ -141,7 +173,10 @@ async fn handle_message_create(message: &MessageCreate, service: &Arc<Service>) 
     }
 }
 
-async fn handle_message_update(message: &MessageUpdate, service: &Arc<Service>) {
+#[allow(unused, unreachable_code)]
+async fn handle_message_update(message: &MessageUpdate, service: &Arc<Service>, cache:
+Arc<InMemoryCache>) {
+	return;
     if is_submission_channel(message.channel_id) {
 	    if message.author.bot { return }
         let builder = MessageDataBuilder::new()
@@ -152,18 +187,18 @@ async fn handle_message_update(message: &MessageUpdate, service: &Arc<Service>) 
             .set_message_content((*message.content.to_string()).parse().unwrap())
             .clone()
             .build();
-	    UrlService::new(Arc::clone(service)).handle_message_update(builder);
+	    UrlService::new(Arc::clone(service)).handle_message_update(builder, cache);
     }
 }
 
-async fn handle_message_delete(message: &MessageDelete, service: &Arc<Service>) {
+async fn handle_message_delete(message: &MessageDelete, service: &Arc<Service>, cache: Arc<InMemoryCache>) {
     if is_submission_channel(message.channel_id) {
-        let builder = MessageDataBuilder::new()
-            .set_channel_id(message.channel_id)
-            .set_message_id(message.id)
-            .clone()
-            .build();
-	    UrlService::new(Arc::clone(service)).handle_message_delete(builder);
+	    let message_data = MessageDataBuilder::new()
+		    .set_message_id(message.id)
+		    .set_channel_id(message.channel_id)
+		    .set_message_content(cache.message(message.id).unwrap().content().parse().unwrap())
+		    .clone().build();
+	    UrlService::new(Arc::clone(service)).handle_message_delete(message_data).await;
     }
 }
 
@@ -214,7 +249,7 @@ async fn handle_thread_update(
             .set_user_id(thread.owner_id.unwrap())
             .clone()
             .build();
-	    UrlService::new(Arc::clone(service)).handle_message_update(builder);
+	 //   UrlService::new(Arc::clone(service)).handle_message_update(builder);
 
     }
     Ok(())
@@ -228,7 +263,7 @@ async fn handle_thread_delete(thread: &ThreadDelete, service: &Arc<Service>) {
             .clone()
             .build();
 
-	    UrlService::new(Arc::clone(service)).handle_message_delete(builder);
+	    //UrlService::new(Arc::clone(service)).handle_message_delete(builder);
 
     }
 }

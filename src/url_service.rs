@@ -1,16 +1,24 @@
-use crate::message_data::MessageData;
+use std::collections::HashSet;
+use crate::{
+	message_data::MessageData,
+	db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable},
+	Service,
+	utils::{MessageProvider, SubmissionType}
+};
 use std::sync::Arc;
+use iter_tools::Itertools;
 use regex::Regex;
 use tracing::log::info;
-use twilight_model::channel::message::{Component, EmojiReactionType};
-use twilight_model::channel::message::component::{ActionRow, Button, ButtonStyle};
-use twilight_model::id::marker::{ChannelMarker, MessageMarker};
-use twilight_model::id::Id as TwilightID;
+use twilight_cache_inmemory::InMemoryCache;
+use twilight_http::routing::Route::DeleteBan;
+use twilight_model::{
+	channel::message::{Component, EmojiReactionType},
+	channel::message::component::{ActionRow, Button, ButtonStyle},
+	id::marker::{ChannelMarker, MessageMarker},
+	id::Id as TwilightID
+};
+use twilight_model::id::Id;
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
-use crate::db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable};
-use crate::db_operations::DbTable::Queue;
-use crate::{db_operations, Service};
-use crate::utils::{MessageProvider, SubmissionType};
 
 #[derive(Clone, Debug)]
 pub struct UrlService {
@@ -68,9 +76,9 @@ impl UrlService {
 					let db_entry = DbEntryBuilder::new()
 						.set_url(url)
 						.set_channel_id(message_data.channel_id)
-						.set_user_id(message_data.user_id.unwrap_or_default())
-						.set_message_id(message_data.message_id.unwrap_or_default())
-						.set_guild_id(message_data.guild_id.unwrap_or_default())
+						.set_user_id(message_data.user_id.unwrap())
+						.set_message_id(message_data.message_id.unwrap())
+						.set_guild_id(message_data.guild_id.unwrap())
 						.clone().build();
 
 					valid_urls_vec.push(db_entry);
@@ -96,20 +104,59 @@ impl UrlService {
 
 	// this method is called by the event handler when a message is edited in the
 	// submissions channels
-    pub fn handle_message_update(&self, message_data: MessageData) {
+    pub fn handle_message_update(&self, message_data: MessageData, cache: Arc<InMemoryCache>) {
 		// What happens here ?
 		// 1. Does the original message contains links ? Yes ? Compare them to the new message.
 		// 2. Does the edited message contains links ? Yes ? Compare them to the old message.
 		// 3. Act based on the answer to 1 & 2
+		let message_id = TwilightID::new(message_data.message_id.unwrap_or_default() as u64);
+		let cached_message = cache.message(message_id).unwrap();
+		let cached_message_content = cached_message.content().to_string();
+		let cached_message_urls = self.extract_urls(cached_message_content).unwrap_or_default();
+		if !cached_message_urls.is_empty() {
+			let edited_message_content = message_data.message_content.unwrap_or_default();
+			let edited_message_urls = self.extract_urls(edited_message_content).unwrap_or_default();
+			if !edited_message_urls.is_empty() {
+
+				// Convert to HashSets
+				let cached_set: HashSet<&String> = cached_message_urls.iter().collect();
+				let edited_set: HashSet<&String> = edited_message_urls.iter().collect();
+
+				// Map the added and removed links
+				let added: Vec<String> = edited_set.difference(&cached_set).map(|s| (*s).clone())
+					.collect();
+				let removed: Vec<String> = cached_set.difference(&edited_set).map(|s| (*s).clone
+				()).collect();
+
+				info!("Added links: {added:?}");
+				info!("Removed links: {removed:?}");
+
+			}
+		}
 	}
 
 	// this method is called by the event handler when a message is deleted in the
 	// submissions channels
-    pub fn handle_message_delete(&self, message_data: MessageData) {
+    pub async fn handle_message_delete(&self, message_data: MessageData) {
 		// What happens here ?
 		// 1. Does the message contain links ? Yes => Remove them from the relevant DB. No ? Bye
-	}
+		if let Some(content) = message_data.message_content {
+			if let Some(urls) = self.extract_urls(content) {
+				let builder = DbEntryBuilder::new().set_message_id(message_data.message_id.unwrap())
+					.clone().build();
+				let db_table = match SubmissionType::get(message_data.channel_id) {
+					SubmissionType::Removal => DbTable::Removed,
+					SubmissionType::New => DbTable::Queue,
+					_ => DbTable::Queue
+				};
+				info!("a");
+				let _ = DbOperations::new(vec![builder], self.service.clone(), db_table).delete().await;
+				info!("b")
+			}
 
+		}
+
+	}
 
 	async fn reply(self, message_data: MessageData, in_wiki_vec: Vec<String>, removed_vec:
 	Vec<DbEntry>, in_queue_vec:
@@ -183,8 +230,6 @@ impl UrlService {
 
 
 	}
-
-
 
     fn extract_urls(&self, msg_content: String) -> Option<Vec<String>> {
         let url_regexes = [
