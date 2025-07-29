@@ -27,7 +27,10 @@ use twilight_model::{
 	id::Id,
 	id::marker::ChannelMarker
 };
+use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::gateway::event;
+use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
+use crate::utils::constants::bots::DEV_BOT_ID;
 
 #[derive(Debug)]
 pub struct Service {
@@ -192,11 +195,16 @@ Arc<InMemoryCache>) {
 }
 
 async fn handle_message_delete(message: &MessageDelete, service: &Arc<Service>, cache: Arc<InMemoryCache>) {
+	let _message = cache.message(message.id).unwrap();
+	if _message.author() == DEV_BOT_ID {
+		return;
+	}
+
     if is_submission_channel(message.channel_id) {
 	    let message_data = MessageDataBuilder::new()
 		    .set_message_id(message.id)
 		    .set_channel_id(message.channel_id)
-		    .set_message_content(cache.message(message.id).unwrap().content().parse().unwrap())
+		    .set_message_content(cache.message(message.id).unwrap().content().parse().unwrap_or_default())
 		    .clone().build();
 	    UrlService::new(Arc::clone(service)).handle_message_delete(message_data).await;
     }
@@ -268,6 +276,44 @@ async fn handle_thread_delete(thread: &ThreadDelete, service: &Arc<Service>) {
     }
 }
 
-async fn handle_interaction_create(interaction: &InteractionCreate, url_service: &Arc<Service>) {
-	// todo
+async fn handle_interaction_create(interaction: &InteractionCreate, service: &Arc<Service>) {
+	if interaction.kind == InteractionType::MessageComponent {
+		if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
+			if component_data.custom_id.as_str() == "remove_message" {
+				if let Some(message) = &interaction.message {
+					let original_message_id = interaction
+						.message
+						.as_ref() // Convert Option<Message> to Option<&Message>
+						.and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
+						.and_then(|ref_data| ref_data.message_id); // Get Option<Id<MessageMarker>>
+
+					if let Err(e) =
+						service.http
+						.delete_message(message.channel_id, message.id)
+						.await
+					{
+						tracing::error!("Error deleting message: {e:?}");
+					} else {
+						info!("Bot message deleted")
+					}
+					let _ = service.http.delete_message(message.channel_id, original_message_id.unwrap().cast())
+						.await;
+
+					let response = InteractionResponse {
+						kind: InteractionResponseType::DeferredUpdateMessage,
+						data: None,
+					};
+
+					if let Err(e) = &service
+						.http
+						.interaction(interaction.application_id)
+						.create_response(interaction.id, &interaction.token, &response)
+						.await
+					{
+						tracing::error!("Failed to respond to interaction: {e:?}");
+					}
+				}
+			}
+		}
+	}
 }

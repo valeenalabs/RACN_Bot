@@ -6,18 +6,15 @@ use crate::{
 	utils::{MessageProvider, SubmissionType}
 };
 use std::sync::Arc;
-use iter_tools::Itertools;
 use regex::Regex;
 use tracing::log::info;
 use twilight_cache_inmemory::InMemoryCache;
-use twilight_http::routing::Route::DeleteBan;
 use twilight_model::{
 	channel::message::{Component, EmojiReactionType},
 	channel::message::component::{ActionRow, Button, ButtonStyle},
 	id::marker::{ChannelMarker, MessageMarker},
 	id::Id as TwilightID
 };
-use twilight_model::id::Id;
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 
 #[derive(Clone, Debug)]
@@ -149,9 +146,7 @@ impl UrlService {
 					SubmissionType::New => DbTable::Queue,
 					_ => DbTable::Queue
 				};
-				info!("a");
 				let _ = DbOperations::new(vec![builder], self.service.clone(), db_table).delete().await;
-				info!("b")
 			}
 
 		}
