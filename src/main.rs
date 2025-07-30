@@ -13,31 +13,31 @@ use crate::{
 };
 use anyhow::Error;
 use sqlx::PgPool;
-use std::{sync::Arc};
+use std::{
+	sync::Arc,
+	collections::{HashMap, HashSet}
+};
+use tokio::sync::RwLock;
 use iter_tools::Itertools;
-use tokio::task::coop::has_budget_remaining;
-use tracing::{info, Instrument};
+use once_cell::sync::Lazy;
+use tracing::{info};
 use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
-use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::{
 	gateway::payload::incoming::{
 		InteractionCreate, MessageCreate, MessageDelete, MessageUpdate, ThreadCreate, ThreadDelete,
 		ThreadUpdate,
 	},
 	id::Id,
-	id::marker::ChannelMarker
+	id::marker::ChannelMarker,
+	application::interaction::{InteractionData, InteractionType}
 };
-use twilight_model::application::interaction::{InteractionData, InteractionType};
-use twilight_model::channel::message::embed::EmbedField;
-use twilight_model::channel::message::EmojiReactionType;
-use twilight_model::gateway::event;
-use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
-use twilight_model::id::marker::EmojiMarker;
 use twilight_util::builder::embed::{EmbedAuthorBuilder, EmbedBuilder, EmbedFieldBuilder, ImageSource};
 use crate::utils::constants::bots::DEV_BOT_ID;
 
+static DELETION_WHITELIST: Lazy<Arc<RwLock<HashSet<i64>>>> = Lazy::new( ||
+	Arc::new(RwLock::new(HashSet::new())));
 #[derive(Debug)]
 pub struct Service {
 	http: Arc<HttpClient>,
@@ -301,18 +301,6 @@ async fn handle_interaction_create(interaction: &InteractionCreate, service: &Ar
 					// Get the embeds of the bot message
 					let bot_embed = &interaction.message.clone().unwrap().embeds;
 
-					// This deletes the user message
-					if let Err(e) = service.http.delete_message(interaction.channel.clone()
-						.unwrap().id, original_message_id.unwrap()).await {
-						tracing::error!("Error deleting message: {e}");
-					}
-
-					// This deletes the bot message
-					if let Err(e) = service.http.delete_message(message.channel_id, message.id)
-						.await {
-						tracing::error!("Error deleting message: {e}");
-					}
-
 					// Loop through the bot embeds; if there's a field with valid links, it's
 					// going to resend it
 					for embed in bot_embed {
@@ -345,7 +333,22 @@ async fn handle_interaction_create(interaction: &InteractionCreate, service: &Ar
 								               .embeds(&[new_embed]).await {
 									tracing::error!("Error sending message: {e}");
 								}
+
+								DELETION_WHITELIST.write().await.insert(original_message_id
+									.unwrap().get() as i64);
 							}
+						}
+
+						// This deletes the user message
+						if let Err(e) = service.http.delete_message(interaction.channel.clone()
+						                                                       .unwrap().id, original_message_id.unwrap()).await {
+							tracing::error!("Error deleting message: {e}");
+						}
+
+						// This deletes the bot message
+						if let Err(e) = service.http.delete_message(message.channel_id, message.id)
+						                       .await {
+							tracing::error!("Error deleting message: {e}");
 						}
 					}
 				}

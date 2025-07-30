@@ -1,10 +1,5 @@
 use std::collections::HashSet;
-use crate::{
-	message_data::MessageData,
-	db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable},
-	Service,
-	utils::{MessageProvider, SubmissionType}
-};
+use crate::{message_data::MessageData, db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable}, Service, utils::{MessageProvider, SubmissionType}, DELETION_WHITELIST};
 use std::sync::Arc;
 use iter_tools::Itertools;
 use regex::Regex;
@@ -159,19 +154,24 @@ impl UrlService {
     pub async fn handle_message_delete(&self, message_data: MessageData) {
 		// What happens here ?
 		// 1. Does the message contain links ? Yes => Remove them from the relevant DB. No ? Bye
-		if let Some(content) = message_data.message_content {
-			if let Some(urls) = self.extract_urls(content) {
-				let builder = DbEntryBuilder::new().set_message_id(message_data.message_id.unwrap())
-					.clone().build();
-				let db_table = match SubmissionType::get(message_data.channel_id) {
-					SubmissionType::Removal => DbTable::Removed,
-					SubmissionType::New => DbTable::Queue,
-					_ => DbTable::Queue
-				};
-				let _ = DbOperations::new(vec![builder], self.service.clone(), db_table).delete().await;
-			}
+		if !DELETION_WHITELIST.read().await.contains(&message_data.message_id.unwrap()) {
+			if let Some(content) = message_data.message_content {
+				if let Some(urls) = self.extract_urls(content) {
+					let builder = DbEntryBuilder::new().set_message_id(message_data.message_id.unwrap())
+					                                   .clone().build();
+					let db_table = match SubmissionType::get(message_data.channel_id) {
+						SubmissionType::Removal => DbTable::Removed,
+						SubmissionType::New => DbTable::Queue,
+						_ => DbTable::Queue
+					};
+					let _ = DbOperations::new(vec![builder], self.service.clone(), db_table).delete().await;
+				}
 
+			}
+		} else {
+			DELETION_WHITELIST.write().await.remove(&message_data.message_id.unwrap());
 		}
+
 
 	}
 
