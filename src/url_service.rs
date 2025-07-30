@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use crate::{message_data::MessageData, db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable}, Service, utils::{MessageProvider, SubmissionType}, DELETION_WHITELIST};
+use crate::{message_data::MessageData, db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable}, Service, constants::{MessageProvider, SubmissionType}, DELETION_WHITELIST};
 use std::sync::Arc;
 use iter_tools::Itertools;
 use regex::Regex;

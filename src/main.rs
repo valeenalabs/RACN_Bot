@@ -1,13 +1,13 @@
 mod command_service;
 mod message_data;
 mod url_service;
-mod utils;
+mod constants;
 mod db_operations;
 
 use crate::{
 	message_data::{Builder, MessageDataBuilder},
 	url_service::UrlService,
-	utils::constants::channels::{
+	constants::channels::{
 		DEV_ADD_LINKS, DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES,
 	}
 };
@@ -17,9 +17,7 @@ use std::{
 	sync::Arc,
 	collections::{HashMap, HashSet}
 };
-use tokio::sync::RwLock;
 use iter_tools::Itertools;
-use once_cell::sync::Lazy;
 use tracing::{info};
 use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
@@ -34,10 +32,9 @@ use twilight_model::{
 	application::interaction::{InteractionData, InteractionType}
 };
 use twilight_util::builder::embed::{EmbedAuthorBuilder, EmbedBuilder, EmbedFieldBuilder, ImageSource};
-use crate::utils::constants::bots::DEV_BOT_ID;
+use crate::constants::bots::DEV_BOT_ID;
 
-static DELETION_WHITELIST: Lazy<Arc<RwLock<HashSet<i64>>>> = Lazy::new( ||
-	Arc::new(RwLock::new(HashSet::new())));
+
 #[derive(Debug)]
 pub struct Service {
 	http: Arc<HttpClient>,
@@ -334,7 +331,8 @@ async fn handle_interaction_create(interaction: &InteractionCreate, service: &Ar
 									tracing::error!("Error sending message: {e}");
 								}
 
-								DELETION_WHITELIST.write().await.insert(original_message_id
+								constants::DELETION_WHITELIST.write().await.insert
+								(original_message_id
 									.unwrap().get() as i64);
 							}
 						}
