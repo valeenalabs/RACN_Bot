@@ -31,15 +31,20 @@ pub enum SubmissionType {
     // REMOVAL SUBMISSION
     #[strum(props(
         Title = "❗ Warning!",
-        QueueFieldTitle = "Links already in queue!\nDo you want to remove them from it?",
-        WikiFieldTitle = "Link(s) already present in the wiki\nAre you asking for their removal?",
-        RemovedFieldTitle = "Link(s) previously removed\nDo you want to add more information?"
+        QueueFieldTitle = "📋 Links already in queue ⬇",
+        WikiFieldTitle = "📚 Link(s) already present in the wiki ⬇",
+        RemovedFieldTitle = "🗑️ Previously removed links ⬇"
     ))]
     Removal,
     #[default]
     None,
 }
 
+#[derive(Debug, AsRefStr)]
+pub enum ErrorMessages {
+	#[strum(serialize = "Error while sending message:")]
+	CreateMessage,
+}
 pub trait MessageProvider {
     fn get_title(&self) -> &str;
     fn get_queue_field_title(&self) -> &str;

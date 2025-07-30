@@ -1,6 +1,8 @@
-use std::collections::HashSet;
+use std::{
+	collections::HashSet,
+	sync::Arc
+};
 use crate::{message_data::MessageData, db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable}, Service, constants::{MessageProvider, SubmissionType}, constants, utils};
-use std::sync::Arc;
 use iter_tools::Itertools;
 use pulldown_cmark::{Event, Tag, TagEnd};
 use regex::Regex;
@@ -11,11 +13,11 @@ use twilight_model::{
 	channel::message::{Component, EmojiReactionType},
 	channel::message::component::{ActionRow, Button, ButtonStyle},
 	id::marker::{ChannelMarker, MessageMarker},
-	id::Id as TwilightID
+	id::Id as TwilightID,
+	id::Id
 };
-use twilight_model::id::Id;
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
-use crate::constants::VALID_URLS_MESSAGE;
+use crate::constants::{ErrorMessages, VALID_URLS_MESSAGE};
 
 #[derive(Clone, Debug)]
 pub struct UrlService {
@@ -195,6 +197,18 @@ impl UrlService {
 			})]),
 		});
 
+		let partial_delete_btn = Component::ActionRow(ActionRow {
+			components: Vec::from([Component::Button(Button {
+				custom_id: Some("partial_remove_message".to_owned()),
+				disabled: false,
+				label: None,
+				emoji: Some(EmojiReactionType::Unicode { name: "✖️".to_string() }),
+				style: ButtonStyle::Secondary,
+				url: None,
+				sku_id: None,
+			})])
+		});
+
 		let submission_type = SubmissionType::get(message_data.channel_id);
 
 		let mut embed = EmbedBuilder::new().title(submission_type.get_title());
@@ -252,10 +266,15 @@ impl UrlService {
 			.message_id
 			.unwrap());
 
-		self.service.http.create_message(twilight_channel_id).reply(twilight_message_id).embeds
-		(&[embed]).components(&[delete_btn]).await.expect("Failed to send reply!");
+		let mut components = vec![delete_btn];
 
+		if submission_type == SubmissionType::Removal { components.push(partial_delete_btn); }
 
+		if let Err(e) = self.service.http.create_message(twilight_channel_id).reply
+		(twilight_message_id).embeds
+		(&[embed]).components(&components).await {
+			tracing::error!("{0} {e}", ErrorMessages::CreateMessage.as_ref())
+		}
 	}
 
     fn extract_urls(self, msg_content: String) -> Option<Vec<String>> {
@@ -270,7 +289,7 @@ impl UrlService {
             .iter()
             .any(|regex| regex.is_match(&msg_content))
         {
-            info!("Invalid URLs in message: \n{msg_content}");
+          //  info!("Invalid URLs in message: \n{msg_content}");
             return None;
         }
 
@@ -285,7 +304,7 @@ impl UrlService {
         found_urls.sort();
         found_urls.dedup();
 
-        info!("Valid URL(s) found: {found_urls:?}");
+       // info!("Valid URL(s) found: {found_urls:?}");
 
         Some(found_urls)
     }
@@ -309,11 +328,10 @@ impl UrlService {
 				Event::End(TagEnd::Link) => {
 					if in_link {
 						in_link = false;
-						let _url = self.clone().clean_url(&url).to_string();
+						url = self.clone().clean_url(&url).to_string();
 					//	let name = url_text.clone();
 						let db_entry = DbEntryBuilder::new().set_url(url.clone()).clone().build();
 						urls_vec.push(db_entry);
-
 					}
 				}
 				#[allow(unused)]

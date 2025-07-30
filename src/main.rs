@@ -68,8 +68,6 @@ async fn main() -> anyhow::Result<()> {
 
     let token = dotenvy::var("DISCORD_TOKEN")?;
 
-    // TODO : pull wiki urls
-
     // Use intents to only receive guild message events.
     let mut shard = Shard::new(
         ShardId::ONE,
@@ -82,7 +80,6 @@ async fn main() -> anyhow::Result<()> {
     let database_url = dotenvy::var("DATABASE_URL").expect("DATABASE_URL must be set!");
     let db_pool = Arc::new(PgPool::connect(&database_url).await?);
 	let service = Arc::new(Service::new(Arc::clone(&http), Arc::clone(&db_pool)));
-	Arc::new(Arc::clone(&service));
 
 	// Cache
     let cache = Arc::new(DefaultInMemoryCache::builder()
@@ -98,63 +95,63 @@ async fn main() -> anyhow::Result<()> {
         };
 
         tokio::spawn({
-            let _service = service.clone();
-	        let _cache  = Arc::clone(&cache);
+            let service = service.clone();
+	        let cache  = Arc::clone(&cache);
             async move {
                 match &event {
 	                Event::Ready(..) => {
 		                info!("Bot is ready!");
-		                UrlService::new(_service.clone()).fetch_wiki_urls().await;
+		                UrlService::new(service.clone()).fetch_wiki_urls().await;
 		                // 12 hours = 43 200 secs
 		                let duration = Duration::new(43200, 0);
 		                let mut interval = time::interval(duration);
-		                for _i in 0..5 {
+		                loop {
 			                interval.tick().await;
-			                UrlService::new(_service.clone()).fetch_wiki_urls().await;
+			                UrlService::new(service.clone()).fetch_wiki_urls().await;
 		                }
 	                },
                     // Message Events
                     Event::MessageCreate(msg) => {
-	                    _cache.update(&event);
-	                    handle_message_create(msg, &_service).await
+	                    cache.update(&event);
+	                    handle_message_create(msg, &service).await
                     },
                     Event::MessageUpdate(msg) => {
-	                    _cache.update(&event);
-	                    handle_message_update(msg, &_service, _cache)
+	                    cache.update(&event);
+	                    handle_message_update(msg, &service, cache)
 		                    .await
                     },
                     Event::MessageDelete(msg) => {
-	                    handle_message_delete(msg, &_service, _cache.clone()).await;
-	                    _cache.update(&event);
+	                    handle_message_delete(msg, &service, cache.clone()).await;
+	                    cache.update(&event);
 
                     },
 
                     // Thread Events
                     Event::ThreadCreate(thread) => {
-	                    _cache.update(&event);
-	                    handle_thread_create(thread, &_service)
+	                    cache.update(&event);
+	                    handle_thread_create(thread, &service)
 		                    .await
 		                    .expect("")
 
                     },
                     Event::ThreadUpdate(thread) => {
-	                    _cache.update(&event);
-	                    handle_thread_update(thread, &_service)
+	                    cache.update(&event);
+	                    handle_thread_update(thread, &service)
 		                    .await
 		                    .expect("")
                     },
                     Event::ThreadDelete(thread) => {
 	                    {
-		                    handle_thread_delete(thread, &_service).await;
-		                    _cache.update(&event);
+		                    handle_thread_delete(thread, &service).await;
+		                    cache.update(&event);
 	                    }
                     }
 
                     // Interaction Events
                     Event::InteractionCreate(interaction) =>
 	                    {
-		                    _cache.update(&event);
-		                    handle_interaction_create(interaction, &_service)
+		                    cache.update(&event);
+		                    handle_interaction_create(interaction, &service)
 			                    .await },
 
                     _ => {}
