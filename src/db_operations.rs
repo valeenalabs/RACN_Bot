@@ -15,20 +15,20 @@ pub enum DbTable {
 
 pub trait Builder {
 	fn set_url(&mut self, url: String) -> &mut Self;
-	fn set_channel_id(&mut self, channel_id: i64) -> &mut Self;
-	fn set_user_id(&mut self, user_id: i64) -> &mut Self;
-	fn set_message_id(&mut self, message_id: i64) -> &mut Self;
-	fn set_guild_id(&mut self, guild_id: i64) -> &mut Self;
+	fn set_channel_id(&mut self, channel_id: u64) -> &mut Self;
+	fn set_user_id(&mut self, user_id: u64) -> &mut Self;
+	fn set_message_id(&mut self, message_id: u64) -> &mut Self;
+	fn set_guild_id(&mut self, guild_id: u64) -> &mut Self;
 	fn build(self) -> DbEntry;
 }
 
 #[derive(Clone)]
 pub struct DbEntryBuilder {
 	url: Option<String>,
-	channel_id: Option<i64>,
-	user_id: Option<i64>,
-	message_id: Option<i64>,
-	guild_id: Option<i64>,
+	channel_id: Option<u64>,
+	user_id: Option<u64>,
+	message_id: Option<u64>,
+	guild_id: Option<u64>,
 }
 
 impl DbEntryBuilder {
@@ -49,22 +49,22 @@ impl Builder for DbEntryBuilder {
 		self
 	}
 
-	fn set_channel_id(&mut self, channel_id: i64) -> &mut Self {
+	fn set_channel_id(&mut self, channel_id: u64) -> &mut Self {
 		self.channel_id = Some(channel_id);
 		self
 	}
 
-	fn set_user_id(&mut self, user_id: i64) -> &mut Self {
+	fn set_user_id(&mut self, user_id: u64) -> &mut Self {
 		self.user_id = Some(user_id);
 		self
 	}
 
-	fn set_message_id(&mut self, message_id: i64) -> &mut Self {
+	fn set_message_id(&mut self, message_id: u64) -> &mut Self {
 		self.message_id = Some(message_id);
 		self
 	}
 
-	fn set_guild_id(&mut self, guild_id: i64) -> &mut Self {
+	fn set_guild_id(&mut self, guild_id: u64) -> &mut Self {
 		self.guild_id = Some(guild_id);
 		self
 	}
@@ -83,27 +83,27 @@ impl Builder for DbEntryBuilder {
 #[derive(Debug, Clone)]
 pub struct DbEntry {
 	pub url: Option<String>,
-	pub channel_id: Option<i64>,
-	pub user_id: Option<i64>,
-	pub message_id: Option<i64>,
-	pub guild_id: Option<i64>,
+	pub channel_id: Option<u64>,
+	pub user_id: Option<u64>,
+	pub message_id: Option<u64>,
+	pub guild_id: Option<u64>,
 }
 
 
 impl DbEntry {
 	pub fn new(
 		url: Option<String>,
-		channel_id: Option<i64>,
-		user_id: Option<i64>,
-		message_id: Option<i64>,
-		guild_id: Option<i64>,
+		channel_id: impl Into<Option<u64>>,
+		user_id: impl Into<Option<u64>>,
+		message_id: impl Into<Option<u64>>,
+		guild_id: impl Into<Option<u64>>,
 	) -> Self {
 		Self {
 			url,
-			channel_id,
-			user_id,
-			message_id,
-			guild_id
+			channel_id: channel_id.into(),
+			user_id: user_id.into(),
+			message_id: message_id.into(),
+			guild_id: guild_id.into(),
 		}
 	}
 }
@@ -141,6 +141,8 @@ impl DbOperations {
 			return Ok(Some((DbTable::Wiki, db_entry)));
 		}
 
+
+
 		// Check removed_urls table
 		if let Some(row) = sqlx::query(
 			"SELECT url, channel_id, user_id, message_id, guild_id FROM removed_urls WHERE url = $1"
@@ -149,12 +151,18 @@ impl DbOperations {
 			.fetch_optional(&*service.db_pool)
 			.await?
 		{
+
+			let url: Option<String> = row.get("url");
+			let channel_id: Option<i64> = row.get("channel_id");
+			let user_id: Option<i64> = row.get("user_id");
+			let message_id: Option<i64> = row.get("message_id");
+			let guild_id: Option<i64> = row.get("guild_id");
 			let db_entry = DbEntry::new(
-				row.get("url"),
-				row.get("channel_id"),
-				row.get("user_id"),
-				row.get("message_id"),
-				row.get("guild_id"),
+				url,
+				channel_id.map(|id| id as u64),
+				user_id.map(|id| id as u64),
+				message_id.map(|id| id as u64),
+				guild_id.map(|id| id as u64)
 			);
 			return Ok(Some((DbTable::Removed, db_entry)));
 		}
@@ -167,12 +175,17 @@ impl DbOperations {
 			.fetch_optional(&*service.db_pool)
 			.await?
 		{
+			let url: Option<String> = row.get("url");
+			let channel_id: Option<i64> = row.get("channel_id");
+			let user_id: Option<i64> = row.get("user_id");
+			let message_id: Option<i64> = row.get("message_id");
+			let guild_id: Option<i64> = row.get("guild_id");
 			let db_entry = DbEntry::new(
-				row.get("url"),
-				row.get("channel_id"),
-				row.get("user_id"),
-				row.get("message_id"),
-				row.get("guild_id"),
+				url,
+				channel_id.map(|id| id as u64),
+				user_id.map(|id| id as u64),
+				message_id.map(|id| id as u64),
+				guild_id.map(|id| id as u64)
 			);
 			return Ok(Some((DbTable::Queue, db_entry)));
 		}
@@ -196,10 +209,10 @@ impl DbOperations {
 			&entry.user_id)),
 			|mut b, (url, message_id, channel_id, guild_id, user_id)|{
 				b.push_bind(url)
-					.push_bind(message_id)
-					.push_bind(channel_id)
-					.push_bind(guild_id)
-					.push_bind(user_id);
+					.push_bind(message_id.unwrap().cast_signed())
+					.push_bind(channel_id.unwrap().cast_signed())
+					.push_bind(guild_id.unwrap().cast_signed())
+					.push_bind(user_id.unwrap().cast_signed());
 			});
 
 		query_builder.push(" ON CONFLICT (url) DO NOTHING");
@@ -233,7 +246,7 @@ impl DbOperations {
 
 		let mut separated = query_builder.separated(", ");
 		for message_id in message_ids {
-			separated.push_bind(message_id);
+			separated.push_bind(message_id.cast_signed());
 		}
 		query_builder.push(")");
 

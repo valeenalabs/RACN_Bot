@@ -3,6 +3,7 @@ mod message_data;
 mod url_service;
 mod constants;
 mod db_operations;
+mod utils;
 
 use crate::{
 	message_data::{Builder, MessageDataBuilder},
@@ -14,10 +15,9 @@ use crate::{
 use anyhow::Error;
 use sqlx::PgPool;
 use std::{
-	sync::Arc,
-	collections::{HashMap, HashSet}
+	sync::Arc
 };
-use iter_tools::Itertools;
+use iter_tools::{fold, Itertools};
 use tracing::{info};
 use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
@@ -33,7 +33,7 @@ use twilight_model::{
 };
 use twilight_util::builder::embed::{EmbedAuthorBuilder, EmbedBuilder, EmbedFieldBuilder, ImageSource};
 use crate::constants::bots::DEV_BOT_ID;
-
+use crate::constants::VALID_URLS_MESSAGE;
 
 #[derive(Debug)]
 pub struct Service {
@@ -283,73 +283,49 @@ async fn handle_interaction_create(interaction: &InteractionCreate, service: &Ar
 			// The 'X' button in the bot message
 			if component_data.custom_id.as_str() == "remove_message" {
 				if let Some(message) = &interaction.message {
-					let original_message_id = interaction
+					let user_message_id = interaction
 						.message
 						.as_ref() // Convert Option<Message> to Option<&Message>
 						.and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
-						.and_then(|ref_data| ref_data.message_id); // Get Option<Id<MessageMarker>>
+						.and_then(|ref_data| ref_data.message_id).unwrap(); // Get
+					// Option<Id<MessageMarker>>
+					let user_id = interaction.user.clone().unwrap().id;
+					utils::delete_message(service.http.clone(), message.channel_id, user_message_id)
+						.await;
+					utils::delete_message(service.http.clone(), message.channel_id,
+					                      user_message_id).await;
+					if VALID_URLS_MESSAGE.read().await.contains_key(&user_message_id.get()) {
+						let message_id = user_message_id.get();
+						let vec = VALID_URLS_MESSAGE.read().await.get(&message_id).unwrap().clone();
+						let urls = vec.iter().join("\n");
 
-					// Get the message object
-					let message_object = service.http.message(message.channel_id,
-					                                          original_message_id
-						.unwrap()).await
-					                            .unwrap().model().await.unwrap();
-					message_object.reactions.iter().collect_vec();
-					// Get the embeds of the bot message
-					let bot_embed = &interaction.message.clone().unwrap().embeds;
+						// Embed Builder
+						let thumbnail = utils::get_avatar_url(service.http.clone(), user_id)
+							.await;
+						let field = EmbedFieldBuilder::new("", urls);
+						let embed_author = EmbedAuthorBuilder::new(utils::get_display_name
+							(service.http.clone(), user_id).await);
+						let embed = EmbedBuilder::new()
+							.title("🌟 Here's the valid links")
+							.thumbnail(thumbnail)
+							.field(field)
+							.author(embed_author)
+							.build();
 
-					// Loop through the bot embeds; if there's a field with valid links, it's
-					// going to resend it
-					for embed in bot_embed {
-						for field in &embed.fields {
-							if field.name.contains("Valid Links") {
-								// Create a new EmbedField with the values from the bot message
-								let new_field = EmbedFieldBuilder::new(field.clone().name, field.clone().value);
-
-								// Simpler way to get the user object later
-								let user = &interaction.member.clone().unwrap().user.unwrap();
-
-								// Format the avatar URL
-								let avatar_url = format!("https://cdn.discordapp\
-								.com/avatars/{}/{}.png", user.clone().id, user.clone().avatar.unwrap());
-
-								// Transform the avatar into an ImageSource to use into the embed
-								let author_avatar= ImageSource::url(avatar_url).unwrap();
-
-								// Then finally create the embed
-								let new_embed = EmbedBuilder::new()
-									.author(EmbedAuthorBuilder::new(user.clone().name))
-									.thumbnail(author_avatar)
-									.title("🌟 Here's the valid links")
-									.field(new_field)
-									.build();
-
-								// Send the new message and log the error if needed
-								if let Err(e) = service.http.create_message(interaction.channel
-									.clone().unwrap().id)
-								               .embeds(&[new_embed]).await {
-									tracing::error!("Error sending message: {e}");
-								}
-
-								constants::DELETION_WHITELIST.write().await.insert
-								(original_message_id
-									.unwrap().get() as i64);
-							}
-						}
-
-						// This deletes the user message
-						if let Err(e) = service.http.delete_message(interaction.channel.clone()
-						                                                       .unwrap().id, original_message_id.unwrap()).await {
-							tracing::error!("Error deleting message: {e}");
-						}
-
-						// This deletes the bot message
-						if let Err(e) = service.http.delete_message(message.channel_id, message.id)
-						                       .await {
-							tracing::error!("Error deleting message: {e}");
+						if let Err(e) = service.http.clone().create_message(interaction.channel
+							.clone().unwrap().id)
+							.embeds
+						(&[embed])
+							.await {
+							tracing::error!("Error while sending message: {e}")
 						}
 					}
+
+
+
+
 				}
+
 			}
 		}
 	}

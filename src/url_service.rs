@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use crate::{message_data::MessageData, db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable}, Service, constants::{MessageProvider, SubmissionType}, DELETION_WHITELIST};
+use crate::{message_data::MessageData, db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable}, Service, constants::{MessageProvider, SubmissionType}, constants};
 use std::sync::Arc;
 use iter_tools::Itertools;
 use regex::Regex;
@@ -154,7 +154,8 @@ impl UrlService {
     pub async fn handle_message_delete(&self, message_data: MessageData) {
 		// What happens here ?
 		// 1. Does the message contain links ? Yes => Remove them from the relevant DB. No ? Bye
-		if !DELETION_WHITELIST.read().await.contains(&message_data.message_id.unwrap()) {
+		if !constants::VALID_URLS_MESSAGE.read().await.contains_key(&message_data.message_id
+			.unwrap()) {
 			if let Some(content) = message_data.message_content {
 				if let Some(urls) = self.extract_urls(content) {
 					let builder = DbEntryBuilder::new().set_message_id(message_data.message_id.unwrap())
@@ -169,7 +170,7 @@ impl UrlService {
 
 			}
 		} else {
-			DELETION_WHITELIST.write().await.remove(&message_data.message_id.unwrap());
+			constants::VALID_URLS_MESSAGE.write().await.remove(&message_data.message_id.unwrap());
 		}
 
 

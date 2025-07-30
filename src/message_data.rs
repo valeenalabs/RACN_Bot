@@ -12,11 +12,11 @@ pub trait Builder {
 }
 
 pub struct MessageDataBuilder {
-    channel_id: Option<i64>,
-    user_id: Option<i64>,
-    message_id: Option<i64>,
-    thread_id: Option<i64>,
-    guild_id: Option<i64>,
+    channel_id: Option<u64>,
+    user_id: Option<u64>,
+    message_id: Option<u64>,
+    thread_id: Option<u64>,
+    guild_id: Option<u64>,
     message_content: Option<String>,
 }
 
@@ -35,27 +35,27 @@ impl MessageDataBuilder {
 
 impl Builder for MessageDataBuilder {
     fn set_channel_id(&mut self, channel_id: Id<ChannelMarker>) -> &mut Self {
-        self.channel_id = Some(channel_id.get() as i64);
+        self.channel_id = Some(channel_id.get());
         self
     }
 
     fn set_user_id(&mut self, user_id: Id<UserMarker>) -> &mut Self {
-        self.user_id = Some(user_id.get() as i64);
+        self.user_id = Some(user_id.get());
         self
     }
 
     fn set_message_id(&mut self, message_id: Id<MessageMarker>) -> &mut Self {
-        self.message_id = Some(message_id.get() as i64);
+        self.message_id = Some(message_id.get());
         self
     }
 
     fn set_thread_id(&mut self, thread_id: Id<ChannelMarker>) -> &mut Self {
-        self.thread_id = Some(thread_id.get() as i64);
+        self.thread_id = Some(thread_id.get());
         self
     }
 
     fn set_guild_id(&mut self, guild_id: Id<GuildMarker>) -> &mut Self {
-        self.guild_id = Some(guild_id.get() as i64);
+        self.guild_id = Some(guild_id.get());
         self
     }
 
@@ -89,21 +89,21 @@ impl Clone for MessageDataBuilder {
     }
 }
 pub struct MessageData {
-    pub channel_id: i64,
-    pub user_id: Option<i64>,
-    pub message_id: Option<i64>,
-    pub thread_id: Option<i64>,
-    pub guild_id: Option<i64>,
+    pub channel_id: u64,
+    pub user_id: Option<u64>,
+    pub message_id: Option<u64>,
+    pub thread_id: Option<u64>,
+    pub guild_id: Option<u64>,
     pub message_content: Option<String>,
 }
 
 impl MessageData {
     pub fn new(
-        channel_id: i64,
-        user_id: Option<i64>,
-        message_id: Option<i64>,
-        thread_id: Option<i64>,
-        guild_id: Option<i64>,
+        channel_id: u64,
+        user_id: Option<u64>,
+        message_id: Option<u64>,
+        thread_id: Option<u64>,
+        guild_id: Option<u64>,
         message_content: Option<String>,
     ) -> Self {
         Self {

@@ -3,23 +3,18 @@ use std::sync::Arc;
 use once_cell::sync::Lazy;
 use strum::{AsRefStr, EnumProperty, EnumString};
 use tokio::sync::RwLock;
-
-type DeletionWhitelistMap = Arc<RwLock<HashSet<i64>>>;
-pub(crate) static DELETION_WHITELIST: Lazy<DeletionWhitelistMap> = Lazy::new( ||
-	Arc::new(RwLock::new(HashSet::new())));
-
-type ValidUrlsMap = Arc<RwLock<HashMap<i64, Vec<String>>>>;
+type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
 pub(crate) static VALID_URLS_MESSAGE: Lazy<ValidUrlsMap> = Lazy::new( || Arc::new
 	(RwLock::new(HashMap::new())));
 
 pub mod bots {
-    pub const DEV_BOT_ID: i64 = 1390147658525573220;
+    pub const DEV_BOT_ID: u64 = 1390147658525573220;
 }
 pub mod channels {
-    pub const DEV_ADD_LINKS: i64 = 1390113377300381787;
-    pub const DEV_LINK_TESTING: i64 = 1390113717823344673;
-    pub const DEV_REMOVE_SITES: i64 = 1395463340826038302;
-    pub const DEV_DEAD_SITES: i64 = 1395463372023009552;
+    pub const DEV_ADD_LINKS: u64 = 1390113377300381787;
+    pub const DEV_LINK_TESTING: u64 = 1390113717823344673;
+    pub const DEV_REMOVE_SITES: u64 = 1395463340826038302;
+    pub const DEV_DEAD_SITES: u64 = 1395463372023009552;
 }
 
 #[derive(Default, Debug, PartialEq, AsRefStr, EnumProperty, EnumString)]
@@ -68,7 +63,7 @@ impl MessageProvider for SubmissionType {
 }
 
 impl SubmissionType {
-    pub fn get(channel: i64) -> SubmissionType {
+    pub fn get(channel: u64) -> SubmissionType {
         if channel == self::channels::DEV_ADD_LINKS || channel == self::channels::DEV_LINK_TESTING {
             SubmissionType::New
         } else if channel == self::channels::DEV_REMOVE_SITES || channel ==
