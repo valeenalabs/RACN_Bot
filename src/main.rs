@@ -17,7 +17,9 @@ use sqlx::PgPool;
 use std::{
 	sync::Arc
 };
-use iter_tools::{fold, Itertools};
+use std::time::Duration;
+use iter_tools::{Itertools};
+use tokio::time;
 use tracing::{info};
 use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
@@ -31,9 +33,9 @@ use twilight_model::{
 	id::marker::ChannelMarker,
 	application::interaction::{InteractionData, InteractionType}
 };
-use twilight_util::builder::embed::{EmbedAuthorBuilder, EmbedBuilder, EmbedFieldBuilder, ImageSource};
+use twilight_model::id::marker::MessageMarker;
+use twilight_util::builder::embed::{EmbedAuthorBuilder, EmbedBuilder, EmbedFieldBuilder};
 use crate::constants::bots::DEV_BOT_ID;
-use crate::constants::VALID_URLS_MESSAGE;
 
 #[derive(Debug)]
 pub struct Service {
@@ -100,8 +102,17 @@ async fn main() -> anyhow::Result<()> {
 	        let _cache  = Arc::clone(&cache);
             async move {
                 match &event {
-	                Event::Ready(..) => info!("Bot is ready!"),
-
+	                Event::Ready(..) => {
+		                info!("Bot is ready!");
+		                UrlService::new(_service.clone()).fetch_wiki_urls().await;
+		                // 12 hours = 43 200 secs
+		                let duration = Duration::new(43200, 0);
+		                let mut interval = time::interval(duration);
+		                for _i in 0..5 {
+			                interval.tick().await;
+			                UrlService::new(_service.clone()).fetch_wiki_urls().await;
+		                }
+	                },
                     // Message Events
                     Event::MessageCreate(msg) => {
 	                    _cache.update(&event);
@@ -157,7 +168,7 @@ async fn main() -> anyhow::Result<()> {
 
 fn is_submission_channel(channel: Id<ChannelMarker>) -> bool {
     matches!(
-        channel.get() as i64,
+        channel.get(),
         DEV_ADD_LINKS | DEV_LINK_TESTING | DEV_REMOVE_SITES | DEV_DEAD_SITES
     )
 }
@@ -201,15 +212,49 @@ async fn handle_message_delete(message: &MessageDelete, service: &Arc<Service>, 
 		return;
 	}
 
-    if is_submission_channel(message.channel_id) {
-	    let message_data = MessageDataBuilder::new()
-		    .set_message_id(message.id)
-		    .set_channel_id(message.channel_id)
-		    .set_message_content(cache.message(message.id).unwrap().content().parse().unwrap_or_default())
-		    .clone().build();
-	    UrlService::new(Arc::clone(service)).handle_message_delete(message_data).await;
-    }
+	if is_submission_channel(message.channel_id) {
+		// Check if this message has valid URLs (= intentional deletion)
+		let valid_urls = constants::VALID_URLS_MESSAGE
+			.write().await
+			.remove(&message.id.get()); // Remove and get the URLs
+
+		if let Some(urls) = valid_urls {
+			// This was intentional deletion - send reply with valid URLs
+			let user_id = _message.author(); // Get from cached message
+			let channel_id = message.channel_id;
+
+			let urls_text = urls.iter().join("\n");
+
+		//	let embed_thumbnail = utils::get_avatar_url(service.http.clone(), user_id).await;
+			let embed_field = EmbedFieldBuilder::new("", urls_text);
+			let embed_author = EmbedAuthorBuilder::new(
+				utils::get_display_name(service.http.clone(), user_id).await
+			);
+			let embed = EmbedBuilder::new()
+				.title("🌟 Here's the valid links")
+				.field(embed_field)
+				.author(embed_author)
+				.build();
+
+			if let Err(e) = service.http.clone()
+			                       .create_message(channel_id)
+			                       .embeds(&[embed])
+			                       .await
+			{
+				tracing::error!("Error while sending message: {e}");
+			}
+		} else {
+			// No valid URLs found = user deletion, clean up database
+			let message_data = MessageDataBuilder::new()
+				.set_message_id(message.id)
+				.set_channel_id(message.channel_id)
+				.set_message_content(cache.message(message.id).unwrap().content().parse().unwrap_or_default()).clone()
+				.build();
+			UrlService::new(Arc::clone(service)).handle_message_delete(message_data).await;
+		}
+	}
 }
+
 
 async fn handle_thread_create(
 	thread: &ThreadCreate,
@@ -277,55 +322,43 @@ async fn handle_thread_delete(thread: &ThreadDelete, service: &Arc<Service>) {
     }
 }
 
+// Interaction Create, aka user interacts with an embed button
 async fn handle_interaction_create(interaction: &InteractionCreate, service: &Arc<Service>) {
 	if interaction.kind == InteractionType::MessageComponent {
 		if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
 			// The 'X' button in the bot message
 			if component_data.custom_id.as_str() == "remove_message" {
 				if let Some(message) = &interaction.message {
+					// Message IDs
 					let user_message_id = interaction
 						.message
 						.as_ref() // Convert Option<Message> to Option<&Message>
 						.and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
-						.and_then(|ref_data| ref_data.message_id).unwrap(); // Get
-					// Option<Id<MessageMarker>>
-					let user_id = interaction.user.clone().unwrap().id;
-					utils::delete_message(service.http.clone(), message.channel_id, user_message_id)
-						.await;
-					utils::delete_message(service.http.clone(), message.channel_id,
-					                      user_message_id).await;
-					if VALID_URLS_MESSAGE.read().await.contains_key(&user_message_id.get()) {
-						let message_id = user_message_id.get();
-						let vec = VALID_URLS_MESSAGE.read().await.get(&message_id).unwrap().clone();
-						let urls = vec.iter().join("\n");
+						.and_then(|ref_data| ref_data.message_id);
+					let bot_message_id: Option<Id<MessageMarker>> = Some(interaction.message.clone()
+						.unwrap().id);
 
-						// Embed Builder
-						let thumbnail = utils::get_avatar_url(service.http.clone(), user_id)
-							.await;
-						let field = EmbedFieldBuilder::new("", urls);
-						let embed_author = EmbedAuthorBuilder::new(utils::get_display_name
-							(service.http.clone(), user_id).await);
-						let embed = EmbedBuilder::new()
-							.title("🌟 Here's the valid links")
-							.thumbnail(thumbnail)
-							.field(field)
-							.author(embed_author)
-							.build();
+					// Channel ID
+					let channel_id = interaction.channel.clone().unwrap().id;
 
-						if let Err(e) = service.http.clone().create_message(interaction.channel
-							.clone().unwrap().id)
-							.embeds
-						(&[embed])
-							.await {
-							tracing::error!("Error while sending message: {e}")
-						}
+					// User IDs
+					let user_id = interaction.member.clone().unwrap().user.unwrap().id;
+					// let bot_id = constants::bots::DEV_BOT_ID;
+
+					// Deletes the bot message if it's present
+					if let Some(message_id) = bot_message_id {
+						utils::delete_message(service.http.clone(), channel_id,
+						                      message_id).await;
 					}
 
-
-
-
+					// If the user message still exists at this point, it gets deleted
+					// Also, if the user message contains valid urls, the bot will send another
+					// message
+					if let Some(message_id) = user_message_id {
+						utils::delete_message(service.http.clone(), channel_id, message_id)
+							.await;
+					}
 				}
-
 			}
 		}
 	}

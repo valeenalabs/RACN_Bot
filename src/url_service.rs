@@ -1,7 +1,8 @@
 use std::collections::HashSet;
-use crate::{message_data::MessageData, db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable}, Service, constants::{MessageProvider, SubmissionType}, constants};
+use crate::{message_data::MessageData, db_operations::{Builder, DbEntry, DbEntryBuilder, DbOperations, DbTable}, Service, constants::{MessageProvider, SubmissionType}, constants, utils};
 use std::sync::Arc;
 use iter_tools::Itertools;
+use pulldown_cmark::{Event, Tag, TagEnd};
 use regex::Regex;
 use tracing::log::info;
 use twilight_cache_inmemory::InMemoryCache;
@@ -14,6 +15,7 @@ use twilight_model::{
 };
 use twilight_model::id::Id;
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
+use crate::constants::VALID_URLS_MESSAGE;
 
 #[derive(Clone, Debug)]
 pub struct UrlService {
@@ -21,13 +23,13 @@ pub struct UrlService {
 }
 
 impl UrlService {
-    pub fn new(service: Arc<Service>) -> Self {
-        Self { service }
-    }
+	pub fn new(service: Arc<Service>) -> Self {
+		Self { service }
+	}
 
 	// this method is called by the event handler when a new message is created in the
 	// submissions channels
-    pub async fn handle_message_create(&self, message_data: MessageData) {
+	pub async fn handle_message_create(&self, message_data: MessageData) {
 		// What happens here ?
 		// Oh, a new message!
 		// 1. Does it contain links? Yes => we'll iter over them No => bye
@@ -39,7 +41,8 @@ impl UrlService {
 		// The End
 
 		// Vec containing the URLs in the message
-		let urls = self.extract_urls(message_data.clone().message_content.unwrap_or_default());
+		let urls = self.clone().extract_urls(message_data.clone().message_content.unwrap_or_default
+		());
 
 		if urls.is_none() {
 			return;
@@ -95,6 +98,10 @@ impl UrlService {
 		}
 
 		if !valid_vec_empty {
+			let urls: Vec<_> = valid_urls_vec.clone().iter().map(|e| e.url.clone().unwrap()
+			                                                          .to_string()).collect_vec();
+			VALID_URLS_MESSAGE.write().await.insert(message_data.message_id.unwrap(), urls
+			);
 			let _ = DbOperations::new(
 				valid_urls_vec.clone(),
 				self.clone().service,
@@ -104,13 +111,13 @@ impl UrlService {
 
 		if !valid_vec_empty && !in_wiki_vec.is_empty() || !in_queue_vec.is_empty() || !removed_vec
 			.is_empty() {
-			let channel_id: TwilightID<ChannelMarker> = Id::new(message_data.channel_id as u64);
-			let message_id: TwilightID<MessageMarker> = Id::new(message_data.message_id.unwrap() as u64);
+			let channel_id: TwilightID<ChannelMarker> = Id::new(message_data.channel_id);
+			let message_id: TwilightID<MessageMarker> = Id::new(message_data.message_id.unwrap());
 			let emoji = RequestReactionType::Unicode { name: "⚠️" };
 			let _ = self.service.http.create_reaction(channel_id, message_id, &emoji).await;
 		} else if !valid_vec_empty && invalid_vec_empty {
-			let channel_id: TwilightID<ChannelMarker> = Id::new(message_data.channel_id as u64);
-			let message_id: TwilightID<MessageMarker> = Id::new(message_data.message_id.unwrap() as u64);
+			let channel_id: TwilightID<ChannelMarker> = Id::new(message_data.channel_id);
+			let message_id: TwilightID<MessageMarker> = Id::new(message_data.message_id.unwrap());
 			let emoji = RequestReactionType::Unicode { name: "☑️" };
 			let _ = self.service.http.create_reaction(channel_id, message_id, &emoji).await;
 		}
@@ -118,18 +125,20 @@ impl UrlService {
 
 	// this method is called by the event handler when a message is edited in the
 	// submissions channels
-    pub fn handle_message_update(&self, message_data: MessageData, cache: Arc<InMemoryCache>) {
+	pub fn handle_message_update(&self, message_data: MessageData, cache: Arc<InMemoryCache>) {
 		// What happens here ?
 		// 1. Does the original message contains links ? Yes ? Compare them to the new message.
 		// 2. Does the edited message contains links ? Yes ? Compare them to the old message.
 		// 3. Act based on the answer to 1 & 2
-		let message_id = TwilightID::new(message_data.message_id.unwrap_or_default() as u64);
+		let message_id = TwilightID::new(message_data.message_id.unwrap_or_default());
 		let cached_message = cache.message(message_id).unwrap();
 		let cached_message_content = cached_message.content().to_string();
-		let cached_message_urls = self.extract_urls(cached_message_content).unwrap_or_default();
+		let cached_message_urls = self.clone().extract_urls(cached_message_content)
+			.unwrap_or_default();
 		if !cached_message_urls.is_empty() {
 			let edited_message_content = message_data.message_content.unwrap_or_default();
-			let edited_message_urls = self.extract_urls(edited_message_content).unwrap_or_default();
+			let edited_message_urls = self.clone().extract_urls(edited_message_content)
+				.unwrap_or_default();
 			if !edited_message_urls.is_empty() {
 
 				// Convert to HashSets
@@ -138,26 +147,25 @@ impl UrlService {
 
 				// Map the added and removed links
 				let added: Vec<String> = edited_set.difference(&cached_set).map(|s| (*s).clone())
-					.collect();
+				                                   .collect();
 				let removed: Vec<String> = cached_set.difference(&edited_set).map(|s| (*s).clone
 				()).collect();
 
 				info!("Added links: {added:?}");
 				info!("Removed links: {removed:?}");
-
 			}
 		}
 	}
 
 	// this method is called by the event handler when a message is deleted in the
 	// submissions channels
-    pub async fn handle_message_delete(&self, message_data: MessageData) {
+	pub async fn handle_message_delete(&self, message_data: MessageData) {
 		// What happens here ?
 		// 1. Does the message contain links ? Yes => Remove them from the relevant DB. No ? Bye
-		if !constants::VALID_URLS_MESSAGE.read().await.contains_key(&message_data.message_id
-			.unwrap()) {
+		if !VALID_URLS_MESSAGE.read().await.contains_key(&message_data.message_id
+		                                                              .unwrap()) {
 			if let Some(content) = message_data.message_content {
-				if let Some(urls) = self.extract_urls(content) {
+				if let Some(urls) = self.clone().extract_urls(content) {
 					let builder = DbEntryBuilder::new().set_message_id(message_data.message_id.unwrap())
 					                                   .clone().build();
 					let db_table = match SubmissionType::get(message_data.channel_id) {
@@ -167,13 +175,8 @@ impl UrlService {
 					};
 					let _ = DbOperations::new(vec![builder], self.service.clone(), db_table).delete().await;
 				}
-
 			}
-		} else {
-			constants::VALID_URLS_MESSAGE.write().await.remove(&message_data.message_id.unwrap());
 		}
-
-
 	}
 
 	async fn reply(self, message_data: MessageData, in_wiki_vec: Vec<String>, removed_vec:
@@ -243,12 +246,11 @@ impl UrlService {
 
 		let embed = embed.build();
 
-		let twilight_channel_id: TwilightID::<ChannelMarker> = TwilightID::new(message_data
-			.channel_id	as
-			u64);
-		let twilight_message_id: TwilightID::<MessageMarker> = TwilightID::new(message_data
+		let twilight_channel_id: TwilightID<ChannelMarker> = TwilightID::new(message_data
+			.channel_id);
+		let twilight_message_id: TwilightID<MessageMarker> = TwilightID::new(message_data
 			.message_id
-			.unwrap() as u64);
+			.unwrap());
 
 		self.service.http.create_message(twilight_channel_id).reply(twilight_message_id).embeds
 		(&[embed]).components(&[delete_btn]).await.expect("Failed to send reply!");
@@ -256,7 +258,7 @@ impl UrlService {
 
 	}
 
-    fn extract_urls(&self, msg_content: String) -> Option<Vec<String>> {
+    fn extract_urls(self, msg_content: String) -> Option<Vec<String>> {
         let url_regexes = [
             Regex::new(r"https?://\S{3,}").unwrap(), // Minimum 3 chars after
             // protocol
@@ -276,7 +278,7 @@ impl UrlService {
 
         for regex in url_regexes.iter() {
             for capture in regex.find_iter(msg_content.as_ref()) {
-                let cleaned_url = Self::clean_url(capture.as_str());
+                let cleaned_url = self.clone().clean_url(capture.as_str());
                 found_urls.push(cleaned_url.to_string())
             }
         }
@@ -288,7 +290,48 @@ impl UrlService {
         Some(found_urls)
     }
 
-	pub fn clean_url(_url: &str) -> &str {
+	pub async fn fetch_wiki_urls(&self) {
+		let request = reqwest::get("https://api.fmhy.net/single-page").await.unwrap().text()
+			.await.unwrap();
+		let parser = pulldown_cmark::Parser::new(&request);
+		let mut url = String::new();
+	//	let mut url_text = String::new();
+		let mut in_link = false;
+		let mut urls_vec: Vec<DbEntry> = Vec::new();
+
+		for event in parser {
+			match event {
+				Event::Start(Tag::Link { dest_url, ..}) => {
+					url = dest_url.to_string();
+			//		url_text.clear();
+					in_link = true;
+				}
+				Event::End(TagEnd::Link) => {
+					if in_link {
+						in_link = false;
+						let _url = self.clone().clean_url(&url).to_string();
+					//	let name = url_text.clone();
+						let db_entry = DbEntryBuilder::new().set_url(url.clone()).clone().build();
+						urls_vec.push(db_entry);
+
+					}
+				}
+				#[allow(unused)]
+				Event::Text(text) if in_link => {
+			//		url_text.push_str(&text);
+					todo!()
+				}
+				_ => {}
+			}
+		}
+		DbOperations::new(
+			urls_vec,
+			self.clone().service,
+			DbTable::Wiki
+		).insert().await.expect("Failed DB Operations");
+	}
+
+	pub fn clean_url(self, _url: &str) -> &str {
 		_url.trim()
 		    .trim_start_matches("https://")
 		    .trim_start_matches("http://")
