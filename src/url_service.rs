@@ -6,15 +6,18 @@ use crate::{
 	utils::{MessageProvider, SubmissionType}
 };
 use std::sync::Arc;
+use iter_tools::Itertools;
 use regex::Regex;
 use tracing::log::info;
 use twilight_cache_inmemory::InMemoryCache;
+use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::{
 	channel::message::{Component, EmojiReactionType},
 	channel::message::component::{ActionRow, Button, ButtonStyle},
 	id::marker::{ChannelMarker, MessageMarker},
 	id::Id as TwilightID
 };
+use twilight_model::id::Id;
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 
 #[derive(Clone, Debug)]
@@ -84,18 +87,37 @@ impl UrlService {
 			}
 		}
 
-		if !in_wiki_vec.is_empty() || !in_queue_vec.is_empty() || !removed_vec.is_empty() {
+		let invalid_vec_empty = in_wiki_vec.is_empty() || in_queue_vec.is_empty() || removed_vec
+			.is_empty();
+
+		let valid_vec_empty = valid_urls_vec.is_empty();
+
+		if !in_wiki_vec.is_empty() || !in_queue_vec.is_empty() || !removed_vec
+			.is_empty() {
 			self.clone().reply(message_data.clone(), in_wiki_vec.clone(), removed_vec.clone(),
-			                   in_queue_vec.clone())
+			                   in_queue_vec.clone(), valid_urls_vec.clone())
 			    .await;
 		}
 
-		if !valid_urls_vec.is_empty() {
+		if !valid_vec_empty {
 			let _ = DbOperations::new(
-				valid_urls_vec,
+				valid_urls_vec.clone(),
 				self.clone().service,
 				DbTable::Queue,
 			).insert().await;
+		}
+
+		if !valid_vec_empty && !in_wiki_vec.is_empty() || !in_queue_vec.is_empty() || !removed_vec
+			.is_empty() {
+			let channel_id: TwilightID<ChannelMarker> = Id::new(message_data.channel_id as u64);
+			let message_id: TwilightID<MessageMarker> = Id::new(message_data.message_id.unwrap() as u64);
+			let emoji = RequestReactionType::Unicode { name: "⚠️" };
+			let _ = self.service.http.create_reaction(channel_id, message_id, &emoji).await;
+		} else if !valid_vec_empty && invalid_vec_empty {
+			let channel_id: TwilightID<ChannelMarker> = Id::new(message_data.channel_id as u64);
+			let message_id: TwilightID<MessageMarker> = Id::new(message_data.message_id.unwrap() as u64);
+			let emoji = RequestReactionType::Unicode { name: "☑️" };
+			let _ = self.service.http.create_reaction(channel_id, message_id, &emoji).await;
 		}
 	}
 
@@ -155,7 +177,7 @@ impl UrlService {
 
 	async fn reply(self, message_data: MessageData, in_wiki_vec: Vec<String>, removed_vec:
 	Vec<DbEntry>, in_queue_vec:
-	Vec<DbEntry>) {
+ Vec<DbEntry>, valid_urls: Vec<DbEntry>) {
 
 		let delete_btn = Component::ActionRow(ActionRow {
 			components: Vec::from([Component::Button(Button {
@@ -208,6 +230,13 @@ impl UrlService {
 			let field = EmbedFieldBuilder::new(
 				submission_type.get_queue_field_title(), url_list).build();
 
+			embed = embed.field(field);
+		}
+
+		if !valid_urls.is_empty() {
+			let url_list = valid_urls.iter().map(|entry| format!("• {}", entry.url.clone().unwrap()))
+				.collect_vec().join("\n");
+			let field = EmbedFieldBuilder::new("Valid Links:", url_list).build();
 			embed = embed.field(field);
 		}
 

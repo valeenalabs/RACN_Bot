@@ -15,10 +15,12 @@ use anyhow::Error;
 use sqlx::PgPool;
 use std::{sync::Arc};
 use iter_tools::Itertools;
+use tokio::task::coop::has_budget_remaining;
 use tracing::{info, Instrument};
 use twilight_cache_inmemory::{DefaultInMemoryCache, InMemoryCache, ResourceType};
 use twilight_gateway::{Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _};
 use twilight_http::Client as HttpClient;
+use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::{
 	gateway::payload::incoming::{
 		InteractionCreate, MessageCreate, MessageDelete, MessageUpdate, ThreadCreate, ThreadDelete,
@@ -28,8 +30,12 @@ use twilight_model::{
 	id::marker::ChannelMarker
 };
 use twilight_model::application::interaction::{InteractionData, InteractionType};
+use twilight_model::channel::message::embed::EmbedField;
+use twilight_model::channel::message::EmojiReactionType;
 use twilight_model::gateway::event;
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
+use twilight_model::id::marker::EmojiMarker;
+use twilight_util::builder::embed::{EmbedAuthorBuilder, EmbedBuilder, EmbedFieldBuilder, ImageSource};
 use crate::utils::constants::bots::DEV_BOT_ID;
 
 #[derive(Debug)]
@@ -92,15 +98,13 @@ async fn main() -> anyhow::Result<()> {
             continue;
         };
 
-	    if event.kind().name().is_some() {
-		    info!("Event Received: {}", event.kind().name().unwrap().to_string());
-	    }
-
         tokio::spawn({
             let _service = service.clone();
 	        let _cache  = Arc::clone(&cache);
             async move {
                 match &event {
+	                Event::Ready(..) => info!("Bot is ready!"),
+
                     // Message Events
                     Event::MessageCreate(msg) => {
 	                    _cache.update(&event);
@@ -279,6 +283,7 @@ async fn handle_thread_delete(thread: &ThreadDelete, service: &Arc<Service>) {
 async fn handle_interaction_create(interaction: &InteractionCreate, service: &Arc<Service>) {
 	if interaction.kind == InteractionType::MessageComponent {
 		if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
+			// The 'X' button in the bot message
 			if component_data.custom_id.as_str() == "remove_message" {
 				if let Some(message) = &interaction.message {
 					let original_message_id = interaction
@@ -287,30 +292,61 @@ async fn handle_interaction_create(interaction: &InteractionCreate, service: &Ar
 						.and_then(|msg| msg.reference.as_ref()) // Get Option<&MessageReference>
 						.and_then(|ref_data| ref_data.message_id); // Get Option<Id<MessageMarker>>
 
-					if let Err(e) =
-						service.http
-						.delete_message(message.channel_id, message.id)
-						.await
-					{
-						tracing::error!("Error deleting message: {e:?}");
-					} else {
-						info!("Bot message deleted")
+					// Get the message object
+					let message_object = service.http.message(message.channel_id,
+					                                          original_message_id
+						.unwrap()).await
+					                            .unwrap().model().await.unwrap();
+					message_object.reactions.iter().collect_vec();
+					// Get the embeds of the bot message
+					let bot_embed = &interaction.message.clone().unwrap().embeds;
+
+					// This deletes the user message
+					if let Err(e) = service.http.delete_message(interaction.channel.clone()
+						.unwrap().id, original_message_id.unwrap()).await {
+						tracing::error!("Error deleting message: {e}");
 					}
-					let _ = service.http.delete_message(message.channel_id, original_message_id.unwrap().cast())
-						.await;
 
-					let response = InteractionResponse {
-						kind: InteractionResponseType::DeferredUpdateMessage,
-						data: None,
-					};
+					// This deletes the bot message
+					if let Err(e) = service.http.delete_message(message.channel_id, message.id)
+						.await {
+						tracing::error!("Error deleting message: {e}");
+					}
 
-					if let Err(e) = &service
-						.http
-						.interaction(interaction.application_id)
-						.create_response(interaction.id, &interaction.token, &response)
-						.await
-					{
-						tracing::error!("Failed to respond to interaction: {e:?}");
+					// Loop through the bot embeds; if there's a field with valid links, it's
+					// going to resend it
+					for embed in bot_embed {
+						for field in &embed.fields {
+							if field.name.contains("Valid Links") {
+								// Create a new EmbedField with the values from the bot message
+								let new_field = EmbedFieldBuilder::new(field.clone().name, field.clone().value);
+
+								// Simpler way to get the user object later
+								let user = &interaction.member.clone().unwrap().user.unwrap();
+
+								// Format the avatar URL
+								let avatar_url = format!("https://cdn.discordapp\
+								.com/avatars/{}/{}.png", user.clone().id, user.clone().avatar.unwrap());
+
+								// Transform the avatar into an ImageSource to use into the embed
+								let author_avatar= ImageSource::url(avatar_url).unwrap();
+
+								// Then finally create the embed
+								let new_embed = EmbedBuilder::new()
+									.author(EmbedAuthorBuilder::new(user.clone().name))
+									.thumbnail(author_avatar)
+									.title("🌟 Here's the valid links")
+									.field(new_field)
+									.build();
+
+								// Send the new message and log the error if needed
+								if let Err(e) = service.http.create_message(interaction.channel
+									.clone().unwrap().id)
+								               .embeds(&[new_embed]).await {
+									tracing::error!("Error sending message: {e}");
+								}
+							}
+						}
 					}
 				}
 			}
