@@ -101,7 +101,6 @@ async fn main() -> anyhow::Result<()> {
                 match &event {
 	                Event::Ready(..) => {
 		                info!("Bot is ready!");
-		                UrlService::new(service.clone()).fetch_wiki_urls().await;
 		                // 12 hours = 43 200 secs
 		                let duration = Duration::new(43200, 0);
 		                let mut interval = time::interval(duration);
@@ -216,29 +215,31 @@ async fn handle_message_delete(message: &MessageDelete, service: &Arc<Service>, 
 			.remove(&message.id.get()); // Remove and get the URLs
 
 		if let Some(urls) = valid_urls {
-			// This was intentional deletion - send reply with valid URLs
-			let user_id = _message.author(); // Get from cached message
-			let channel_id = message.channel_id;
+			if message.channel_id == DEV_ADD_LINKS {
+				// This was intentional deletion - send reply with valid URLs
+				let user_id = _message.author(); // Get from cached message
+				let channel_id = message.channel_id;
 
-			let urls_text = urls.iter().join("\n");
+				let urls_text = urls.iter().join("\n");
 
-		//	let embed_thumbnail = utils::get_avatar_url(service.http.clone(), user_id).await;
-			let embed_field = EmbedFieldBuilder::new("", urls_text);
-			let embed_author = EmbedAuthorBuilder::new(
-				utils::get_display_name(service.http.clone(), user_id).await
-			);
-			let embed = EmbedBuilder::new()
-				.title("🌟 Here's the valid links")
-				.field(embed_field)
-				.author(embed_author)
-				.build();
+				//	let embed_thumbnail = utils::get_avatar_url(service.http.clone(), user_id).await;
+				let embed_field = EmbedFieldBuilder::new("", urls_text);
+				let embed_author = EmbedAuthorBuilder::new(
+					utils::get_display_name(service.http.clone(), user_id).await
+				);
+				let embed = EmbedBuilder::new()
+					.title("🌟 Here's the valid links")
+					.field(embed_field)
+					.author(embed_author)
+					.build();
 
-			if let Err(e) = service.http.clone()
-			                       .create_message(channel_id)
-			                       .embeds(&[embed])
-			                       .await
-			{
-				tracing::error!("Error while sending message: {e}");
+				if let Err(e) = service.http.clone()
+				                       .create_message(channel_id)
+				                       .embeds(&[embed])
+				                       .await
+				{
+					tracing::error!("Error while sending message: {e}");
+				}
 			}
 		} else {
 			// No valid URLs found = user deletion, clean up database
@@ -323,6 +324,14 @@ async fn handle_thread_delete(thread: &ThreadDelete, service: &Arc<Service>) {
 async fn handle_interaction_create(interaction: &InteractionCreate, service: &Arc<Service>) {
 	if interaction.kind == InteractionType::MessageComponent {
 		if let Some(InteractionData::MessageComponent(component_data)) = &interaction.data {
+
+			if component_data.custom_id.as_str() == "partial_remove_message" {
+				if let Some(message) = &interaction.message {
+					let message_id = message.id;
+					let channel_id = message.channel_id;
+					utils::delete_message(service.clone(), channel_id, message_id).await;
+				}
+			}
 			// The 'X' button in the bot message
 			if component_data.custom_id.as_str() == "remove_message" {
 				if let Some(message) = &interaction.message {
@@ -344,7 +353,7 @@ async fn handle_interaction_create(interaction: &InteractionCreate, service: &Ar
 
 					// Deletes the bot message if it's present
 					if let Some(message_id) = bot_message_id {
-						utils::delete_message(service.http.clone(), channel_id,
+						utils::delete_message(service.clone(), channel_id,
 						                      message_id).await;
 					}
 
@@ -352,7 +361,7 @@ async fn handle_interaction_create(interaction: &InteractionCreate, service: &Ar
 					// Also, if the user message contains valid urls, the bot will send another
 					// message
 					if let Some(message_id) = user_message_id {
-						utils::delete_message(service.http.clone(), channel_id, message_id)
+						utils::delete_message(service.clone(), channel_id, message_id)
 							.await;
 					}
 				}

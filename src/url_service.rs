@@ -184,7 +184,6 @@ impl UrlService {
 	async fn reply(self, message_data: MessageData, in_wiki_vec: Vec<String>, removed_vec:
 	Vec<DbEntry>, in_queue_vec:
  Vec<DbEntry>, valid_urls: Vec<DbEntry>) {
-
 		let delete_btn = Component::ActionRow(ActionRow {
 			components: Vec::from([Component::Button(Button {
 				custom_id: Some("remove_message".to_owned()),
@@ -337,7 +336,7 @@ impl UrlService {
 				#[allow(unused)]
 				Event::Text(text) if in_link => {
 			//		url_text.push_str(&text);
-					todo!()
+					continue
 				}
 				_ => {}
 			}
