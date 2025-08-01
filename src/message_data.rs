@@ -11,6 +11,7 @@ pub trait Builder {
     fn build(self) -> MessageData;
 }
 
+#[derive(Default)]
 pub struct MessageDataBuilder {
     channel_id: Option<u64>,
     user_id: Option<u64>,
@@ -22,14 +23,7 @@ pub struct MessageDataBuilder {
 
 impl MessageDataBuilder {
     pub fn new() -> Self {
-        Self {
-            channel_id: None,
-            user_id: None,
-            message_id: None,
-            thread_id: None,
-            guild_id: None,
-            message_content: None,
-        }
+		Self::default()
     }
 }
 
@@ -65,14 +59,7 @@ impl Builder for MessageDataBuilder {
     }
 
     fn build(self) -> MessageData {
-        MessageData::new(
-            self.channel_id.expect("channel_id is required"),
-            self.user_id,
-            self.message_id,
-            self.thread_id,
-            self.guild_id,
-            self.message_content,
-        )
+        MessageData::new()
     }
 }
 
@@ -88,6 +75,8 @@ impl Clone for MessageDataBuilder {
         }
     }
 }
+
+#[derive(Default)]
 pub struct MessageData {
     pub channel_id: u64,
     pub user_id: Option<u64>,
@@ -98,22 +87,8 @@ pub struct MessageData {
 }
 
 impl MessageData {
-    pub fn new(
-        channel_id: u64,
-        user_id: Option<u64>,
-        message_id: Option<u64>,
-        thread_id: Option<u64>,
-        guild_id: Option<u64>,
-        message_content: Option<String>,
-    ) -> Self {
-        Self {
-            channel_id,
-            user_id,
-            thread_id,
-            message_id,
-            guild_id,
-            message_content,
-        }
+    pub fn new() -> Self {
+	    Self::default()
     }
 }
 

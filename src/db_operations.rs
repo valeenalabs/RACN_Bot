@@ -1,5 +1,5 @@
 use crate::Service;
-use sqlx::{Error as SqlxError, Execute, QueryBuilder, Row};
+use sqlx::{Error as SqlxError, Execute, PgPool, QueryBuilder, Row};
 use std::sync::Arc;
 use strum::AsRefStr;
 
@@ -22,7 +22,12 @@ pub trait Builder {
 	fn build(self) -> DbEntry;
 }
 
-#[derive(Clone)]
+pub struct WikiUrlEntry {
+	pub url: String,
+	pub name: String,
+}
+
+#[derive(Clone, Default)]
 pub struct DbEntryBuilder {
 	url: Option<String>,
 	channel_id: Option<u64>,
@@ -33,13 +38,7 @@ pub struct DbEntryBuilder {
 
 impl DbEntryBuilder {
 	pub fn new() -> Self {
-		Self {
-			url: None,
-			channel_id: None,
-			user_id: None,
-			message_id: None,
-			guild_id: None,
-		}
+		Self::default()
 	}
 }
 
@@ -70,17 +69,11 @@ impl Builder for DbEntryBuilder {
 	}
 
 	fn build(self) -> DbEntry {
-		DbEntry::new(
-			self.url,
-			self.channel_id,
-			self.user_id,
-			self.message_id,
-			self.guild_id
-		)
+		DbEntry::new(self.url, self.channel_id, self.user_id, self.message_id, self.guild_id)
 	}
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct DbEntry {
 	pub url: Option<String>,
 	pub channel_id: Option<u64>,
@@ -223,6 +216,22 @@ impl DbOperations {
 		tx.commit().await?;
 		Ok(())
 	}
+
+	pub async fn insert_wiki_urls(db_pool: Arc<PgPool>, entries : Vec<WikiUrlEntry>) -> Result<(),
+		SqlxError> {
+		let mut tx = db_pool.begin().await?;
+		let mut query_builder = QueryBuilder::new("INSERT INTO wiki_urls (url, name)");
+
+		query_builder.push_values(entries.iter().map(|e| (&e.url, &e.name)), |mut b, (url, name)|
+			{b.push_bind(url).push_bind(name);
+			});
+
+		query_builder.push(" ON CONFLICT (url) DO NOTHING");
+		query_builder.build().execute(&mut *tx).await?;
+
+		tx.commit().await?;
+		Ok(())
+		}
 
 	pub async fn delete(&self) -> Result<(), SqlxError> {
 		tracing::info!("DELETE started!");

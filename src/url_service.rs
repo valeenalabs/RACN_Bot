@@ -18,6 +18,7 @@ use twilight_model::{
 };
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 use crate::constants::{ErrorMessages, VALID_URLS_MESSAGE};
+use crate::db_operations::WikiUrlEntry;
 
 #[derive(Clone, Debug)]
 pub struct UrlService {
@@ -313,39 +314,36 @@ impl UrlService {
 			.await.unwrap();
 		let parser = pulldown_cmark::Parser::new(&request);
 		let mut url = String::new();
-	//	let mut url_text = String::new();
+		let mut url_text = String::new();
 		let mut in_link = false;
-		let mut urls_vec: Vec<DbEntry> = Vec::new();
+		let mut urls_vec: Vec<WikiUrlEntry> = Vec::new();
 
 		for event in parser {
 			match event {
 				Event::Start(Tag::Link { dest_url, ..}) => {
 					url = dest_url.to_string();
-			//		url_text.clear();
+					url_text.clear();
 					in_link = true;
 				}
 				Event::End(TagEnd::Link) => {
 					if in_link {
 						in_link = false;
-						url = self.clone().clean_url(&url).to_string();
-					//	let name = url_text.clone();
-						let db_entry = DbEntryBuilder::new().set_url(url.clone()).clone().build();
-						urls_vec.push(db_entry);
+						let wiki_url = self.clone().clean_url(&url).to_string();
+						let name = url_text.clone();
+						let wiki_db_entry = WikiUrlEntry { url: wiki_url, name };
+						urls_vec.push(wiki_db_entry);
 					}
 				}
 				#[allow(unused)]
 				Event::Text(text) if in_link => {
-			//		url_text.push_str(&text);
+					url_text.push_str(&text);
 					continue
 				}
 				_ => {}
 			}
 		}
-		DbOperations::new(
-			urls_vec,
-			self.clone().service,
-			DbTable::Wiki
-		).insert().await.expect("Failed DB Operations");
+		let db_pool = &self.service.db_pool;
+		DbOperations::insert_wiki_urls(db_pool.to_owned(), urls_vec).await.expect("Failed DB Operations");
 	}
 
 	pub fn clean_url(self, _url: &str) -> &str {
