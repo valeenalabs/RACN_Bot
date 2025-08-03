@@ -101,25 +101,21 @@ async fn main() -> anyhow::Result<()> {
                 match &event {
 	                Event::Ready(..) => {
 		                info!("Bot is ready!");
-		                // 12 hours = 43 200 secs
-		                let duration = Duration::new(43200, 0);
-		                let mut interval = time::interval(duration);
-		                loop {
-			                interval.tick().await;
-			                UrlService::new(service.clone()).fetch_wiki_urls().await;
-		                }
 	                },
                     // Message Events
                     Event::MessageCreate(msg) => {
+	                    info!("Event: MessageCreate");
 	                    cache.update(&event);
 	                    handle_message_create(msg, &service).await
                     },
                     Event::MessageUpdate(msg) => {
+	                    info!("Event: MessageUpdate");
 	                    cache.update(&event);
 	                    handle_message_update(msg, &service, cache)
 		                    .await
                     },
                     Event::MessageDelete(msg) => {
+	                    info!("Event: MessageDelete");
 	                    handle_message_delete(msg, &service, cache.clone()).await;
 	                    cache.update(&event);
 
@@ -127,6 +123,7 @@ async fn main() -> anyhow::Result<()> {
 
                     // Thread Events
                     Event::ThreadCreate(thread) => {
+	                    info!("Event: ThreadCreate");
 	                    cache.update(&event);
 	                    handle_thread_create(thread, &service)
 		                    .await
@@ -134,21 +131,22 @@ async fn main() -> anyhow::Result<()> {
 
                     },
                     Event::ThreadUpdate(thread) => {
+	                    info!("Event: ThreadUpdate");
 	                    cache.update(&event);
 	                    handle_thread_update(thread, &service)
 		                    .await
 		                    .expect("")
                     },
                     Event::ThreadDelete(thread) => {
-	                    {
+	                        info!("Event: ThreadDelete");
 		                    handle_thread_delete(thread, &service).await;
 		                    cache.update(&event);
-	                    }
                     }
 
                     // Interaction Events
                     Event::InteractionCreate(interaction) =>
 	                    {
+		                    info!("Event: IntereactionCreate");
 		                    cache.update(&event);
 		                    handle_interaction_create(interaction, &service)
 			                    .await },
@@ -169,8 +167,8 @@ fn is_submission_channel(channel: Id<ChannelMarker>) -> bool {
     )
 }
 async fn handle_message_create(message: &MessageCreate, service: &Arc<Service>) {
-
     if is_submission_channel(message.channel_id) {
+	    info!("Entering handle msg create");
 	    if message.author.bot { return; }
         let builder = MessageDataBuilder::new()
             .set_channel_id(message.channel_id)

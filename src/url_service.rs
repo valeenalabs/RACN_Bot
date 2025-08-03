@@ -16,7 +16,7 @@ use twilight_model::{
 	id::Id as TwilightID,
 	id::Id
 };
-use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
+use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
 use crate::constants::{ErrorMessages, VALID_URLS_MESSAGE};
 use crate::db_operations::WikiUrlEntry;
 
@@ -50,7 +50,7 @@ impl UrlService {
 		if urls.is_none() {
 			return;
 		}
-
+		info!("url_service msg create / phase 2");
 		let mut in_wiki_vec: Vec<String> = Vec::new();
 		let mut in_queue_vec: Vec<DbEntry> = Vec::new();
 		let mut removed_vec: Vec<DbEntry> = Vec::new();
@@ -58,7 +58,7 @@ impl UrlService {
 		for url in urls.unwrap() {
 			match DbOperations::find_url_entry(self.service.clone(), &url).await {
 				Ok(Some((DbTable::Wiki, _))) => {
-					info!("In Wiki: {}", url.clone());
+					info!("In Wiki: {}", &url);
 					in_wiki_vec.push(url);
 					continue
 				},
@@ -184,34 +184,54 @@ impl UrlService {
 
 	async fn reply(self, message_data: MessageData, in_wiki_vec: Vec<String>, removed_vec:
 	Vec<DbEntry>, in_queue_vec:
- Vec<DbEntry>, valid_urls: Vec<DbEntry>) {
-		let delete_btn = Component::ActionRow(ActionRow {
-			components: Vec::from([Component::Button(Button {
-				custom_id: Some("remove_message".to_owned()),
-				disabled: false,
-				label: None,
-				emoji: Some(EmojiReactionType::Unicode { name: "❌".to_string() }),
-				style: ButtonStyle::Primary,
-				url: None,
-				sku_id: None,
-			})]),
+ Vec<DbEntry>, valid_urls: Vec<DbEntry>) {z
+		info!("Reply started");
+
+		let delete_btn = Component::Button(Button {
+			custom_id: Some("remove_message".to_owned()),
+			disabled: false,
+			label: Some("Delete Messages".to_string()),
+			emoji: None,
+			style: ButtonStyle::Danger,
+			url: None,
+			sku_id: None,
 		});
 
-		let partial_delete_btn = Component::ActionRow(ActionRow {
-			components: Vec::from([Component::Button(Button {
-				custom_id: Some("partial_remove_message".to_owned()),
-				disabled: false,
-				label: None,
-				emoji: Some(EmojiReactionType::Unicode { name: "✖️".to_string() }),
-				style: ButtonStyle::Secondary,
-				url: None,
-				sku_id: None,
-			})])
+		let partial_delete_btn = Component::Button(Button {
+			custom_id: Some("partial_remove_message".to_owned()),
+			disabled: false,
+			label: Some("Remove Reply".to_string()),
+			emoji: None,
+			style: ButtonStyle::Danger,
+			url: None,
+			sku_id: None,
 		});
+
+		let valid_links_button = Component::Button(Button {
+			custom_id: Some("valid_links_button".to_owned()),
+			disabled: false,
+			label: Some("Get Valid Links".to_string()),
+			emoji: None,
+			style: ButtonStyle::Secondary,
+			url: None,
+			sku_id: None
+		});
+
+		let cancel_deletion_button = Component::Button({ Button {
+			custom_id: Some("cancel_deletion_button".to_string()),
+			disabled: false,
+			label: Some("Pause Auto-Deletion".to_string()),
+			emoji: None,
+			style: ButtonStyle::Secondary,
+			url: None,
+			sku_id: None,
+		}});
+
+		let footer = EmbedFooterBuilder::new("This message will be deleted in {} secs");
 
 		let submission_type = SubmissionType::get(message_data.channel_id);
 
-		let mut embed = EmbedBuilder::new().title(submission_type.get_title());
+		let mut embed = EmbedBuilder::new().title(submission_type.get_title()).footer(footer);
 
 		if !in_wiki_vec.is_empty() {
 			let url_list = in_wiki_vec.iter().map(|u| format!("• {u}"))
@@ -251,11 +271,11 @@ impl UrlService {
 			embed = embed.field(field);
 		}
 
+		let mut components: Vec<Component> = vec![cancel_deletion_button, delete_btn];
+
+
 		if !valid_urls.is_empty() {
-			let url_list = valid_urls.iter().map(|entry| format!("• {}", entry.url.clone().unwrap()))
-				.collect_vec().join("\n");
-			let field = EmbedFieldBuilder::new("Valid Links:", url_list).build();
-			embed = embed.field(field);
+			components.push(valid_links_button);
 		}
 
 		let embed = embed.build();
@@ -266,13 +286,15 @@ impl UrlService {
 			.message_id
 			.unwrap());
 
-		let mut components = vec![delete_btn];
-
 		if submission_type == SubmissionType::Removal { components.push(partial_delete_btn); }
+
+		let action_row = Component::ActionRow(ActionRow {
+			components
+		});
 
 		if let Err(e) = self.service.http.create_message(twilight_channel_id).reply
 		(twilight_message_id).embeds
-		(&[embed]).components(&components).await {
+		(&[embed]).components(&[action_row]).await {
 			tracing::error!("{0} {e}", ErrorMessages::CreateMessage.as_ref())
 		}
 	}
