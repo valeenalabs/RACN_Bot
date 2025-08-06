@@ -6,3 +6,4 @@ struct CommandService {
     db_pool: Arc<PgPool>,
     http: Arc<Client>,
 }
+z

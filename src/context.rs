@@ -1,0 +1,72 @@
+use derive_new::new;
+use reqwest::Client as ReqwestClient;
+use sqlx::PgPool;
+use std::{ops::Deref, sync::Arc};
+use std::collections::HashMap;
+use once_cell::sync::Lazy;
+use tokio::sync::RwLock;
+use twilight_cache_inmemory::DefaultInMemoryCache;
+use twilight_http::Client as HttpClient;
+use twilight_model::id::{marker::ApplicationMarker, Id};
+
+type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
+
+pub(crate) static VALID_URLS_MESSAGE: Lazy<ValidUrlsMap> = Lazy::new( || Arc::new
+	(RwLock::new(HashMap::new())));
+
+#[derive(Clone, new)]
+pub struct ContextRef {
+	pub application_id: Id<ApplicationMarker>,
+	pub db_pool: Arc<PgPool>,
+	pub http: Arc<HttpClient>,
+	pub cache: Arc<DefaultInMemoryCache>,
+	pub rqc: ReqwestClient,
+}
+
+impl ContextRef {
+	pub fn interaction(&self) -> twilight_http::client::InteractionClient<'_> {
+		self.http.interaction(self.application_id)
+	}
+}
+
+#[derive(Clone)]
+pub struct Context(pub Arc<ContextRef>);
+
+impl Context {
+	pub(crate) fn new(
+	application_id: Id<ApplicationMarker>,
+	db_pool: Arc<PgPool>,
+	http: Arc<HttpClient>,
+	cache: Arc<DefaultInMemoryCache>,
+	rqc: ReqwestClient
+	) -> Self {
+		Context(Arc::new(ContextRef::new(
+			application_id,
+			db_pool,
+			http,
+			cache,
+			rqc
+		)))
+	}
+
+	pub async fn store_valid_urls(&self, message_id: u64, urls: Vec<String>) {
+		VALID_URLS_MESSAGE.write().await.insert(message_id, urls);
+	}
+
+	pub async fn get_valid_urls(&self, message_id: u64) -> Option<Vec<String>> {
+		VALID_URLS_MESSAGE.read().await.get(&message_id).cloned()
+	}
+
+	pub async fn remove_valid_urls(&self, message_id: u64) {
+		VALID_URLS_MESSAGE.write().await.remove(&message_id);
+	}
+
+}
+
+impl Deref for Context {
+	type Target = ContextRef;
+
+	fn deref(&self) -> &Self::Target {
+		&self.0
+	}
+}

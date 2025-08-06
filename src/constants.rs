@@ -1,81 +1,25 @@
-use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
-use once_cell::sync::Lazy;
-use strum::{AsRefStr, EnumProperty, EnumString};
-use tokio::sync::RwLock;
-type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
-pub(crate) static VALID_URLS_MESSAGE: Lazy<ValidUrlsMap> = Lazy::new( || Arc::new
-	(RwLock::new(HashMap::new())));
+// BOT IDS
+pub const DEV_BOT_ID: u64 = 1390147658525573220;
 
-pub mod bots {
-    pub const DEV_BOT_ID: u64 = 1390147658525573220;
-}
-pub mod channels {
-    pub const DEV_ADD_LINKS: u64 = 1390113377300381787;
-    pub const DEV_LINK_TESTING: u64 = 1390113717823344673;
-    pub const DEV_REMOVE_SITES: u64 = 1395463340826038302;
-    pub const DEV_DEAD_SITES: u64 = 1395463372023009552;
-}
+// DEVELOPMENT IDS
+pub const DEV_ADD_LINKS: u64 = 1390113377300381787;
+pub const DEV_LINK_TESTING: u64 = 1390113717823344673;
+pub const DEV_REMOVE_SITES: u64 = 1395463340826038302;
+pub const DEV_DEAD_SITES: u64 = 1395463372023009552;
 
-#[derive(Default, Debug, PartialEq, AsRefStr, EnumProperty, EnumString)]
-pub enum SubmissionType {
-    // NEW SUBMISSION
-    #[strum(props(
-        Title = "⚠️ Invalid Links Were Found!",
-        QueueFieldTitle = "📋 Links already in queue ⬇️",
-        WikiFieldTitle = "📚 Link(s) already present in the wiki ⬇️",
-        RemovedFieldTitle = "🗑️ Previously removed links ⬇️"
-    ))]
-    New,
-    //
-    // REMOVAL SUBMISSION
-    #[strum(props(
-        Title = "❗ Warning!",
-        QueueFieldTitle = "📋 Links already in queue ⬇",
-        WikiFieldTitle = "📚 Link(s) already present in the wiki ⬇",
-        RemovedFieldTitle = "🗑️ Previously removed links ⬇"
-    ))]
-    Removal,
-    #[default]
-    None,
-}
+// FMHY CHANNELS IDS
+pub const FMHY_ADD_LINKS: u64 = 997291314389467146;
+pub const FMHY_LINK_TESTING: u64 = 1250924744853819547;
+pub const FMHY_REMOVE_SITES: u64 = 986617857133649921;
+pub const FMHY_DEAD_SITES: u64 = 988133247575810059;
+pub const FMHY_TO_DO: u64 = 997040018604433479;
+pub const FMHY_NSFW_ADD_LINKS: u64 = 997292029056925808;
+pub const FMHY_NSFW_REMOVED: u64 = 1136688501514047498;
 
-#[derive(Debug, AsRefStr)]
-pub enum ErrorMessages {
-	#[strum(serialize = "Error while sending message:")]
-	CreateMessage,
-}
-pub trait MessageProvider {
-    fn get_title(&self) -> &str;
-    fn get_queue_field_title(&self) -> &str;
-    fn get_wiki_field_title(&self) -> &str;
-    fn get_removed_field_title(&self) -> &str;
-}
+// FMHY THREADS
+pub const FMHY_NON_ENG: u64 = 1085450217907814412;
+pub const FMHY_EARLY_DEV: u64 = 1248808442135842887;
 
-impl MessageProvider for SubmissionType {
-    fn get_title(&self) -> &str {
-        self.get_str("Title").unwrap_or_default()
-    }
-    fn get_queue_field_title(&self) -> &str {
-        self.get_str("QueueFieldTitle").unwrap_or_default()
-    }
-    fn get_wiki_field_title(&self) -> &str {
-        self.get_str("WikiFieldTitle").unwrap_or_default()
-    }
-    fn get_removed_field_title(&self) -> &str {
-        self.get_str("RemovedFieldTitle").unwrap_or_default()
-    }
-}
 
-impl SubmissionType {
-    pub fn get(channel: u64) -> SubmissionType {
-        if channel == self::channels::DEV_ADD_LINKS || channel == self::channels::DEV_LINK_TESTING {
-            SubmissionType::New
-        } else if channel == self::channels::DEV_REMOVE_SITES || channel ==
-	        self::channels::DEV_DEAD_SITES {
-            SubmissionType::Removal
-        } else {
-            SubmissionType::None
-        }
-    }
-}
+
+
