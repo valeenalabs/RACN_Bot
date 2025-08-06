@@ -6,13 +6,12 @@ mod util;
 mod event_handler;
 mod context;
 mod config;
+mod commands;
 
 use crate::{
-	message_data::{Builder},
-	url_submission_handler::*,
 	context::Context,
+	event_handler::handle_message_create
 };
-use sqlx::PgPool;
 use std::{
 	sync::Arc
 };
@@ -23,8 +22,8 @@ use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{create_recommended, Config, ConfigBuilder, Event, EventTypeFlags, Intents, Shard, StreamExt as _};
 use twilight_http::Client as HttpClient;
 use reqwest::Client as ReqwestClient;
+use sqlx::PgPool;
 use tokio::task::JoinSet;
-use crate::event_handler::handle_message_create;
 
 pub(crate) type FmbyResult<T> = anyhow::Result<T, anyhow::Error>;
 
@@ -126,6 +125,6 @@ async fn runner(mut shard: Shard, ctx: Arc<Context>) {
 			}
 		});
 	}
-
+}
 
 

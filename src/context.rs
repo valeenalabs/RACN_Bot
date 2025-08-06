@@ -11,6 +11,8 @@ use twilight_model::id::{marker::ApplicationMarker, Id};
 
 type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
 
+pub const PREFIX: char = '~';
+
 pub(crate) static VALID_URLS_MESSAGE: Lazy<ValidUrlsMap> = Lazy::new( || Arc::new
 	(RwLock::new(HashMap::new())));
 

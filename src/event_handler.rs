@@ -1,16 +1,24 @@
 use crate::config::UrlCategory;
-use crate::context::Context;
+use crate::context::{Context, PREFIX};
 use crate::message_data::{Builder, MessageDataBuilder};
 use crate::url_submission_handler::handle_new_submission;
 use std::sync::Arc;
 use twilight_model::gateway::payload::incoming::{InteractionCreate, MessageCreate, MessageDelete, MessageUpdate, ThreadCreate, ThreadDelete, ThreadUpdate};
+use crate::context;
 
 pub(crate) type EventHandlerResult<T> = anyhow::Result<T, anyhow::Error>;
 
 
 pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>){
-	if UrlCategory::from_channel(message.channel_id.get()) != UrlCategory::Queue || message
-		.author.bot {
+	if  message.author.bot {
+		return  
+	}
+	
+	if message.content.starts_with(PREFIX) {
+		todo!()
+	}
+	
+	if UrlCategory::from_channel(message.channel_id.get()) != UrlCategory::Queue {
 		return
 	}
 
