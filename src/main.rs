@@ -12,18 +12,16 @@ use crate::{
 	context::Context,
 	event_handler::handle_message_create
 };
-use std::{
-	sync::Arc
-};
-use std::time::Duration;
-use tokio::runtime::Runtime;
-use tracing::{info};
+use std::sync::Arc;
+use tracing::info;
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{create_recommended, Config, ConfigBuilder, Event, EventTypeFlags, Intents, Shard, StreamExt as _};
 use twilight_http::Client as HttpClient;
 use reqwest::Client as ReqwestClient;
 use sqlx::PgPool;
 use tokio::task::JoinSet;
+use twilight_interactions::command::CreateCommand;
+use crate::commands::FMBYCommand;
 
 pub(crate) type FmbyResult<T> = anyhow::Result<T, anyhow::Error>;
 
@@ -35,18 +33,8 @@ enum MainError {
 	InvalidDatabase,
 }
 
-fn main() -> FmbyResult<()> {
-	let runtime = Runtime::new()?;
-
-	runtime.block_on(async move { async_main() })?;
-
-	runtime.shutdown_timeout(Duration::from_millis(100));
-
-	Ok(())
-}
-
 #[tokio::main]
-async fn async_main() -> FmbyResult<()> {
+async fn main() -> FmbyResult<()> {
 	tracing_subscriber::fmt::init();
 
 	let token = dotenvy::var("DISCORD_TOKEN")?;
@@ -56,12 +44,14 @@ async fn async_main() -> FmbyResult<()> {
 
 	let current_app = http.current_user_application().await?.model().await?;
 
+	let commands = [FMBYCommand::create_command().into()];
+
 	let interaction = http.interaction(current_app.id);
 
 	// CREATE COMMANDS
-	/*interaction.
-		set_global_commands(&commands::commands())
-		.await?;*/
+	interaction
+		.set_global_commands(&commands)
+		.await?;
 
 	let fmby_db = Arc::new(PgPool::connect(&database_location).await?);
 
@@ -85,7 +75,7 @@ async fn async_main() -> FmbyResult<()> {
 
 	let mut set = JoinSet::new();
 	for shard in shards {
-		set.spawn(tokio::spawn(runner(shard, ctx.clone())));
+		set.spawn(runner(shard, ctx.clone()));
 	}
 
 	set.join_next().await;
@@ -100,7 +90,6 @@ async fn runner(mut shard: Shard, ctx: Arc<Context>) {
 			Ok(event) => event,
 			Err(source) => {
 				tracing::warn!(?source, "error receiving event");
-
 				continue;
 			}
 		};
@@ -109,22 +98,19 @@ async fn runner(mut shard: Shard, ctx: Arc<Context>) {
 			let ctx = ctx.clone();
 			async move {
 				match event {
-					Event::Ready(ready) => {
+					Event::Ready(_ready) => {
 						info!("Bot is ready!");
 					}
 					Event::MessageCreate(message) => handle_message_create(ctx, message.clone()).await,
-					Event::MessageUpdate(message) => todo!(),
-					Event::MessageDelete(message) => todo!(),
-					Event::ThreadCreate(thread) => todo!(),
-					Event::ThreadUpdate(thread) => todo!(),
-					Event::ThreadDelete(thread) => todo!(),
-					Event::InteractionCreate(interaction) => todo!(),
-
+					Event::MessageUpdate(_message) => todo!(),
+					Event::MessageDelete(_message) => todo!(),
+					Event::ThreadCreate(_thread) => todo!(),
+					Event::ThreadUpdate(_thread) => todo!(),
+					Event::ThreadDelete(_thread) => todo!(),
+					Event::InteractionCreate(_interaction) => todo!(),
 					_ => {}
 				}
 			}
 		});
 	}
 }
-
-
