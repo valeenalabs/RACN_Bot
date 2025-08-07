@@ -26,9 +26,15 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 		todo!()
 	}
 
-	if UrlCategory::from_channel(message.channel_id.get()) != UrlCategory::Queue {
+	let channel_category = UrlCategory::from_channel(message.channel_id.get());
+	tracing::debug!("Channel {} mapped to category: {:?}", message.channel_id.get(), channel_category);
+	
+	if channel_category == UrlCategory::None {
+		tracing::debug!("Ignoring message in unsupported channel: {}", message.channel_id.get());
 		return
 	}
+
+	tracing::info!("Processing URL submission in channel {} (category: {:?})", message.channel_id.get(), channel_category);
 
 	let message_data = MessageDataBuilder::new()
 		.set_channel_id(message.channel_id)
