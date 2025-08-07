@@ -2,7 +2,7 @@ use std::mem;
 use crate::config::UrlCategory;
 use crate::context::{Context, PREFIX};
 use crate::message_data::{Builder, MessageDataBuilder};
-use crate::url_submission_handler::handle_new_submission;
+use crate::url_submission_handler::{handle_new_submission, handle_message_edit};
 use std::sync::Arc;
 use anyhow::bail;
 use twilight_model::application::interaction::{Interaction, InteractionData, InteractionType};
@@ -18,11 +18,27 @@ pub(crate) type EventHandlerResult<T> = anyhow::Result<T, anyhow::Error>;
 
 
 pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>){
+	tracing::debug!("MessageCreate event received: channel={}, user={} ({}), guild={:?}, content_len={}", 
+		message.channel_id.get(), 
+		message.author.name,
+		message.author.id.get(),
+		message.guild_id.map(|id| id.get()),
+		message.content.len()
+	);
+
+	// Skip bot messages
 	if  message.author.bot {
+		tracing::debug!("Ignoring bot message from user: {}", message.author.name);
 		return
 	}
 
+	// Handle prefix commands (not implemented yet)
 	if message.content.starts_with(PREFIX) {
+		let prefix_len = PREFIX.len_utf8();
+		tracing::debug!("Prefix command detected from {}: '{}'", 
+			message.author.name, 
+			&message.content[..prefix_len.min(50).min(message.content.len())]
+		);
 		todo!()
 	}
 
@@ -30,11 +46,26 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 	tracing::debug!("Channel {} mapped to category: {:?}", message.channel_id.get(), channel_category);
 	
 	if channel_category == UrlCategory::None {
-		tracing::debug!("Ignoring message in unsupported channel: {}", message.channel_id.get());
+		tracing::debug!("Ignoring message in unsupported channel: {} from user: {}", 
+			message.channel_id.get(), 
+			message.author.name
+		);
 		return
 	}
 
-	tracing::info!("Processing URL submission in channel {} (category: {:?})", message.channel_id.get(), channel_category);
+	tracing::info!("Processing URL submission in channel {} (category: {:?}) from user: {}", 
+		message.channel_id.get(), 
+		channel_category, 
+		message.author.name
+	);
+
+	tracing::debug!("Message content: {}", 
+		if message.content.len() > 200 { 
+			format!("{}... [truncated, total length: {}]", &message.content[..200], message.content.len())
+		} else { 
+			message.content.clone() 
+		}
+	);
 
 	let message_data = MessageDataBuilder::new()
 		.set_channel_id(message.channel_id)
@@ -42,10 +73,47 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 		.set_message_id(message.id)
 		.set_guild_id(message.guild_id.unwrap())
 		.set_message_content(message.content.to_string()).clone().build();
+		
+	tracing::debug!("Built MessageData for submission processing: msg_id={}, user_id={}", 
+		message.id.get(), 
+		message.author.id.get()
+	);
+	
 	handle_new_submission(ctx, message_data).await;
 }
 
-pub async fn handle_message_update(ctx: Arc<Context>, message: Box<MessageUpdate>) {}
+pub async fn handle_message_update(ctx: Arc<Context>, message: Box<MessageUpdate>) {
+	// Only process messages in monitored channels
+	let url_category = UrlCategory::from_channel(message.channel_id.get());
+	if url_category == UrlCategory::None {
+		return;
+	}
+
+	// Extract message content - check if content is empty
+	let new_content = message.content.clone();
+	if new_content.is_empty() {
+		tracing::debug!("Message edit has empty content, skipping");
+		return;
+	}
+
+	tracing::debug!("Message edit detected: channel={}, message_id={}",
+		message.channel_id, message.id);
+
+	// Create MessageData directly - MessageUpdate derefs to Message
+	let message_data = crate::message_data::MessageData::new(
+		message.channel_id.get(),
+		Some(message.author.id.get()),
+		Some(message.id.get()),
+		None, // thread_id
+		message.guild_id.map(|g| g.get()),
+		Some(new_content),
+	);
+
+	// Handle the message edit
+	if let Err(e) = handle_message_edit(ctx, message_data).await {
+		tracing::error!("Failed to handle message edit: {}", e);
+	}
+}
 
 pub async fn handle_message_delete(ctx: Arc<Context>, message: MessageDelete) {}
 

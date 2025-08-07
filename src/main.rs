@@ -71,7 +71,7 @@ async fn main() -> FmbyResult<()> {
 
 	let rqc = ReqwestClient::new();
 
-	let intents = Intents::empty();
+	let intents = Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
 
 	let config_callback = |_, builder: ConfigBuilder| builder.build();
 

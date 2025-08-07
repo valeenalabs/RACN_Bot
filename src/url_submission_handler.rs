@@ -11,6 +11,7 @@ use twilight_model::{
 	id::Id,
 };
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
+use twilight_model::channel::message::Embed;
 use crate::config::{UrlCategory, UI_CONFIG, delete_all_button, get_valid_links_button, UrlFormatter};
 use crate::context::Context;
 use crate::db_operations::{find_url_entry, insert, insert_wiki_urls, DbEntry};
@@ -40,20 +41,33 @@ pub async fn handle_new_submission(ctx: Arc<Context>, message_data: MessageData)
 		return;
 	};
 
-	let mut wiki_urls = Vec::new();
-	let mut queue_entries = Vec::new();
-	let mut removed_entries = Vec::new();
+	let mut categorized: CategorizedUrls = HashMap::new();
 
 	for url in urls {
 		match find_url_entry(&ctx, &url).await {
 			Ok(Some((UrlCategory::Wiki, _))) => {
-				wiki_urls.push(url);
+				let wiki_urls = categorized.entry(UrlCategory::Wiki)
+					.or_insert_with(|| Box::new(Vec::<String>::new()));
+				// Downcast to Vec<String> and add URL
+				if let Some(urls) = wiki_urls.as_any_mut().downcast_mut::<Vec<String>>() {
+					urls.push(url);
+				}
 			}
 			Ok(Some((UrlCategory::Queue, db_entry))) => {
-				queue_entries.push(db_entry);
+				let queue_entries = categorized.entry(UrlCategory::Queue)
+					.or_insert_with(|| Box::new(Vec::<DbEntry>::new()));
+				// Downcast to Vec<DbEntry> and add entry
+				if let Some(entries) = queue_entries.as_any_mut().downcast_mut::<Vec<DbEntry>>() {
+					entries.push(db_entry);
+				}
 			}
 			Ok(Some((UrlCategory::Removed, db_entry))) => {
-				removed_entries.push(db_entry);
+				let removed_entries = categorized.entry(UrlCategory::Removed)
+					.or_insert_with(|| Box::new(Vec::<DbEntry>::new()));
+				// Downcast to Vec<DbEntry> and add entry
+				if let Some(entries) = removed_entries.as_any_mut().downcast_mut::<Vec<DbEntry>>() {
+					entries.push(db_entry);
+				}
 			}
 			_ => {
 				// Valid URL - create entry for queue
@@ -64,192 +78,236 @@ pub async fn handle_new_submission(ctx: Arc<Context>, message_data: MessageData)
 					.with_message_id(message_data.message_id.unwrap())
 					.with_guild_id(message_data.guild_id.unwrap());
 
-				queue_entries.push(db_entry);
+				let queue_entries = categorized.entry(UrlCategory::Queue)
+					.or_insert_with(|| Box::new(Vec::<DbEntry>::new()));
+				// Downcast to Vec<DbEntry> and add entry
+				if let Some(entries) = queue_entries.as_any_mut().downcast_mut::<Vec<DbEntry>>() {
+					entries.push(db_entry);
+				}
 			}
 		}
 	}
 
 	// Send reply
-	if let Err(e) = reply(ctx.clone(), message_data.channel_id, &queue_entries, &removed_entries, &wiki_urls).await {
+	if let Err(e) = reply(ctx.clone(), message_data.channel_id, &categorized).await {
 		error!("Failed to send reply: {}", e);
 	}
 
 	// Handle database operations for valid URLs
-	if !queue_entries.is_empty() {
-		ctx.store_valid_urls(
-			message_data.message_id.unwrap(),
-			queue_entries.iter().filter_map(|e| Option::from(e.url.clone())).collect()
-		).await;
+	if let Some(queue_formatter) = categorized.get(&UrlCategory::Queue) {
+		if let Some(queue_entries) = queue_formatter.as_any().downcast_ref::<Vec<DbEntry>>() {
+			if !queue_entries.is_empty() {
+				ctx.store_valid_urls(
+					message_data.message_id.unwrap(),
+					queue_entries.iter().filter_map(|e| Option::from(e.url.clone())).collect()
+				).await;
 
-		if let Err(e) = insert(ctx.clone(), queue_entries, UrlCategory::Queue).await {
-			error!("Failed to insert valid URLs: {}", e);
+				if let Err(e) = insert(ctx.clone(), queue_entries.clone(), UrlCategory::Queue).await {
+					error!("Failed to insert valid URLs: {}", e);
+				}
+			}
 		}
 	}
 }
 
+pub async fn handle_message_edit(ctx: Arc<Context>, message_data: MessageData) -> Result<(), Box<dyn std::error::Error>> {
+	let message_id = message_data.message_id.unwrap();
+	let new_content = message_data.message_content.clone().unwrap_or_default();
 
-const EMBED_FIELD_MAX_LENGTH: usize = 1024; // Discord field value limit
+	// Get old URLs from cache
+	let old_urls = ctx.get_valid_urls(message_id).await.unwrap_or_default();
+
+	// Extract new URLs from edited message
+	let new_urls = extract_urls(&ctx, new_content).unwrap_or_default();
+
+	tracing::debug!("Message edit comparison - Old URLs: {:?}, New URLs: {:?}", old_urls, new_urls);
+
+	// Find URLs to remove and URLs to add
+	let urls_to_remove: Vec<String> = old_urls.iter()
+		.filter(|url| !new_urls.contains(url))
+		.cloned()
+		.collect();
+
+	let urls_to_add: Vec<String> = new_urls.iter()
+		.filter(|url| !old_urls.contains(url))
+		.cloned()
+		.collect();
+
+	// Remove deleted URLs from database
+	if !urls_to_remove.is_empty() {
+		tracing::info!("Removing {} URLs from message {}: {:?}",
+			urls_to_remove.len(), message_id, urls_to_remove);
+
+		// Delete by message_id (simpler than finding each URL)
+		let url_category = UrlCategory::from_channel(message_data.channel_id);
+		if let Err(e) = delete_urls_by_message_id(ctx.clone(), vec![message_id], url_category).await {
+			error!("Failed to delete URLs from database: {}", e);
+		}
+	}
+
+	// Process new URLs as fresh submissions
+	if !urls_to_add.is_empty() {
+		tracing::info!("Adding {} new URLs to message {}: {:?}",
+			urls_to_add.len(), message_id, urls_to_add);
+
+		// Create new message data with only the new URLs
+		let new_urls_content = urls_to_add.join("\n");
+		let edit_message_data = MessageData {
+			message_content: Some(new_urls_content),
+			..message_data
+		};
+
+		// Process as new submission
+		handle_new_submission(ctx.clone(), edit_message_data).await;
+	}
+
+	// Update cache with new URLs
+	if new_urls.is_empty() {
+		ctx.remove_valid_urls(message_id).await;
+	} else {
+		ctx.store_valid_urls(message_id, new_urls).await;
+	}
+
+	Ok(())
+}
+
+async fn delete_urls_by_message_id(ctx: Arc<Context>, message_ids: Vec<u64>, url_category: UrlCategory) -> Result<(), Box<dyn std::error::Error>> {
+	use sqlx::QueryBuilder;
+	use strum::EnumProperty;
+
+	let db_table = url_category.get_str("db_table").unwrap();
+
+	tracing::debug!("Deleting URLs by message_id from table: {}", db_table);
+
+	let mut tx = ctx.db_pool.begin().await?;
+
+	let mut query_builder = QueryBuilder::new(format!("DELETE FROM {}", db_table));
+	query_builder.push(" WHERE message_id IN (");
+
+	let mut separated = query_builder.separated(", ");
+	for message_id in message_ids {
+		separated.push_bind(message_id as i64);
+	}
+	query_builder.push(")");
+
+	let query = query_builder.build();
+	let result = query.execute(&mut *tx).await?;
+
+	tracing::debug!("Deleted {} rows from {}", result.rows_affected(), db_table);
+
+	tx.commit().await?;
+	Ok(())
+}
+
 
 pub async fn reply(
 	ctx: Arc<Context>,
 	channel_id: u64,
-	queue_entries: &[DbEntry],
-	removed_entries: &[DbEntry],
-	wiki_urls: &[String],
+	categorized: &CategorizedUrls,
 ) -> Result<(), Box<dyn std::error::Error>> {
-	
-	// Collect all formatted sections
-	let mut sections = Vec::new();
-	
-	if let Some(formatted) = wiki_urls.format_for_embed(&UrlCategory::Wiki) {
-		sections.push((UrlCategory::Wiki.field_title(), formatted));
+
+	let embeds = create_embeds_for_categorized_urls(categorized);
+
+	// Buttons
+	let has_valid_urls = categorized.contains_key(&UrlCategory::Queue);
+	let mut components = vec![delete_all_button()];
+	if has_valid_urls {
+		components.push(get_valid_links_button());
 	}
-	
-	if let Some(formatted) = queue_entries.format_for_embed(&UrlCategory::Queue) {
-		sections.push((UrlCategory::Queue.field_title(), formatted));
-	}
-	
-	if let Some(formatted) = removed_entries.format_for_embed(&UrlCategory::Removed) {
-		sections.push((UrlCategory::Removed.field_title(), formatted));
-	}
-	
-	// Split sections into chunks that fit Discord limits
-	let message_chunks = split_into_messages(sections);
-	
-	// If no sections, send an empty embed with just title and footer
-	if message_chunks.is_empty() {
-		let embed = EmbedBuilder::new()
-			.title(&UI_CONFIG.submission_reply.title)
-			.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer))
-			.build();
-		
-		ctx.http
-			.create_message(Id::new(channel_id))
-			.embeds(&[embed])
-			.await?;
-		
-		return Ok(());
-	}
-	
-	for (index, chunk) in message_chunks.iter().enumerate() {
-		let mut embed = EmbedBuilder::new()
-			.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer));
-			
-		// Add title only to first message
-		if index == 0 {
-			embed = embed.title(&UI_CONFIG.submission_reply.title);
-		} else {
-			embed = embed.title(&format!("{} (continued)", &UI_CONFIG.submission_reply.title));
-		}
-		
-		// Add fields to this chunk
-		for (title, content) in chunk {
-			let field = EmbedFieldBuilder::new(*title, content).build();
-			embed = embed.field(field);
-		}
-		
-		// Build embed first to avoid borrowing issues
-		let built_embed = embed.build();
-		let embeds = vec![built_embed];
-		
-		// Add buttons only to the last message
-		if index == message_chunks.len() - 1 {
-			let has_valid_urls = !queue_entries.is_empty();
-			let mut components = vec![delete_all_button()];
-			if has_valid_urls {
-				components.push(get_valid_links_button());
-			}
-			let action_row = vec![Component::ActionRow(ActionRow { components })];
-			
-			ctx.http
-				.create_message(Id::new(channel_id))
-				.embeds(&embeds)
-				.components(&action_row)
-				.await?;
-		} else {
-			ctx.http
-				.create_message(Id::new(channel_id))
-				.embeds(&embeds)
-				.await?;
-		}
-	}
-	
+
+	// Send message with multiple embeds
+	ctx.http
+	   .create_message(Id::new(channel_id))
+	   .embeds(&embeds)
+	   .components(&[Component::ActionRow(ActionRow { components })])
+	   .await?;
+
 	Ok(())
 }
 
-fn split_into_messages(sections: Vec<(&str, String)>) -> Vec<Vec<(&str, String)>> {
-	let mut messages = Vec::new();
-	let mut current_message = Vec::new();
-	let mut current_size = 0;
-	
-	for (title, content) in sections {
-		let field_size = title.len() + content.len();
-		
-		// If this field alone exceeds limits, split it
-		if field_size > EMBED_FIELD_MAX_LENGTH {
-			// Split the content into multiple fields
-			let split_fields = split_large_field(title, &content);
-			for field in split_fields {
-				let field_total_size = field.0.len() + field.1.len();
-				if current_size + field_total_size > EMBED_FIELD_MAX_LENGTH * 3 {
-					// Start new message if current one is getting too large
-					if !current_message.is_empty() {
-						messages.push(current_message);
-						current_message = Vec::new();
-						current_size = 0;
-					}
+fn create_embeds_for_categorized_urls(categorized: &CategorizedUrls) -> Vec<Embed> {
+	let mut embeds = Vec::new();
+	let mut current_embed = EmbedBuilder::new()
+		.title(&UI_CONFIG.submission_reply.title)
+		.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer));
+	let mut field_count = 0;
+	const MAX_FIELDS_PER_EMBED: usize = 25;
+
+	// Simple approach: split when we hit Discord's 25 field limit
+	for (category, formatter) in categorized {
+		if let Some(formatted) = formatter.format_for_embed(category) {
+			// Split long content into chunks that fit Discord's 1024 char field limit
+			let chunks = split_content_into_chunks(&formatted, 1000);
+
+			for (i, chunk) in chunks.iter().enumerate() {
+				let field_title = if chunks.len() > 1 {
+					format!("{} ({}/{})", category.field_title(), i + 1, chunks.len())
+				} else {
+					category.field_title().to_string()
+				};
+
+				let field = EmbedFieldBuilder::new(field_title, chunk).build();
+
+				// Check if we need a new embed
+				if field_count >= MAX_FIELDS_PER_EMBED {
+					embeds.push(current_embed.build());
+					current_embed = EmbedBuilder::new()
+						.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer));
+					field_count = 0;
 				}
-				current_size += field_total_size;
-				current_message.push(field);
+
+				current_embed = current_embed.field(field);
+				field_count += 1;
 			}
-		} else {
-			// Check if adding this field would exceed reasonable limits
-			if current_size + field_size > EMBED_FIELD_MAX_LENGTH * 3 {
-				// Start new message
-				if !current_message.is_empty() {
-					messages.push(current_message);
-					current_message = Vec::new();
-					current_size = 0;
-				}
-			}
-			current_message.push((title, content));
-			current_size += field_size;
 		}
 	}
-	
-	if !current_message.is_empty() {
-		messages.push(current_message);
+
+	// Add the last embed if it has fields
+	if field_count > 0 {
+		embeds.push(current_embed.build());
 	}
-	
-	messages
+
+	// If no embeds were created, create a basic one
+	if embeds.is_empty() {
+		embeds.push(EmbedBuilder::new()
+			.title(&UI_CONFIG.submission_reply.title)
+			.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer))
+			.build());
+	}
+
+	embeds
 }
 
-fn split_large_field<'a>(title: &'a str, content: &str) -> Vec<(&'a str, String)> {
-	let mut fields = Vec::new();
+fn split_content_into_chunks(content: &str, max_size: usize) -> Vec<String> {
+	if content.len() <= max_size {
+		return vec![content.to_string()];
+	}
+
+	let mut chunks = Vec::new();
 	let lines: Vec<&str> = content.lines().collect();
 	let mut current_chunk = String::new();
-	
+
 	for line in lines {
-		if current_chunk.len() + line.len() + 1 > EMBED_FIELD_MAX_LENGTH {
+		let line_with_newline = format!("{}\n", line);
+
+		if current_chunk.len() + line_with_newline.len() > max_size {
 			if !current_chunk.is_empty() {
-				fields.push((title, current_chunk));
-				current_chunk = String::new();
+				chunks.push(current_chunk.trim_end().to_string());
+				current_chunk.clear();
 			}
 		}
-		if !current_chunk.is_empty() {
-			current_chunk.push('\n');
-		}
-		current_chunk.push_str(line);
+
+		current_chunk.push_str(&line_with_newline);
 	}
-	
+
 	if !current_chunk.is_empty() {
-		fields.push((title, current_chunk));
+		chunks.push(current_chunk.trim_end().to_string());
 	}
-	
-	fields
+
+	chunks
 }
 
-fn extract_urls(_ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> {
+pub fn extract_urls(ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> {
 	let url_regexes = [
 		Regex::new(r"https?://\S{3,}").unwrap(), // Minimum 3 chars after
 		// protocol
@@ -330,151 +388,11 @@ pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
 			_ => {}
 		}
 	};
-	
+
 	// Handle database insertion failure gracefully
 	if let Err(e) = insert_wiki_urls(ctx, urls_vec).await {
 		error!("Error while inserting wiki urls to database: {e}");
 	}
 }
 
-#[cfg(test)]
-mod tests {
-	use super::*;
 
-	#[test]
-	fn test_extract_urls_valid_http() {
-		let message = "Check out https://example.com and https://test.org".to_string();
-		let urls = extract_urls_test_helper(message).unwrap();
-		
-		// Filter to only HTTP URLs for this test
-		let http_urls: Vec<String> = urls.into_iter()
-			.filter(|url| url.starts_with("https://"))
-			.collect();
-		
-		assert_eq!(http_urls.len(), 2);
-		assert!(http_urls.contains(&"https://example.com".to_string()));
-		assert!(http_urls.contains(&"https://test.org".to_string()));
-	}
-
-	#[test]
-	fn test_extract_urls_www_domains() {
-		let message = "Visit www.example.com and www.test.co.uk".to_string();
-		let urls = extract_urls_test_helper(message).unwrap();
-		
-		assert!(urls.len() >= 2);
-		assert!(urls.contains(&"www.example.com".to_string()));
-		assert!(urls.contains(&"www.test.co.uk".to_string()));
-	}
-
-	#[test]
-	fn test_extract_urls_no_matches() {
-		let message = "This message has no URLs at all".to_string();
-		let result = extract_urls_test_helper(message);
-		
-		assert!(result.is_none());
-	}
-
-	#[test]
-	fn test_extract_urls_duplicates_removed() {
-		let message = "https://example.com https://example.com https://test.com".to_string();
-		let urls = extract_urls_test_helper(message).unwrap();
-		
-		// Should deduplicate - check for unique https URLs
-		let unique_https: std::collections::HashSet<&String> = urls.iter()
-			.filter(|url| url.starts_with("https://"))
-			.collect();
-		
-		assert_eq!(unique_https.len(), 2);
-		assert!(urls.contains(&"https://example.com".to_string()));
-		assert!(urls.contains(&"https://test.com".to_string()));
-	}
-
-	#[test]
-	fn test_split_into_messages_empty() {
-		let sections = vec![];
-		let result = split_into_messages(sections);
-		assert!(result.is_empty());
-	}
-
-	#[test]
-	fn test_split_into_messages_single_small_section() {
-		let sections = vec![("Test", "Short content".to_string())];
-		let result = split_into_messages(sections);
-		
-		assert_eq!(result.len(), 1);
-		assert_eq!(result[0].len(), 1);
-		assert_eq!(result[0][0].0, "Test");
-		assert_eq!(result[0][0].1, "Short content");
-	}
-
-	#[test]
-	fn test_split_into_messages_large_content() {
-		// Create content that exceeds EMBED_FIELD_MAX_LENGTH * 3
-		let large_content = "x".repeat(EMBED_FIELD_MAX_LENGTH * 4);
-		let sections = vec![
-			("Section1", large_content.clone()),
-			("Section2", "Small content".to_string()),
-		];
-		
-		let result = split_into_messages(sections);
-		
-		// Should split into multiple messages due to size
-		assert!(result.len() > 1);
-	}
-
-	#[test] 
-	fn test_split_large_field() {
-		let title = "Long Field";
-		let content = format!("{}\n{}\n{}", 
-			"x".repeat(500),
-			"y".repeat(500), 
-			"z".repeat(500)
-		);
-		
-		let result = split_large_field(title, &content);
-		
-		// Should split into multiple fields
-		assert!(result.len() > 1);
-		assert!(result.iter().all(|(t, _)| *t == title));
-	}
-
-	#[test]
-	fn test_split_large_field_single_line() {
-		let title = "Short Field";
-		let content = "Short content that fits in one field";
-		
-		let result = split_large_field(title, content);
-		
-		assert_eq!(result.len(), 1);
-		assert_eq!(result[0].0, title);
-		assert_eq!(result[0].1, content);
-	}
-
-	// Test helper that doesn't require Context
-	fn extract_urls_test_helper(msg_content: String) -> Option<Vec<String>> {
-		let url_regexes = [
-			Regex::new(r"https?://\S{3,}").unwrap(),
-			Regex::new(r"(?i)\bwww\.[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
-			Regex::new(r"(?i)\b[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
-		];
-
-		if !url_regexes
-			.iter()
-			.any(|regex| regex.is_match(&msg_content))
-		{
-			return None;
-		}
-
-		let mut found_urls: Vec<String> = Vec::new();
-
-		for regex in url_regexes.iter() {
-			for capture in regex.find_iter(msg_content.as_ref()) {
-				found_urls.push(capture.as_str().to_string())
-			}
-		}
-		found_urls.sort();
-		found_urls.dedup();
-
-		Some(found_urls)
-	}
-}

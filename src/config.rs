@@ -52,7 +52,7 @@ pub struct Button {
 	pub style: String,
 }
 
-#[derive(Deserialize, Default, Debug, PartialEq, EnumProperty, AsRefStr, Display)]
+#[derive(Deserialize, Default, Debug, PartialEq, Eq, Hash, EnumProperty, AsRefStr, Display)]
 pub enum UrlCategory {
 	#[strum(props(db_table = "wiki_urls"), to_string = "Wiki")]
 	Wiki,
@@ -154,6 +154,8 @@ pub fn get_valid_links_button() -> Component {
 
 pub trait UrlFormatter {
     fn format_for_embed(&self, category: &UrlCategory) -> Option<String>;
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
+    fn as_any(&self) -> &dyn std::any::Any;
 }
 
 impl UrlFormatter for Vec<String> {
@@ -161,17 +163,28 @@ impl UrlFormatter for Vec<String> {
 		if self.is_empty() {
 			 return None
 		}
-		Some(self.iter()
-			.map(|url| format!("• {url}"))
-			.collect::<Vec<_>>()
-			.join("\n"))
-
+		let mut result = String::new();
+		let mut count = 0;
+		for url in self {
+			let line = format!("• {url}\n");
+			if result.len() + line.len() > 1000 {
+				if count < self.len() {
+					result.push_str(&format!("... and {} more", self.len() - count));
+				}
+				break;
+			}
+			result.push_str(&line);
+			count += 1;
+		}
+		Some(result.trim_end().to_string())
 	}
-}
 
-impl UrlFormatter for [String] {
-	fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
-		self.to_vec().format_for_embed(category)
+	fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+		self
+	}
+
+	fn as_any(&self) -> &dyn std::any::Any {
+		self
 	}
 }
 
@@ -181,30 +194,41 @@ impl UrlFormatter for Vec<DbEntry> {
 			return None;
 		}
 
-		if category.needs_discord_link() {
-			Some(self.iter()
-			         .filter_map(|entry| {
-				         match (entry.guild_id, entry.channel_id, entry.message_id) {
-					         (Some(guild_id), Some(channel_id), Some(message_id)) => {
-						         Some(format!(
-							         "• {} - https://discord.com/channels/{}/{}/{}",
-							         entry.url, // url is String, not Option<String>
-							         guild_id,
-							         channel_id,
-							         message_id
-						         ))
-					         }
-					         _ => None
-				         }
-			         })
-			         .collect::<Vec<String>>()
-			         .join("\n"))
-		} else {
-			Some(self.iter()
-			         .map(|entry| format!("• {}", entry.url)) // No need for filter_map
-			         .collect::<Vec<String>>()
-			         .join("\n"))
+		let mut result = String::new();
+		let mut count = 0;
+
+		for entry in self {
+			let line = if category.needs_discord_link() {
+				match (entry.guild_id, entry.channel_id, entry.message_id) {
+					(Some(guild_id), Some(channel_id), Some(message_id)) => {
+						format!("• {} - https://discord.com/channels/{}/{}/{}\n",
+							entry.url, guild_id, channel_id, message_id)
+					}
+					_ => continue,
+				}
+			} else {
+				format!("• {}\n", entry.url)
+			};
+
+			if result.len() + line.len() > 1000 {
+				if count < self.len() {
+					result.push_str(&format!("... and {} more", self.len() - count));
+				}
+				break;
+			}
+			result.push_str(&line);
+			count += 1;
 		}
+
+		Some(result.trim_end().to_string())
+	}
+
+	fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+		self
+	}
+
+	fn as_any(&self) -> &dyn std::any::Any {
+		self
 	}
 }
 
@@ -213,10 +237,6 @@ impl UrlFormatter for Vec<DbEntry> {
 
 
 
-impl UrlFormatter for [DbEntry] {
-	fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
-		self.to_vec().format_for_embed(category)
-	}
-}
+
 
 

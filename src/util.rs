@@ -35,6 +35,10 @@ pub async fn delete_message(
 	}
 }
 
+pub async fn add_message_reaction(message_id: u64, channel_id: u64) {
+
+}
+
 /// Retrieves a user's avatar image source with graceful fallback handling.
 /// 
 /// This function fetches a user's custom avatar from Discord. If the user has no custom avatar

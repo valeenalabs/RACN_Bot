@@ -18,6 +18,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Target:** Cloud platform deployment
 
 **Code Assistance Approach:**
+- **COST-CONSCIOUS DEVELOPMENT:** This is a hobby project - keep solutions simple, direct, and working on first try
+- Prefer simple, human-scaled solutions over complex architectures
+- Make working code immediately without needing fixes or refactoring
 - Always analyze existing code first to understand current patterns and architecture
 - Provide complete, working examples with extensive comments
 - Show multiple approaches when trade-offs exist
@@ -152,6 +155,24 @@ curl -X PATCH -H "Authorization: token $CODEBERG_TOKEN" \
 - API design for new features
 - Performance optimization strategies
 - Security implementations
+
+## Documentation & Reference
+
+### Local Twilight Documentation
+- **Generate docs**: `cargo doc --open` - Builds complete documentation for all dependencies including Twilight
+- **Local path**: `target/doc/twilight_model/index.html` - Main Twilight model documentation
+- **Key modules to reference**:
+  - `twilight_model::gateway::payload::incoming::MessageUpdate` - For message edit events
+  - `twilight_model::gateway::payload::incoming::MessageCreate` - For new message events  
+  - `twilight_model::user::User` - User data structures
+  - `twilight_model::channel::Message` - Message data structures
+  - `twilight_http` - HTTP client operations
+
+**When working with Twilight types**, always reference the local docs first to understand:
+- Field types (`Option<T>` vs `T`)
+- Available methods and traits
+- Structure relationships
+- Event payload differences
 
 ## Development Commands
 
