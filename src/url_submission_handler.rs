@@ -116,6 +116,21 @@ pub async fn reply(
 	// Split sections into chunks that fit Discord limits
 	let message_chunks = split_into_messages(sections);
 	
+	// If no sections, send an empty embed with just title and footer
+	if message_chunks.is_empty() {
+		let embed = EmbedBuilder::new()
+			.title(&UI_CONFIG.submission_reply.title)
+			.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer))
+			.build();
+		
+		ctx.http
+			.create_message(Id::new(channel_id))
+			.embeds(&[embed])
+			.await?;
+		
+		return Ok(());
+	}
+	
 	for (index, chunk) in message_chunks.iter().enumerate() {
 		let mut embed = EmbedBuilder::new()
 			.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer));
