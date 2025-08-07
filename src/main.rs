@@ -28,7 +28,26 @@ use crate::event_handler::{handle_interaction_create, handle_message_delete, han
 
 #[tokio::main]
 async fn main() -> FmbyResult<()> {
-	tracing_subscriber::fmt::init();
+	// Configure tracing with debug level for dev instances
+	let log_level = dotenvy::var("FMBY_LOG_LEVEL").unwrap_or_else(|_| "info".to_string());
+	let is_dev_instance = dotenvy::var("FMBY_DEV_MODE").unwrap_or_else(|_| "false".to_string()) == "true";
+	
+	if is_dev_instance {
+		tracing_subscriber::fmt()
+			.with_max_level(tracing::Level::DEBUG)
+			.init();
+		tracing::info!("Running in development mode with debug logging enabled");
+	} else {
+		tracing_subscriber::fmt()
+			.with_max_level(match log_level.as_str() {
+				"debug" => tracing::Level::DEBUG,
+				"info" => tracing::Level::INFO,
+				"warn" => tracing::Level::WARN,
+				"error" => tracing::Level::ERROR,
+				_ => tracing::Level::INFO,
+			})
+			.init();
+	}
 
 	let token = dotenvy::var("DISCORD_TOKEN")
 		.map_err(|_| FmbyError::config("DISCORD_TOKEN environment variable not found"))?;

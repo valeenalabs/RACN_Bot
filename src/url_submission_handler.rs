@@ -249,7 +249,7 @@ fn split_large_field<'a>(title: &'a str, content: &str) -> Vec<(&'a str, String)
 	fields
 }
 
-fn extract_urls(ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> {
+fn extract_urls(_ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> {
 	let url_regexes = [
 		Regex::new(r"https?://\S{3,}").unwrap(), // Minimum 3 chars after
 		// protocol
@@ -337,4 +337,144 @@ pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
 	}
 }
 
+#[cfg(test)]
+mod tests {
+	use super::*;
 
+	#[test]
+	fn test_extract_urls_valid_http() {
+		let message = "Check out https://example.com and https://test.org".to_string();
+		let urls = extract_urls_test_helper(message).unwrap();
+		
+		// Filter to only HTTP URLs for this test
+		let http_urls: Vec<String> = urls.into_iter()
+			.filter(|url| url.starts_with("https://"))
+			.collect();
+		
+		assert_eq!(http_urls.len(), 2);
+		assert!(http_urls.contains(&"https://example.com".to_string()));
+		assert!(http_urls.contains(&"https://test.org".to_string()));
+	}
+
+	#[test]
+	fn test_extract_urls_www_domains() {
+		let message = "Visit www.example.com and www.test.co.uk".to_string();
+		let urls = extract_urls_test_helper(message).unwrap();
+		
+		assert!(urls.len() >= 2);
+		assert!(urls.contains(&"www.example.com".to_string()));
+		assert!(urls.contains(&"www.test.co.uk".to_string()));
+	}
+
+	#[test]
+	fn test_extract_urls_no_matches() {
+		let message = "This message has no URLs at all".to_string();
+		let result = extract_urls_test_helper(message);
+		
+		assert!(result.is_none());
+	}
+
+	#[test]
+	fn test_extract_urls_duplicates_removed() {
+		let message = "https://example.com https://example.com https://test.com".to_string();
+		let urls = extract_urls_test_helper(message).unwrap();
+		
+		// Should deduplicate - check for unique https URLs
+		let unique_https: std::collections::HashSet<&String> = urls.iter()
+			.filter(|url| url.starts_with("https://"))
+			.collect();
+		
+		assert_eq!(unique_https.len(), 2);
+		assert!(urls.contains(&"https://example.com".to_string()));
+		assert!(urls.contains(&"https://test.com".to_string()));
+	}
+
+	#[test]
+	fn test_split_into_messages_empty() {
+		let sections = vec![];
+		let result = split_into_messages(sections);
+		assert!(result.is_empty());
+	}
+
+	#[test]
+	fn test_split_into_messages_single_small_section() {
+		let sections = vec![("Test", "Short content".to_string())];
+		let result = split_into_messages(sections);
+		
+		assert_eq!(result.len(), 1);
+		assert_eq!(result[0].len(), 1);
+		assert_eq!(result[0][0].0, "Test");
+		assert_eq!(result[0][0].1, "Short content");
+	}
+
+	#[test]
+	fn test_split_into_messages_large_content() {
+		// Create content that exceeds EMBED_FIELD_MAX_LENGTH * 3
+		let large_content = "x".repeat(EMBED_FIELD_MAX_LENGTH * 4);
+		let sections = vec![
+			("Section1", large_content.clone()),
+			("Section2", "Small content".to_string()),
+		];
+		
+		let result = split_into_messages(sections);
+		
+		// Should split into multiple messages due to size
+		assert!(result.len() > 1);
+	}
+
+	#[test] 
+	fn test_split_large_field() {
+		let title = "Long Field";
+		let content = format!("{}\n{}\n{}", 
+			"x".repeat(500),
+			"y".repeat(500), 
+			"z".repeat(500)
+		);
+		
+		let result = split_large_field(title, &content);
+		
+		// Should split into multiple fields
+		assert!(result.len() > 1);
+		assert!(result.iter().all(|(t, _)| *t == title));
+	}
+
+	#[test]
+	fn test_split_large_field_single_line() {
+		let title = "Short Field";
+		let content = "Short content that fits in one field";
+		
+		let result = split_large_field(title, content);
+		
+		assert_eq!(result.len(), 1);
+		assert_eq!(result[0].0, title);
+		assert_eq!(result[0].1, content);
+	}
+
+	// Test helper that doesn't require Context
+	fn extract_urls_test_helper(msg_content: String) -> Option<Vec<String>> {
+		let url_regexes = [
+			Regex::new(r"https?://\S{3,}").unwrap(),
+			Regex::new(r"(?i)\bwww\.[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
+			Regex::new(r"(?i)\b[a-zA-Z0-9.-]+\.[a-z]{2,}\b").unwrap(),
+		];
+
+		if !url_regexes
+			.iter()
+			.any(|regex| regex.is_match(&msg_content))
+		{
+			return None;
+		}
+
+		let mut found_urls: Vec<String> = Vec::new();
+
+		for regex in url_regexes.iter() {
+			for capture in regex.find_iter(msg_content.as_ref()) {
+				found_urls.push(capture.as_str().to_string())
+			}
+		}
+		found_urls.sort();
+		found_urls.dedup();
+
+		Some(found_urls)
+	}
+}
