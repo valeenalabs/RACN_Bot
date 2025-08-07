@@ -7,10 +7,12 @@ mod event_handler;
 mod context;
 mod config;
 mod commands;
+mod error; // Add the new error module
 
 use crate::{
 	context::Context,
 	event_handler::handle_message_create,
+	error::{FmbyResult, FmbyError}, // Use our centralized error type
 };
 use std::sync::Arc;
 use tracing::info;
@@ -24,22 +26,14 @@ use twilight_interactions::command::CreateCommand;
 use crate::commands::FMBYCommand;
 use crate::event_handler::{handle_interaction_create, handle_message_delete, handle_message_update, handle_thread_create, handle_thread_delete, handle_thread_update};
 
-pub(crate) type FmbyResult<T> = anyhow::Result<T, anyhow::Error>;
-
-#[derive(thiserror::Error, Debug)]
-enum MainError {
-	#[error("Invalid Discord token!")]
-	InvalidToken,
-	#[error("Invalid database!")]
-	InvalidDatabase,
-}
-
 #[tokio::main]
 async fn main() -> FmbyResult<()> {
 	tracing_subscriber::fmt::init();
 
-	let token = dotenvy::var("DISCORD_TOKEN")?;
-	let database_location = dotenvy::var("DATABASE_URL")?;
+	let token = dotenvy::var("DISCORD_TOKEN")
+		.map_err(|_| FmbyError::config("DISCORD_TOKEN environment variable not found"))?;
+	let database_location = dotenvy::var("DATABASE_URL")
+		.map_err(|_| FmbyError::config("DATABASE_URL environment variable not found"))?;
 
 	let http = Arc::new(HttpClient::new(token.clone()));
 

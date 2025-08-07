@@ -3,7 +3,7 @@ use reqwest::Client as ReqwestClient;
 use sqlx::PgPool;
 use std::{ops::Deref, sync::Arc};
 use std::collections::HashMap;
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 use tokio::sync::RwLock;
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_http::Client as HttpClient;
@@ -13,7 +13,8 @@ type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
 
 pub const PREFIX: char = '~';
 
-pub(crate) static VALID_URLS_MESSAGE: Lazy<ValidUrlsMap> = Lazy::new( || Arc::new
+// Updated to use std::sync::LazyLock instead of deprecated once_cell
+pub(crate) static VALID_URLS_MESSAGE: LazyLock<ValidUrlsMap> = LazyLock::new(|| Arc::new
 	(RwLock::new(HashMap::new())));
 
 #[derive(Clone, new)]

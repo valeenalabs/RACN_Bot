@@ -1,11 +1,12 @@
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 use serde::Deserialize;
 use strum::{AsRefStr, Display, EnumProperty};
 use twilight_model::channel::message::component::{Button as TwilightButton, ButtonStyle, Component};
 use crate::db_operations::DbEntry;
 use crate::constants::*;
 
-pub(crate) static UI_CONFIG: Lazy<UiConfig> = Lazy::new(|| {
+// Updated to use std::sync::LazyLock instead of deprecated once_cell
+pub(crate) static UI_CONFIG: LazyLock<UiConfig> = LazyLock::new(|| {
 	let config_str = include_str!("../config/ui_text.toml");
 	toml::from_str(config_str).expect("Failed to parse UI config")
 });

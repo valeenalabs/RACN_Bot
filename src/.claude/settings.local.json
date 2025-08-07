@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo check)",
+      "Bash(jj --help)",
+      "Bash(jj log:*)",
+      "Bash(jj status)"
+    ],
+    "deny": []
+  }
+}

@@ -1,0 +1,229 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Developer Context & Preferences
+
+**Experience Level:** This is the developer's first major Rust project. They are learning Rust and async programming patterns while building this Discord bot with Twilight-rs.
+
+**Learning Style:**
+- Prefers learning by doing over theoretical explanations
+- Benefits from step-by-step implementations with detailed comments
+- Needs "why" explanations alongside "how" implementations
+- Values practical examples over abstract concepts
+
+**Development Environment:**
+- **OS:** Arch Linux
+- **IDE:** JetBrains RustRover
+- **Target:** Cloud platform deployment
+
+**Code Assistance Approach:**
+- Always analyze existing code first to understand current patterns and architecture
+- Provide complete, working examples with extensive comments
+- Show multiple approaches when trade-offs exist
+- Focus on Twilight-rs best practices and idiomatic Rust patterns
+- Explain async concepts in practical contexts as they arise
+- Help structure code properly from the start and suggest better patterns
+- Consider scalability and maintainability for cloud deployment
+- Point out when approaches are unnecessarily complex
+- **ALWAYS update todo.md when completing tasks or identifying new work**
+- **Use jj and berg CLI tools for version control and issue tracking**
+
+## Task Management & Tool Integration
+
+**Todo Management Requirements:**
+- **Always update todo.md** when completing tasks, adding new tasks, or changing priorities
+- Mark completed items with `[x]` immediately after finishing work
+- Add new tasks discovered during development to appropriate sections
+- Update priority sections based on current development needs
+
+**Version Control & Issue Tracking Workflow:**
+- **Jujutsu (jj)**: Used for all version control operations
+  - `jj status` - Check working copy before making changes
+  - `jj commit -m "description"` - Commit completed tasks with descriptive messages
+  - `jj log` - Review recent changes and evolution
+  - `jj describe` - Update change descriptions for clarity
+- **Codeberg CLI (berg)**: Used for issue management
+  - `berg issue create` - Create new issues for discovered tasks
+  - `berg issue comment` - Add progress updates to issues
+  - `berg issue edit` - Update issue status and assignees
+  - `berg label list` - Check available labels for categorization
+
+**Integrated Workflow Steps:**
+1. **Before starting work**: `jj status` to check current state
+2. **During development**: Regular commits with `jj commit -m "progress description"`
+3. **Task completion**: Update todo.md → Commit changes → Update/close Codeberg issue
+4. **New task discovery**: Add to todo.md → Create Codeberg issue → Commit todo update
+
+**Task Classification - Human vs LLM Responsibilities:**
+
+**🤖 LLM Should Handle (Claude Code tasks):**
+- Error handling improvements and safety fixes
+- Code refactoring and optimization 
+- Documentation and comments
+- Dependency updates and migrations
+- Code quality improvements (clippy fixes, formatting)
+- Database operation improvements
+- Testing infrastructure setup
+- Configuration system improvements
+- Input validation and data processing
+- Utility functions and helper methods
+- Build system and tooling improvements
+
+**👤 Human Should Handle (Developer-driven tasks):**
+- New feature design and business logic
+- Discord slash command implementations (`/drama`, `/search`, etc.)
+- User interface and user experience decisions
+- External API integrations (RSS feeds, FMHY API)
+- Notification system design
+- Bot behavior and interaction patterns
+- Channel-specific logic and routing
+- Permission systems and role management
+- Command authorization logic
+- Deployment and infrastructure decisions
+
+**🤝 Collaborative Tasks (Discuss approach first):**
+- Database schema changes
+- Configuration file structure
+- Error message design for users
+- API design for new features
+- Performance optimization strategies
+- Security implementations
+
+## Development Commands
+
+### Building and Running
+- `cargo build` - Build the project
+- `cargo run` - Run the bot (requires environment variables)
+- `cargo check` - Quick compile check without generating binary
+- `cargo clippy` - Run linter for code quality suggestions
+- `cargo fmt` - Format code according to Rust standards
+
+### Testing
+Currently no test infrastructure exists. Consider adding:
+- `cargo test` - Run unit tests (when implemented)
+- `cargo test <test_name>` - Run specific test (when implemented)
+
+### Database Requirements
+- PostgreSQL database connection required
+- Set `DATABASE_URL` environment variable
+- Set `DISCORD_TOKEN` environment variable
+
+## Architecture Overview
+
+### Core Components
+
+**Context System (`context.rs`)**
+- `Context` is the main shared state container passed through the application
+- Wraps `ContextRef` in an `Arc` for thread-safe sharing
+- Contains: Discord HTTP client, database pool, cache, reqwest client
+- Global state management for valid URLs per message via `VALID_URLS_MESSAGE` static
+
+**Event-Driven Architecture (`main.rs`, `event_handler.rs`)**
+- Bot uses Twilight Discord library with async event processing
+- Main event loop spawns tasks for each Discord event
+- Key events: `MessageCreate`, `MessageUpdate`, `MessageDelete`, `InteractionCreate`, Thread events
+- Each event handler is async and receives shared `Context`
+
+**Command System (`commands.rs`)**
+- Slash commands implemented using `twilight-interactions`
+- `SlashCommand` trait defines command execution interface
+- Macros for rapid command creation:
+  - `simple_command!` for static responses
+  - `command_with_handler!` for custom logic commands
+- `ResponseHelper` provides common response patterns (ephemeral, public, error, success)
+
+**URL Processing Pipeline (`url_submission_handler.rs`)**
+- Extracts URLs from message content using multiple regex patterns
+- Categorizes URLs by checking against three database tables: `wiki_urls`, `queue_urls`, `removed_urls`
+- Creates Discord embeds showing URL categorization results
+- Handles database insertion for new valid URLs
+
+### Database Layer (`db_operations.rs`)
+
+**Schema Structure:**
+- `wiki_urls` - URLs already in the FMHY wiki (url, name)
+- `queue_urls` - URLs pending review (url, channel_id, user_id, message_id, guild_id)
+- `removed_urls` - Previously rejected URLs (same fields as queue_urls)
+
+**Key Operations:**
+- `find_url_entry()` - Searches all tables for existing URL
+- `insert()` - Generic insertion using URL category to determine table
+- `delete()` - Removes entries by message_id
+- Uses transactions for atomic operations
+
+### Configuration System (`config.rs`)
+
+**TOML-Based Configuration:**
+- `config/ui_text.toml` - UI strings, embed titles, button labels
+- Static configuration loaded at compile time via `include_str!`
+- `UrlCategory` enum maps to database tables and UI configuration
+- `UrlFormatter` trait provides embed formatting for different data types
+
+### Channel Routing (`constants.rs`, `config.rs`)
+
+**Channel-Based URL Processing:**
+- Different Discord channels map to different URL categories
+- `UrlCategory::from_channel()` determines processing behavior
+- Hardcoded channel IDs in constants (consider moving to config)
+
+## Key Data Flow
+
+1. **URL Submission Flow:**
+   - User posts message in monitored channel
+   - `handle_message_create()` triggered
+   - Channel ID determines URL category
+   - URLs extracted via regex patterns
+   - Each URL checked against all database tables
+   - Response embed created showing categorization
+   - Valid new URLs stored in database and memory cache
+
+2. **Command Processing Flow:**
+   - Slash command interaction received
+   - `handle_interaction_create()` routes to command handler
+   - Command parsed using twilight-interactions derive macros
+   - Command-specific logic executed
+   - Response sent back to Discord
+
+## Important Implementation Details
+
+### Error Handling Patterns
+- Uses `anyhow::Result` for most operations
+- Custom error types defined with `thiserror` in `db_operations.rs`
+- Many `.unwrap()` calls present - consider replacing with proper error propagation
+
+### Async Patterns
+- Heavy use of `Arc<Context>` for shared state
+- Event handlers spawned as separate tasks
+- Database operations use SQLx with async/await
+
+### Memory Management
+- Global `VALID_URLS_MESSAGE` HashMap for caching URLs per message
+- In-memory Discord cache for messages and channels
+- Manual cleanup required for URL cache on message deletion
+
+### Configuration Loading
+- TOML configs loaded at compile time, not runtime
+- UI text and button configurations externalized
+- Channel IDs hardcoded in constants (improvement opportunity)
+
+## Development Notes
+
+### Current Technical Debt
+- Missing comprehensive error handling (many `.unwrap()` calls)
+- No test infrastructure
+- Code duplication in database operations
+- Hardcoded Discord channel IDs
+- Using deprecated `once_cell` (should migrate to `std::sync::LazyLock`)
+
+### Extension Points
+- Command system designed for easy addition via macros
+- UrlFormatter trait allows custom embed formatting
+- Event handler easily extended for new Discord events
+- Database operations abstracted through traits
+
+### Common Patterns
+- Builder pattern used for `MessageData` construction
+- Enum-driven configuration mapping (UrlCategory)
+- Compile-time string inclusion for configs
+- Arc-wrapped context passing throughout application

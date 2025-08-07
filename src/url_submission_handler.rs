@@ -171,9 +171,25 @@ fn extract_urls(ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> 
 }
 
 pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
-	let request = reqwest::get("https://api.fmhy.net/single-page").await.unwrap().text()
-	                                                              .await.unwrap();
-	let parser = pulldown_cmark::Parser::new(&request);
+	// Handle network request failure gracefully
+	let request_result = reqwest::get("https://api.fmhy.net/single-page").await;
+	let response = match request_result {
+		Ok(response) => response,
+		Err(e) => {
+			error!("Failed to fetch wiki URLs from API: {}", e);
+			return; // Exit gracefully instead of crashing
+		}
+	};
+
+	let text = match response.text().await {
+		Ok(text) => text,
+		Err(e) => {
+			error!("Failed to read response text from wiki API: {}", e);
+			return; // Exit gracefully instead of crashing
+		}
+	};
+
+	let parser = pulldown_cmark::Parser::new(&text);
 	let mut url = String::new();
 	let mut url_text = String::new();
 	let mut in_link = false;
@@ -203,6 +219,8 @@ pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
 			_ => {}
 		}
 	};
+	
+	// Handle database insertion failure gracefully
 	if let Err(e) = insert_wiki_urls(ctx, urls_vec).await {
 		error!("Error while inserting wiki urls to database: {e}");
 	}

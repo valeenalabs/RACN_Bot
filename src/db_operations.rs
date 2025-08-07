@@ -1,3 +1,9 @@
+/// Database operations for URL management.
+/// 
+/// This module provides functions for interacting with the PostgreSQL database
+/// that stores URLs in different categories (wiki, queue, removed). It includes
+/// operations for searching, inserting, and deleting URL entries.
+
 use std::option::Option;
 use sqlx::{Error as SqlxError, Execute, PgPool, QueryBuilder, Row};
 use std::sync::Arc;
@@ -7,35 +13,54 @@ use crate::{
 	context::Context,
 };
 use thiserror::Error;
+
+/// Type alias for database operation results that don't return data
 pub type DbOperationResult = Result<(), DbOperationError>;
+
+/// Type alias for database lookup results that return optional URL data
 pub type DbLookupResult = Result<Option<(UrlCategory, DbEntry)>, DbOperationError>;
 
+/// Comprehensive error types for database operations
 #[derive(Debug, Error)]
 pub enum DbOperationError {
+	/// Underlying SQLx database errors (connection, query syntax, etc.)
 	#[error("Database connection error: {0}")]
 	Connection(#[from] SqlxError),
 
+	/// URL not found in any database table
 	#[error("URL not found: {url}")]
 	NotFound { url: String },
 
+	/// URL format validation errors
 	#[error("Invalid URL format: {url}")]
 	InvalidUrl { url: String },
 
-	#[error("Database table not found for URL Type: {url_category}")
-	]
+	/// Database table mapping errors for URL categories
+	#[error("Database table not found for URL Type: {url_category}")]
 	TableNotFound { url_category: UrlCategory },
 
+	/// General database operation failures
 	#[error("Database operation failed: {operation}")]
 	OperationFailed { operation: String },
 }
 
+/// Represents a URL entry that can be stored in the database.
+/// 
+/// This struct contains all the metadata associated with a URL submission,
+/// including Discord context (channel, user, message) and optional descriptive information.
 #[derive(Debug, Clone, Default)]
 pub struct DbEntry {
+	/// The cleaned URL string (required for all entries)
 	pub url: String,
+	/// Optional human-readable name/description for the URL
 	pub name: Option<String>,
+	/// Discord channel ID where the URL was submitted
 	pub channel_id: Option<u64>,
+	/// Discord user ID who submitted the URL
 	pub user_id: Option<u64>,
+	/// Discord message ID of the submission
 	pub message_id: Option<u64>,
+	/// Discord guild ID where the submission occurred
 	pub guild_id: Option<u64>,
 }
 
@@ -75,6 +100,43 @@ impl DbEntry {
 	}
 }
 
+/// Searches for a URL across all database tables to determine its status.
+/// 
+/// This function checks whether a given URL exists in any of the three main database tables:
+/// wiki_urls, removed_urls, and queue_urls. It returns both the category where the URL
+/// was found and the associated database entry with metadata.
+/// 
+/// # Arguments
+/// * `ctx` - The bot context containing the database connection pool
+/// * `url` - The URL string to search for (should be cleaned/normalized)
+/// 
+/// # Returns
+/// * `Ok(Some((category, entry)))` - URL found, with its category and full database entry
+/// * `Ok(None)` - URL not found in any table (new URL)
+/// * `Err(DbOperationError)` - Database connection or query error
+/// 
+/// # Search Order
+/// 1. **wiki_urls** - URLs already accepted into the FMHY wiki
+/// 2. **removed_urls** - URLs that have been rejected/removed 
+/// 3. **queue_urls** - URLs pending review in submission queues
+/// 
+/// # Example
+/// ```rust,no_run
+/// match find_url_entry(&ctx, "example.com").await {
+///     Ok(Some((UrlCategory::Wiki, entry))) => {
+///         println!("URL already in wiki!");
+///     },
+///     Ok(Some((UrlCategory::Removed, entry))) => {
+///         println!("URL was previously removed, message: {:?}", entry.message_id);
+///     },
+///     Ok(None) => {
+///         println!("New URL, safe to add to queue");
+///     },
+///     Err(e) => {
+///         eprintln!("Database error: {}", e);
+///     }
+/// }
+/// ```
 pub async fn find_url_entry(
 	ctx: &Arc<Context>,
 	url: &str,
@@ -88,7 +150,8 @@ pub async fn find_url_entry(
 		.fetch_optional(&*ctx.db_pool)
 		.await?
 	{
-		let db_entry = DbEntry::new().with_url((&url).parse().unwrap());
+		// Create DbEntry with the URL from database (no need to parse as it's already a String)
+		let db_entry = DbEntry::new().with_url(url.to_string());
 		return Ok(Some((UrlCategory::Wiki, db_entry)));
 	}
 
@@ -166,7 +229,6 @@ pub async fn insert(ctx: Arc<Context>, db_entries: Vec<DbEntry>, url_category: U
 DbOperationResult {
 	let table = url_category.get_str("db_table")
 	                        .ok_or_else(|| DbOperationError::TableNotFound { url_category })?;
-	//  ^^^^^^^^^^^ Use ok_or_else to convert Option to Result
 
 	// Start a transaction for atomicity
 	let mut tx = ctx.db_pool.begin().await?;
@@ -174,8 +236,19 @@ DbOperationResult {
 		"INSERT INTO {table} (url, message_id, channel_id, guild_id, user_id)"
 	));
 
+	// Validate all entries have required fields before proceeding
+	for entry in &db_entries {
+		if entry.message_id.is_none() || entry.channel_id.is_none() || 
+		   entry.guild_id.is_none() || entry.user_id.is_none() {
+			return Err(DbOperationError::OperationFailed { 
+				operation: "Insert failed: missing required fields (message_id, channel_id, guild_id, or user_id)".to_string() 
+			});
+		}
+	}
+
 	query_builder.push_values(db_entries.iter().map(|entry| (
 		&entry.url,
+		// Safe to unwrap here because we validated above
 		entry.message_id.unwrap() as i64,
 		entry.channel_id.unwrap() as i64,
 		entry.guild_id.unwrap() as i64,
