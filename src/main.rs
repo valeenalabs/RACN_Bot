@@ -10,7 +10,7 @@ mod commands;
 
 use crate::{
 	context::Context,
-	event_handler::handle_message_create
+	event_handler::handle_message_create,
 };
 use std::sync::Arc;
 use tracing::info;
@@ -22,6 +22,7 @@ use sqlx::PgPool;
 use tokio::task::JoinSet;
 use twilight_interactions::command::CreateCommand;
 use crate::commands::FMBYCommand;
+use crate::event_handler::{handle_interaction_create, handle_message_delete, handle_message_update, handle_thread_create, handle_thread_delete, handle_thread_update};
 
 pub(crate) type FmbyResult<T> = anyhow::Result<T, anyhow::Error>;
 
@@ -102,12 +103,21 @@ async fn runner(mut shard: Shard, ctx: Arc<Context>) {
 						info!("Bot is ready!");
 					}
 					Event::MessageCreate(message) => handle_message_create(ctx, message.clone()).await,
-					Event::MessageUpdate(_message) => todo!(),
-					Event::MessageDelete(_message) => todo!(),
-					Event::ThreadCreate(_thread) => todo!(),
-					Event::ThreadUpdate(_thread) => todo!(),
-					Event::ThreadDelete(_thread) => todo!(),
-					Event::InteractionCreate(_interaction) => todo!(),
+					Event::MessageUpdate(message) => {
+						handle_message_update(ctx, message,
+						).await
+					}
+					Event::MessageDelete(message) => {
+						handle_message_delete(ctx, message,
+						).await
+					}
+					Event::ThreadCreate(thread) => { handle_thread_create(ctx, thread).await }
+					Event::ThreadUpdate(thread) => { handle_thread_update(ctx, thread).await }
+					Event::ThreadDelete(thread) => { handle_thread_delete(ctx, thread).await }
+					Event::InteractionCreate(interaction) => {
+						handle_interaction_create(ctx,
+						                          interaction).await
+					}
 					_ => {}
 				}
 			}

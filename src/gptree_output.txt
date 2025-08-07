@@ -1,0 +1,373 @@
+# Project Directory Structure:
+.
+├── .gptree_config
+├── commands.rs
+├── config.rs
+├── constants.rs
+├── context.rs
+├── db_operations.rs
+├── event_handler.rs
+├── gptree_output.txt
+├── main.rs
+├── message_data.rs
+├── url_submission_handler.rs
+└── util.rs
+
+# BEGIN FILE CONTENTS
+
+# File: main.rs
+
+mod message_data;
+mod url_submission_handler;
+mod constants;
+mod db_operations;
+mod util;
+mod event_handler;
+mod context;
+mod config;
+mod commands;
+
+use crate::{
+	context::Context,
+	event_handler::handle_message_create,
+};
+use std::sync::Arc;
+use tracing::info;
+use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
+use twilight_gateway::{create_recommended, Config, ConfigBuilder, Event, EventTypeFlags, Intents, Shard, StreamExt as _};
+use twilight_http::Client as HttpClient;
+use reqwest::Client as ReqwestClient;
+use sqlx::PgPool;
+use tokio::task::JoinSet;
+use twilight_interactions::command::CreateCommand;
+use crate::commands::FMBYCommand;
+use crate::event_handler::{handle_interaction_create, handle_message_delete, handle_message_update, handle_thread_create, handle_thread_delete, handle_thread_update};
+
+pub(crate) type FmbyResult<T> = anyhow::Result<T, anyhow::Error>;
+
+#[derive(thiserror::Error, Debug)]
+enum MainError {
+	#[error("Invalid Discord token!")]
+	InvalidToken,
+	#[error("Invalid database!")]
+	InvalidDatabase,
+}
+
+#[tokio::main]
+async fn main() -> FmbyResult<()> {
+	tracing_subscriber::fmt::init();
+
+	let token = dotenvy::var("DISCORD_TOKEN")?;
+	let database_location = dotenvy::var("DATABASE_URL")?;
+
+	let http = Arc::new(HttpClient::new(token.clone()));
+
+	let current_app = http.current_user_application().await?.model().await?;
+
+	let commands = [FMBYCommand::create_command().into()];
+
+	let interaction = http.interaction(current_app.id);
+
+	// CREATE COMMANDS
+	interaction
+		.set_global_commands(&commands)
+		.await?;
+
+	let fmby_db = Arc::new(PgPool::connect(&database_location).await?);
+
+	let rqc = ReqwestClient::new();
+
+	let intents = Intents::empty();
+
+	let config_callback = |_, builder: ConfigBuilder| builder.build();
+
+	let config = Config::new(token.clone(), intents);
+
+	let shards = create_recommended(&http, config, config_callback).await?;
+
+	// Cache
+	let cache = Arc::new(DefaultInMemoryCache::builder()
+		.resource_types(ResourceType::MESSAGE | ResourceType::CHANNEL)
+		.message_cache_size(10000)
+		.build());
+
+	let ctx = Arc::new(Context::new(current_app.id, fmby_db, http, cache, rqc));
+
+	let mut set = JoinSet::new();
+	for shard in shards {
+		set.spawn(runner(shard, ctx.clone()));
+	}
+
+	set.join_next().await;
+
+	println!("closing down!");
+	Ok(())
+}
+
+async fn runner(mut shard: Shard, ctx: Arc<Context>) {
+	while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
+		let event = match item {
+			Ok(event) => event,
+			Err(source) => {
+				tracing::warn!(?source, "error receiving event");
+				continue;
+			}
+		};
+
+		tokio::spawn({
+			let ctx = ctx.clone();
+			async move {
+				match event {
+					Event::Ready(_ready) => {
+						info!("Bot is ready!");
+					}
+					Event::MessageCreate(message) => handle_message_create(ctx, message.clone()).await,
+					Event::MessageUpdate(message) => {
+						handle_message_update(ctx, message,
+						).await
+					}
+					Event::MessageDelete(message) => {
+						handle_message_delete(ctx, message,
+						).await
+					}
+					Event::ThreadCreate(thread) => { handle_thread_create(ctx, thread).await }
+					Event::ThreadUpdate(thread) => { handle_thread_update(ctx, thread).await }
+					Event::ThreadDelete(thread) => { handle_thread_delete(ctx, thread).await }
+					Event::InteractionCreate(interaction) => {
+						handle_interaction_create(ctx,
+						                          interaction).await
+					}
+					_ => {}
+				}
+			}
+		});
+	}
+}
+
+
+# END FILE CONTENTS
+
+
+# File: context.rs
+
+use derive_new::new;
+use reqwest::Client as ReqwestClient;
+use sqlx::PgPool;
+use std::{ops::Deref, sync::Arc};
+use std::collections::HashMap;
+use once_cell::sync::Lazy;
+use tokio::sync::RwLock;
+use twilight_cache_inmemory::DefaultInMemoryCache;
+use twilight_http::Client as HttpClient;
+use twilight_model::id::{marker::ApplicationMarker, Id};
+
+type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
+
+pub const PREFIX: char = '~';
+
+pub(crate) static VALID_URLS_MESSAGE: Lazy<ValidUrlsMap> = Lazy::new( || Arc::new
+	(RwLock::new(HashMap::new())));
+
+#[derive(Clone, new)]
+pub struct ContextRef {
+	pub application_id: Id<ApplicationMarker>,
+	pub db_pool: Arc<PgPool>,
+	pub http: Arc<HttpClient>,
+	pub cache: Arc<DefaultInMemoryCache>,
+	pub rqc: ReqwestClient,
+}
+
+impl ContextRef {
+	pub fn interaction(&self) -> twilight_http::client::InteractionClient<'_> {
+		self.http.interaction(self.application_id)
+	}
+}
+
+#[derive(Clone)]
+pub struct Context(pub Arc<ContextRef>);
+
+impl Context {
+	pub(crate) fn new(
+	application_id: Id<ApplicationMarker>,
+	db_pool: Arc<PgPool>,
+	http: Arc<HttpClient>,
+	cache: Arc<DefaultInMemoryCache>,
+	rqc: ReqwestClient
+	) -> Self {
+		Context(Arc::new(ContextRef::new(
+			application_id,
+			db_pool,
+			http,
+			cache,
+			rqc
+		)))
+	}
+
+	pub async fn store_valid_urls(&self, message_id: u64, urls: Vec<String>) {
+		VALID_URLS_MESSAGE.write().await.insert(message_id, urls);
+	}
+
+	pub async fn get_valid_urls(&self, message_id: u64) -> Option<Vec<String>> {
+		VALID_URLS_MESSAGE.read().await.get(&message_id).cloned()
+	}
+
+	pub async fn remove_valid_urls(&self, message_id: u64) {
+		VALID_URLS_MESSAGE.write().await.remove(&message_id);
+	}
+
+}
+
+impl Deref for Context {
+	type Target = ContextRef;
+
+	fn deref(&self) -> &Self::Target {
+		&self.0
+	}
+}
+
+# END FILE CONTENTS
+
+
+# File: commands.rs
+
+use anyhow::Context;
+use std::sync::Arc;
+use twilight_interactions::command::{CommandModel, CreateCommand};
+use twilight_model::channel::message::MessageFlags;
+use twilight_model::application::interaction::{application_command::CommandData, Interaction};
+use twilight_util::builder::InteractionResponseDataBuilder;
+
+use crate::Context as CTX;
+
+trait Command {
+	async fn run(&self, interaction: &Interaction, ctx: Arc<CTX>) -> anyhow::Result<()> {
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "fmby", desc = "Fmby Commands")]
+pub enum FMBYCommand {
+	#[command(name = "hello")]
+	Hello(FMBYHelloCommand),
+}
+
+impl FMBYCommand {
+	pub async fn handle(interaction: &Interaction, data: CommandData, ctx: Arc<CTX>) ->
+	                                                                                anyhow::Result<()> {
+		let command = FMBYCommand::from_interaction(data.into()).context("Failed to parse command data!")?;
+
+		match command {
+			FMBYCommand::Hello(command) => command.run(interaction, ctx).await,
+		}
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "hello", desc = "hello command")]
+pub struct FMBYHelloCommand;
+
+impl Command for FMBYHelloCommand {
+	async fn run(&self, interaction: &Interaction, ctx: Arc<CTX>) -> anyhow::Result<()> {
+		let client = ctx.interaction();
+		let data = InteractionResponseDataBuilder::new().content("Here's a message").flags
+		(MessageFlags::EPHEMERAL).build();
+		Ok(())
+	}
+}
+pub struct FMBYDramaCommand;
+
+impl FMBYDramaCommand {}
+
+pub struct FMBYHelpCommand;
+
+impl FMBYHelpCommand {}
+
+pub struct FMBYSearchCommand;
+
+impl FMBYSearchCommand {}
+
+pub struct FMBYSettingsCommand;
+
+impl FMBYSettingsCommand {}
+
+
+
+
+# END FILE CONTENTS
+
+
+# File: event_handler.rs
+
+use std::mem;
+use crate::config::UrlCategory;
+use crate::context::{Context, PREFIX};
+use crate::message_data::{Builder, MessageDataBuilder};
+use crate::url_submission_handler::handle_new_submission;
+use std::sync::Arc;
+use anyhow::bail;
+use twilight_model::application::interaction::{Interaction, InteractionData, InteractionType};
+use twilight_model::application::interaction::application_command::CommandData;
+use twilight_model::gateway::payload::incoming::{InteractionCreate, MessageCreate, MessageDelete, MessageUpdate, ThreadCreate, ThreadDelete, ThreadUpdate};
+use crate::commands::FMBYCommand;
+use crate::context;
+
+pub(crate) type EventHandlerResult<T> = anyhow::Result<T, anyhow::Error>;
+
+
+pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>){
+	if  message.author.bot {
+		return
+	}
+
+	if message.content.starts_with(PREFIX) {
+		todo!()
+	}
+
+	if UrlCategory::from_channel(message.channel_id.get()) != UrlCategory::Queue {
+		return
+	}
+
+	let message_data = MessageDataBuilder::new()
+		.set_channel_id(message.channel_id)
+		.set_user_id(message.author.id)
+		.set_message_id(message.id)
+		.set_guild_id(message.guild_id.unwrap())
+		.set_message_content(message.content.to_string()).clone().build();
+	handle_new_submission(ctx, message_data).await;
+}
+
+pub async fn handle_message_update(ctx: Arc<Context>, message: Box<MessageUpdate>) {}
+
+pub async fn handle_message_delete(ctx: Arc<Context>, message: MessageDelete) {}
+
+pub async fn handle_thread_create(ctx: Arc<Context>, thread: Box<ThreadCreate>) {}
+
+pub async fn handle_thread_update(ctx: Arc<Context>, thread: Box<ThreadUpdate>) {}
+
+pub async fn handle_thread_delete(ctx: Arc<Context>, thread: ThreadDelete) {}
+
+pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Box<InteractionCreate>) {
+	if interaction.kind == InteractionType::ApplicationCommand {
+		let data = match mem::take(&mut interaction.data) {
+			Some(InteractionData::ApplicationCommand(data)) => *data, _ => {
+				tracing::warn!("ignoring non-command interaction!");
+				return;
+			}
+		};
+
+		if let Err(error) = handle_command(&interaction.clone(), data, ctx).await {
+			tracing::error!(?error, "error while handling command");
+		}
+	}
+}
+
+async fn handle_command(interaction: &Interaction, data: CommandData, ctx: Arc<Context>) ->
+                                                                                        anyhow::Result<()> {
+	match data.name.as_str() {
+		"fmby" => FMBYCommand::handle(interaction, data, ctx).await,
+		name => bail!("unknown command: {}", name)
+	}
+}
+
+# END FILE CONTENTS

@@ -1,15 +1,35 @@
-use anyhow::Context;
 use std::sync::Arc;
+use anyhow::{Result, Context, Error};
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::channel::message::MessageFlags;
 use twilight_model::application::interaction::{application_command::CommandData, Interaction};
+use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_util::builder::InteractionResponseDataBuilder;
 
-use crate::Context as CTX;
+use crate::Context as FmbyContext;
 
-trait Command {
-	async fn run(&self, interaction: &Interaction, ctx: Arc<CTX>) -> anyhow::Result<()> {
-		Ok(())
+trait SlashCommand {
+	async fn execute(&self, interaction: &Interaction, ctx: Arc<FmbyContext>) -> Result<InteractionResponse>;
+	fn name(&self) -> &'static str;
+	fn description(&self) -> &'static str;
+}
+
+trait ResponseBuilder {
+	fn ephemeral_message(content: impl Into<String>) -> InteractionResponse;
+	fn public_message(context: impl Into<String>) -> InteractionResponse;
+}
+
+impl ResponseBuilder for InteractionResponse {
+	fn ephemeral_message(content: impl Into<String>) -> InteractionResponse {
+		InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(
+				InteractionResponseDataBuilder::new()
+					.content(content.into())
+					.flags(twilight_model::channel::message::MessageFlags::EPHEMERAL)
+					.build()
+			),
+		}
 	}
 }
 
@@ -21,8 +41,8 @@ pub enum FMBYCommand {
 }
 
 impl FMBYCommand {
-	pub async fn handle(interaction: &Interaction, data: CommandData, ctx: Arc<CTX>) ->
-	                                                                                anyhow::Result<()> {
+	pub async fn handle(interaction: &Interaction, data: CommandData, ctx: Arc<FmbyContext>) ->
+	anyhow::Result<()> {
 		let command = FMBYCommand::from_interaction(data.into()).context("Failed to parse command data!")?;
 
 		match command {
@@ -35,8 +55,8 @@ impl FMBYCommand {
 #[command(name = "hello", desc = "hello command")]
 pub struct FMBYHelloCommand;
 
-impl Command for FMBYHelloCommand {
-	async fn run(&self, interaction: &Interaction, ctx: Arc<CTX>) -> anyhow::Result<()> {
+impl SlashCommand for FMBYHelloCommand {
+	async fn run(&self, interaction: &Interaction, ctx: Arc<FmbyContext>) -> anyhow::Result<()> {
 		let client = ctx.interaction();
 		let data = InteractionResponseDataBuilder::new().content("Here's a message").flags
 		(MessageFlags::EPHEMERAL).build();

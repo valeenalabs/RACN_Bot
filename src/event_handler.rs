@@ -36,17 +36,17 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 	handle_new_submission(ctx, message_data).await;
 }
 
-pub async fn handle_message_update(ctx: Context, message: MessageUpdate) {}
+pub async fn handle_message_update(ctx: Arc<Context>, message: Box<MessageUpdate>) {}
 
-pub async fn handle_message_delete(ctx: Context, message: MessageDelete) {}
+pub async fn handle_message_delete(ctx: Arc<Context>, message: MessageDelete) {}
 
-pub async fn handle_thread_create(ctx: Context, thread: ThreadCreate) {}
+pub async fn handle_thread_create(ctx: Arc<Context>, thread: Box<ThreadCreate>) {}
 
-pub async fn handle_thread_update(ctx: Context, thread: ThreadUpdate) {}
+pub async fn handle_thread_update(ctx: Arc<Context>, thread: Box<ThreadUpdate>) {}
 
-pub async fn handle_thread_delete(ctx: Context, thread: ThreadDelete) {}
+pub async fn handle_thread_delete(ctx: Arc<Context>, thread: ThreadDelete) {}
 
-pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: InteractionCreate) {
+pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Box<InteractionCreate>) {
 	if interaction.kind == InteractionType::ApplicationCommand {
 		let data = match mem::take(&mut interaction.data) {
 			Some(InteractionData::ApplicationCommand(data)) => *data, _ => {
