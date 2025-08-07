@@ -43,17 +43,80 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `jj commit -m "description"` - Commit completed tasks with descriptive messages
   - `jj log` - Review recent changes and evolution
   - `jj describe` - Update change descriptions for clarity
-- **Codeberg CLI (berg)**: Used for issue management
-  - `berg issue create` - Create new issues for discovered tasks
-  - `berg issue comment` - Add progress updates to issues
-  - `berg issue edit` - Update issue status and assignees
-  - `berg label list` - Check available labels for categorization
+- **Codeberg API**: Used for issue management via HTTP requests
+  - **Base URL**: `https://codeberg.org/api/v1/repos/Valeena/fmby/`
+  - **Authentication**: Requires personal access token for write operations
+  - **Read operations**: Public access (no auth needed)
+
+**Codeberg API Commands:**
+
+*Reading Issues & Data (No Auth Required):*
+```bash
+# List all issues
+curl -s "https://codeberg.org/api/v1/repos/Valeena/fmby/issues?state=all&limit=10"
+
+# Get specific issue
+curl -s "https://codeberg.org/api/v1/repos/Valeena/fmby/issues/23"
+
+# Get available labels
+curl -s "https://codeberg.org/api/v1/repos/Valeena/fmby/labels"
+
+# Get milestones  
+curl -s "https://codeberg.org/api/v1/repos/Valeena/fmby/milestones"
+```
+
+*Writing Operations (Requires CODEBERG_TOKEN):*
+```bash
+# Create new issue
+curl -X POST -H "Authorization: token $CODEBERG_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Issue Title","body":"Description","labels":[483136]}' \
+  "https://codeberg.org/api/v1/repos/Valeena/fmby/issues"
+
+# Add comment to issue
+curl -X POST -H "Authorization: token $CODEBERG_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"body":"Progress update"}' \
+  "https://codeberg.org/api/v1/repos/Valeena/fmby/issues/23/comments"
+
+# Update issue (close/reopen, change labels)
+curl -X PATCH -H "Authorization: token $CODEBERG_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"state":"closed","labels":[483130]}' \
+  "https://codeberg.org/api/v1/repos/Valeena/fmby/issues/23"
+```
+
+**Available Labels:**
+- `bug` (483130) - Something is not working
+- `enhancement` (483136) - New feature  
+- `command` (499168) - Command-related
+- `question` (483148) - More information needed
+- `upstream` (483151) - Related to upstream repository
+- `duplicate` (483133) - Already exists
+- `invalid` (483145) - Something is wrong
+
+**Available Milestones:**
+- `v1.0` (22903) - Current open milestone (3 open issues)
+
+**Current Open Issues:**
+- **#25**: Change bot behavior in removal channels (v1.0, Human 👤)
+- **#24**: Embed size limit (v1.0, LLM 🤖) 
+- **#23**: Ignore some base links (v1.0, LLM 🤖)
+- **#22**: Remove URL tracking parameters (LLM 🤖)
 
 **Integrated Workflow Steps:**
 1. **Before starting work**: `jj status` to check current state
 2. **During development**: Regular commits with `jj commit -m "progress description"`
-3. **Task completion**: Update todo.md → Commit changes → Update/close Codeberg issue
-4. **New task discovery**: Add to todo.md → Create Codeberg issue → Commit todo update
+3. **Task completion**: Update todo.md → Commit changes → Add progress comment via API
+4. **New task discovery**: Add to todo.md → Create Codeberg issue via API → Commit todo update
+
+**API Integration Notes:**
+- **Read operations** work immediately (no auth required)
+- **Write operations** require CODEBERG_TOKEN environment variable
+- Use `enhancement` label (483136) for new features
+- Use `bug` label (483130) for fixes
+- Reference v1.0 milestone (22903) for current sprint items
+- Always include issue classification in comments: 🤖 LLM Task, 👤 Human Task, 🤝 Collaborative
 
 **Task Classification - Human vs LLM Responsibilities:**
 

@@ -3,9 +3,8 @@
 /// This module provides functions for interacting with the PostgreSQL database
 /// that stores URLs in different categories (wiki, queue, removed). It includes
 /// operations for searching, inserting, and deleting URL entries.
-
 use std::option::Option;
-use sqlx::{Error as SqlxError, Execute, PgPool, QueryBuilder, Row};
+use sqlx::{Error as SqlxError, Execute, QueryBuilder, Row};
 use std::sync::Arc;
 use strum::EnumProperty;
 use crate::{

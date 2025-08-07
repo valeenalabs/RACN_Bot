@@ -88,6 +88,8 @@ pub async fn handle_new_submission(ctx: Arc<Context>, message_data: MessageData)
 }
 
 
+const EMBED_FIELD_MAX_LENGTH: usize = 1024; // Discord field value limit
+
 pub async fn reply(
 	ctx: Arc<Context>,
 	channel_id: u64,
@@ -95,47 +97,141 @@ pub async fn reply(
 	removed_entries: &[DbEntry],
 	wiki_urls: &[String],
 ) -> Result<(), Box<dyn std::error::Error>> {
-
-	let mut embed = EmbedBuilder::new()
-		.title(&UI_CONFIG.submission_reply.title)
-		.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer));
-
-	// Add wiki field if we have wiki URLs
+	
+	// Collect all formatted sections
+	let mut sections = Vec::new();
+	
 	if let Some(formatted) = wiki_urls.format_for_embed(&UrlCategory::Wiki) {
-		let field = EmbedFieldBuilder::new(UrlCategory::Wiki.field_title(), formatted)
-			.build();
-		embed = embed.field(field);
+		sections.push((UrlCategory::Wiki.field_title(), formatted));
 	}
-
-	// Add queue field if we have queue entries
+	
 	if let Some(formatted) = queue_entries.format_for_embed(&UrlCategory::Queue) {
-		let field = EmbedFieldBuilder::new(UrlCategory::Queue.field_title(), formatted)
-			.build();
-		embed = embed.field(field);
+		sections.push((UrlCategory::Queue.field_title(), formatted));
 	}
-
-	// Add removed field if we have removed entries
+	
 	if let Some(formatted) = removed_entries.format_for_embed(&UrlCategory::Removed) {
-		let field = EmbedFieldBuilder::new(UrlCategory::Removed.field_title(), formatted)
-			.build();
-		embed = embed.field(field);
+		sections.push((UrlCategory::Removed.field_title(), formatted));
 	}
-
-	// Buttons
-	let has_valid_urls = !queue_entries.is_empty();
-	let mut components = vec![delete_all_button()];
-	if has_valid_urls {
-		components.push(get_valid_links_button());
+	
+	// Split sections into chunks that fit Discord limits
+	let message_chunks = split_into_messages(sections);
+	
+	for (index, chunk) in message_chunks.iter().enumerate() {
+		let mut embed = EmbedBuilder::new()
+			.footer(EmbedFooterBuilder::new(&UI_CONFIG.submission_reply.footer));
+			
+		// Add title only to first message
+		if index == 0 {
+			embed = embed.title(&UI_CONFIG.submission_reply.title);
+		} else {
+			embed = embed.title(&format!("{} (continued)", &UI_CONFIG.submission_reply.title));
+		}
+		
+		// Add fields to this chunk
+		for (title, content) in chunk {
+			let field = EmbedFieldBuilder::new(*title, content).build();
+			embed = embed.field(field);
+		}
+		
+		// Build embed first to avoid borrowing issues
+		let built_embed = embed.build();
+		let embeds = vec![built_embed];
+		
+		// Add buttons only to the last message
+		if index == message_chunks.len() - 1 {
+			let has_valid_urls = !queue_entries.is_empty();
+			let mut components = vec![delete_all_button()];
+			if has_valid_urls {
+				components.push(get_valid_links_button());
+			}
+			let action_row = vec![Component::ActionRow(ActionRow { components })];
+			
+			ctx.http
+				.create_message(Id::new(channel_id))
+				.embeds(&embeds)
+				.components(&action_row)
+				.await?;
+		} else {
+			ctx.http
+				.create_message(Id::new(channel_id))
+				.embeds(&embeds)
+				.await?;
+		}
 	}
-
-	// Send message
-	ctx.http
-	   .create_message(Id::new(channel_id))
-	   .embeds(&[embed.build()])
-		.components(&[Component::ActionRow(ActionRow { components })])
-		.await?;
-
+	
 	Ok(())
+}
+
+fn split_into_messages(sections: Vec<(&str, String)>) -> Vec<Vec<(&str, String)>> {
+	let mut messages = Vec::new();
+	let mut current_message = Vec::new();
+	let mut current_size = 0;
+	
+	for (title, content) in sections {
+		let field_size = title.len() + content.len();
+		
+		// If this field alone exceeds limits, split it
+		if field_size > EMBED_FIELD_MAX_LENGTH {
+			// Split the content into multiple fields
+			let split_fields = split_large_field(title, &content);
+			for field in split_fields {
+				let field_total_size = field.0.len() + field.1.len();
+				if current_size + field_total_size > EMBED_FIELD_MAX_LENGTH * 3 {
+					// Start new message if current one is getting too large
+					if !current_message.is_empty() {
+						messages.push(current_message);
+						current_message = Vec::new();
+						current_size = 0;
+					}
+				}
+				current_size += field_total_size;
+				current_message.push(field);
+			}
+		} else {
+			// Check if adding this field would exceed reasonable limits
+			if current_size + field_size > EMBED_FIELD_MAX_LENGTH * 3 {
+				// Start new message
+				if !current_message.is_empty() {
+					messages.push(current_message);
+					current_message = Vec::new();
+					current_size = 0;
+				}
+			}
+			current_message.push((title, content));
+			current_size += field_size;
+		}
+	}
+	
+	if !current_message.is_empty() {
+		messages.push(current_message);
+	}
+	
+	messages
+}
+
+fn split_large_field<'a>(title: &'a str, content: &str) -> Vec<(&'a str, String)> {
+	let mut fields = Vec::new();
+	let lines: Vec<&str> = content.lines().collect();
+	let mut current_chunk = String::new();
+	
+	for line in lines {
+		if current_chunk.len() + line.len() + 1 > EMBED_FIELD_MAX_LENGTH {
+			if !current_chunk.is_empty() {
+				fields.push((title, current_chunk));
+				current_chunk = String::new();
+			}
+		}
+		if !current_chunk.is_empty() {
+			current_chunk.push('\n');
+		}
+		current_chunk.push_str(line);
+	}
+	
+	if !current_chunk.is_empty() {
+		fields.push((title, current_chunk));
+	}
+	
+	fields
 }
 
 fn extract_urls(ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> {

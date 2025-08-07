@@ -2,7 +2,6 @@
 ///
 /// This module provides helper functions for common Discord API operations
 /// like message deletion, user avatar retrieval, and URL processing.
-
 use std::sync::Arc;
 use twilight_model::id::{Id as TwilightID};
 use twilight_model::id::marker::{ChannelMarker, MessageMarker, UserMarker};

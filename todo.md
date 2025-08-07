@@ -75,7 +75,7 @@
 ## 🧹 Technical Debt & Code Quality (LLM-friendly 🤖)
 - [x] Add comprehensive error types with thiserror (COMPLETED)
 - [x] Update deprecated `once_cell` to `std::sync::LazyLock` (COMPLETED)
-- [x] Add rustdoc documentation to all public functions (COMPLETED)
+Tal- [x] Add rustdoc documentation to all public functions (COMPLETED)
 - [ ] Create test infrastructure:
   - [ ] Unit tests for URL extraction
   - [ ] Integration tests for database operations

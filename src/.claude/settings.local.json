@@ -4,7 +4,9 @@
       "Bash(cargo check)",
       "Bash(jj --help)",
       "Bash(jj log:*)",
-      "Bash(jj status)"
+      "Bash(jj status)",
+      "Bash(berg issue list)",
+      "Bash(curl -s \"https://codeberg.org/api/v1/repos/Valeena/fmby/milestones\")"
     ],
     "deny": []
   }
