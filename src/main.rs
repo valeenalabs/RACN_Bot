@@ -7,7 +7,9 @@ mod event_handler;
 mod context;
 mod config;
 mod commands;
-mod error; // Add the new error module
+mod error;
+mod command_context;
+// Add the new error module
 
 use crate::{
 	context::Context,
