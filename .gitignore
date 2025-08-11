@@ -1,3 +1,14 @@
+### Claude
+.claude/
+todo.md
+implementation_reference.rs
+CLAUDE.md
+
+### GPTree
+
+gptree_output.txt
+.gptree_config
+
 ### Environment Variables & Database
 .env
 database/
