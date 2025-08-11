@@ -22,8 +22,6 @@ use twilight_http::Client as HttpClient;
 use reqwest::Client as ReqwestClient;
 use sqlx::PgPool;
 use tokio::task::JoinSet;
-use twilight_interactions::command::CreateCommand;
-use crate::commands::FMBYCommand;
 use crate::event_handler::{handle_interaction_create, handle_message_delete, handle_message_update, handle_thread_create, handle_thread_delete, handle_thread_update};
 
 #[tokio::main]
@@ -58,14 +56,9 @@ async fn main() -> FmbyResult<()> {
 
 	let current_app = http.current_user_application().await?.model().await?;
 
-	let commands = [FMBYCommand::create_command().into()];
-
 	let interaction = http.interaction(current_app.id);
 
 	// CREATE COMMANDS
-	interaction
-		.set_global_commands(&commands)
-		.await?;
 
 	let fmby_db = Arc::new(PgPool::connect(&database_location).await?);
 

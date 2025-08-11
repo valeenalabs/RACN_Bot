@@ -2,7 +2,7 @@ use std::mem;
 use crate::config::UrlCategory;
 use crate::context::{Context, PREFIX};
 use crate::message_data::{Builder, MessageDataBuilder};
-use crate::url_submission_handler::{handle_new_submission, handle_message_edit};
+use crate::url_submission_handler::{handle_new_submission};
 use std::sync::Arc;
 use anyhow::bail;
 use twilight_model::application::interaction::{Interaction, InteractionData, InteractionType};
@@ -12,14 +12,12 @@ use twilight_model::gateway::payload::incoming::{InteractionCreate, MessageCreat
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_model::channel::message::MessageFlags;
 use twilight_util::builder::InteractionResponseDataBuilder;
-use crate::commands::FMBYCommand;
-
 pub(crate) type EventHandlerResult<T> = anyhow::Result<T, anyhow::Error>;
 
 
 pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>){
-	tracing::debug!("MessageCreate event received: channel={}, user={} ({}), guild={:?}, content_len={}", 
-		message.channel_id.get(), 
+	tracing::debug!("MessageCreate event received: channel={}, user={} ({}), guild={:?}, content_len={}",
+		message.channel_id.get(),
 		message.author.name,
 		message.author.id.get(),
 		message.guild_id.map(|id| id.get()),
@@ -35,8 +33,8 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 	// Handle prefix commands (not implemented yet)
 	if message.content.starts_with(PREFIX) {
 		let prefix_len = PREFIX.len_utf8();
-		tracing::debug!("Prefix command detected from {}: '{}'", 
-			message.author.name, 
+		tracing::debug!("Prefix command detected from {}: '{}'",
+			message.author.name,
 			&message.content[..prefix_len.min(50).min(message.content.len())]
 		);
 		todo!()
@@ -44,26 +42,26 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 
 	let channel_category = UrlCategory::from_channel(message.channel_id.get());
 	tracing::debug!("Channel {} mapped to category: {:?}", message.channel_id.get(), channel_category);
-	
+
 	if channel_category == UrlCategory::None {
-		tracing::debug!("Ignoring message in unsupported channel: {} from user: {}", 
-			message.channel_id.get(), 
+		tracing::debug!("Ignoring message in unsupported channel: {} from user: {}",
+			message.channel_id.get(),
 			message.author.name
 		);
 		return
 	}
 
-	tracing::info!("Processing URL submission in channel {} (category: {:?}) from user: {}", 
-		message.channel_id.get(), 
-		channel_category, 
+	tracing::info!("Processing URL submission in channel {} (category: {:?}) from user: {}",
+		message.channel_id.get(),
+		channel_category,
 		message.author.name
 	);
 
-	tracing::debug!("Message content: {}", 
-		if message.content.len() > 200 { 
+	tracing::debug!("Message content: {}",
+		if message.content.len() > 200 {
 			format!("{}... [truncated, total length: {}]", &message.content[..200], message.content.len())
-		} else { 
-			message.content.clone() 
+		} else {
+			message.content.clone()
 		}
 	);
 
@@ -73,12 +71,12 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 		.set_message_id(message.id)
 		.set_guild_id(message.guild_id.unwrap())
 		.set_message_content(message.content.to_string()).clone().build();
-		
-	tracing::debug!("Built MessageData for submission processing: msg_id={}, user_id={}", 
-		message.id.get(), 
+
+	tracing::debug!("Built MessageData for submission processing: msg_id={}, user_id={}",
+		message.id.get(),
 		message.author.id.get()
 	);
-	
+
 	handle_new_submission(ctx, message_data).await;
 }
 
@@ -110,9 +108,6 @@ pub async fn handle_message_update(ctx: Arc<Context>, message: Box<MessageUpdate
 	);
 
 	// Handle the message edit
-	if let Err(e) = handle_message_edit(ctx, message_data).await {
-		tracing::error!("Failed to handle message edit: {}", e);
-	}
 }
 
 pub async fn handle_message_delete(ctx: Arc<Context>, message: MessageDelete) {}
@@ -134,9 +129,6 @@ pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Box<I
 				}
 			};
 
-			if let Err(error) = handle_command(&interaction.clone(), data, ctx).await {
-				tracing::error!(?error, "error while handling command");
-			}
 		},
 		InteractionType::MessageComponent => {
 			let data = match mem::take(&mut interaction.data) {
@@ -154,14 +146,6 @@ pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Box<I
 		_ => {
 			tracing::debug!("ignoring interaction type: {:?}", interaction.kind);
 		}
-	}
-}
-
-async fn handle_command(interaction: &Interaction, data: CommandData, ctx: Arc<Context>) ->
-                                                                                        anyhow::Result<()> {
-	match data.name.as_str() {
-		"fmby" => FMBYCommand::handle(interaction, data, ctx).await,
-		name => bail!("unknown command: {}", name)
 	}
 }
 
