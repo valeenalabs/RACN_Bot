@@ -207,7 +207,9 @@ impl UrlFormatter for [DbEntry] {
 }
 
 pub fn restart() {
-	todo!()
+	// This function is deprecated in favor of the /dev restart command
+	// which properly handles Docker container restarts
+	eprintln!("Warning: restart() function called - use /dev restart command instead");
 }
 
 

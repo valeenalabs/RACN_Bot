@@ -10,38 +10,94 @@ pub mod dev;
 pub mod fun;
 pub mod util;
 
-// Re-export command types
-pub use config::ConfigCommand;
-pub use dev::DevCommand;
-pub use fun::FunCommand;
-pub use util::UtilCommand;
+// Re-export individual command structs only
+pub use config::{ShowConfigCommand, SetBotNameCommand, RssEnableCommand, RssDisableCommand};
+pub use dev::{RestartCommand, RefreshDbCommand};
+pub use util::{PingCommand, InfoCommand};
 
 /// Trait for command handling - provides consistent interface
 pub trait CommandHandler {
     async fn run(&self, interaction: Interaction, client: &Client) -> Result<()>;
 }
 
-/// Main command router that handles all slash command prefixes
+/// Configuration commands - top level command
 #[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "fmby", desc = "FMBY bot commands")]
-pub enum FmbyCommand {
-    #[command(name = "config")]
-    Config(ConfigCommand),
-    #[command(name = "dev")]
-    Dev(DevCommand),
-    #[command(name = "fun")]
-    Fun(FunCommand),
-    #[command(name = "util")]
-    Util(UtilCommand),
+#[command(name = "config", desc = "Bot configuration commands")]
+pub enum ConfigCommand {
+    #[command(name = "show")]
+    Show(config::ShowConfigCommand),
+    #[command(name = "set-name")]
+    SetName(config::SetBotNameCommand),
+    #[command(name = "rss")]
+    Rss(ConfigRssGroup),
 }
 
-impl FmbyCommand {
+/// RSS configuration subcommand group
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss", desc = "RSS configuration commands")]
+pub enum ConfigRssGroup {
+    #[command(name = "enable")]
+    Enable(config::RssEnableCommand),
+    #[command(name = "disable")]
+    Disable(config::RssDisableCommand),
+}
+
+/// Development commands - top level command
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "dev", desc = "Development and maintenance commands")]
+pub enum DevCommand {
+    #[command(name = "restart")]
+    Restart(dev::RestartCommand),
+    #[command(name = "refresh-db")]
+    RefreshDb(dev::RefreshDbCommand),
+}
+
+/// Utility commands - top level command
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "util", desc = "Utility commands")]
+pub enum UtilCommand {
+    #[command(name = "ping")]
+    Ping(util::PingCommand),
+    #[command(name = "info")]
+    Info(util::InfoCommand),
+}
+
+/// Fun commands - import from fun.rs
+pub use fun::FunCommand;
+
+impl ConfigCommand {
     pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<crate::context::Context>) -> Result<()> {
         match self {
-            Self::Config(cmd) => cmd.run(interaction, client, ctx).await,
-            Self::Dev(cmd) => cmd.run(interaction, client).await,
-            Self::Fun(cmd) => cmd.run(interaction, client).await,
-            Self::Util(cmd) => cmd.run(interaction, client).await,
+            Self::Show(cmd) => cmd.run(interaction, client, ctx).await,
+            Self::SetName(cmd) => cmd.run(interaction, client, ctx).await,
+            Self::Rss(group) => group.run(interaction, client, ctx).await,
+        }
+    }
+}
+
+impl ConfigRssGroup {
+    pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<crate::context::Context>) -> Result<()> {
+        match self {
+            Self::Enable(cmd) => cmd.run(interaction, client, ctx).await,
+            Self::Disable(cmd) => cmd.run(interaction, client, ctx).await,
+        }
+    }
+}
+
+impl DevCommand {
+    pub async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
+        match self {
+            Self::Restart(cmd) => cmd.run(interaction, client).await,
+            Self::RefreshDb(cmd) => cmd.run(interaction, client).await,
+        }
+    }
+}
+
+impl UtilCommand {
+    pub async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
+        match self {
+            Self::Ping(cmd) => cmd.run(interaction, client).await,
+            Self::Info(cmd) => cmd.run(interaction, client).await,
         }
     }
 }

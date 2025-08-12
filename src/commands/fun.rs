@@ -5,6 +5,7 @@ use twilight_model::application::interaction::Interaction;
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_util::builder::InteractionResponseDataBuilder;
 use crate::drama::DramaConfig;
+use std::sync::Arc;
 
 /// Fun/entertainment commands
 #[derive(CommandModel, CreateCommand, Debug)]
@@ -17,10 +18,10 @@ pub enum FunCommand {
 }
 
 impl FunCommand {
-	pub async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<crate::context::Context>) -> Result<()> {
 		match self {
-			Self::Drama(cmd) => cmd.run(interaction, client).await,
-			Self::Meme(cmd) => cmd.run(interaction, client).await,
+			Self::Drama(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::Meme(cmd) => cmd.run(interaction, client, ctx).await,
 		}
 	}
 }
@@ -30,7 +31,7 @@ impl FunCommand {
 pub struct DramaCommand;
 
 impl DramaCommand {
-	pub async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
+	pub async fn run(&self, interaction: Interaction, client: &Client, _ctx: Arc<crate::context::Context>) -> Result<()> {
 		let client = client.interaction(interaction.application_id);
 
 		let drama_text = match DramaConfig::load() {
@@ -70,7 +71,7 @@ impl DramaCommand {
 pub struct MemeCommand;
 
 impl MemeCommand {
-	pub async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
+	pub async fn run(&self, interaction: Interaction, client: &Client, _ctx: Arc<crate::context::Context>) -> Result<()> {
 		let client = client.interaction(interaction.application_id);
 		let data = InteractionResponseDataBuilder::new()
 			.content("😂 Here's your meme! (placeholder)")

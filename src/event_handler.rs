@@ -15,7 +15,8 @@ use twilight_model::{
 	application::interaction::InteractionType
 };
 use twilight_model::application::interaction::message_component::MessageComponentInteractionData;
-use crate::commands::FmbyCommand;
+use crate::commands::{ConfigCommand, DevCommand, UtilCommand};
+use crate::commands::fun::FunCommand;
 use twilight_interactions::command::CommandModel;
 
 pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>){
@@ -33,14 +34,15 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 		return
 	}
 
-	// Handle prefix commands (not implemented yet)
+	// Handle prefix commands
 	if message.content.starts_with(PREFIX) {
-		let prefix_len = PREFIX.len_utf8();
 		tracing::debug!("Prefix command detected from {}: '{}'",
 			message.author.name,
-			&message.content[..prefix_len.min(50).min(message.content.len())]
+			&message.content[..PREFIX.len_utf8().min(50).min(message.content.len())]
 		);
-		todo!()
+		// TODO: Update prefix command handling for new command structure
+		tracing::warn!("Prefix commands temporarily disabled during command structure update");
+		return;
 	}
 
 	let channel_category = UrlCategory::from_channel(message.channel_id.get());
@@ -159,9 +161,20 @@ pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Inter
 async fn handle_command(interaction: Interaction, data: CommandData, client: &Client, ctx: Arc<Context>) ->
                                                                                       anyhow::Result<()> {
 	match &*data.name {
-		"fmby" => {
-			// Parse the command from interaction data
-			let command = FmbyCommand::from_interaction(data.into())?;
+		"config" => {
+			let command = ConfigCommand::from_interaction(data.into())?;
+			command.run(interaction, client, ctx).await
+		},
+		"dev" => {
+			let command = DevCommand::from_interaction(data.into())?;
+			command.run(interaction, client).await
+		},
+		"util" => {
+			let command = UtilCommand::from_interaction(data.into())?;
+			command.run(interaction, client).await
+		},
+		"fun" => {
+			let command = FunCommand::from_interaction(data.into())?;
 			command.run(interaction, client, ctx).await
 		},
 		name => anyhow::bail!("unknown command: {}", name)

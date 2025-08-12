@@ -4,6 +4,7 @@ use sqlx::PgPool;
 use std::collections::HashMap;
 use std::sync::Arc;
 use twilight_model::gateway::presence::{ActivityType, Status};
+use chrono::{DateTime, Utc};
 
 /// Global bot configuration (affects entire bot behavior)
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -12,6 +13,7 @@ pub struct GlobalConfig {
     pub enabled_commands: Vec<String>,
     pub disabled_commands: Vec<String>,
     pub rich_presence: RichPresenceConfig,
+    pub rss_config: RssFeedConfig,
 }
 
 /// Rich presence configuration for the bot
@@ -63,6 +65,60 @@ pub struct DevConfig {
     pub dev_channels: Vec<u64>,
     pub maintenance_mode: bool,
     pub feature_flags: HashMap<String, bool>,
+}
+
+/// RSS feed configuration
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RssFeedConfig {
+    pub feeds: Vec<RssFeed>,
+    pub fetch_interval: RssFetchInterval,
+    pub enabled: bool,
+    pub max_items_per_feed: usize,
+    pub notification_channel: Option<u64>, // Channel to post RSS updates
+}
+
+/// Individual RSS feed configuration
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RssFeed {
+    pub name: String,
+    pub url: String,
+    pub enabled: bool,
+    pub last_fetched: Option<DateTime<Utc>>,
+    pub last_item_guid: Option<String>, // To track the latest item
+}
+
+/// RSS fetch interval configuration
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RssFetchInterval {
+    pub hours: u64,
+    pub minutes: u64,
+}
+
+impl Default for RssFetchInterval {
+    fn default() -> Self {
+        Self {
+            hours: 1,  // Default to 1 hour
+            minutes: 0,
+        }
+    }
+}
+
+impl RssFetchInterval {
+    pub fn to_duration(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(self.hours * 3600 + self.minutes * 60)
+    }
+}
+
+impl Default for RssFeedConfig {
+    fn default() -> Self {
+        Self {
+            feeds: Vec::new(),
+            fetch_interval: RssFetchInterval::default(),
+            enabled: false,
+            max_items_per_feed: 5,
+            notification_channel: None,
+        }
+    }
 }
 
 /// Configuration manager for all config types
@@ -141,6 +197,7 @@ impl ConfigManager {
                 status: Status::Online,
                 url: None,
             },
+            rss_config: RssFeedConfig::default(),
         };
 
         let default_dev = DevConfig {
@@ -308,6 +365,105 @@ impl ConfigManager {
         } else {
             Ok(None)
         }
+    }
+
+    /// RSS configuration methods
+    pub async fn get_rss_config(&self) -> Result<RssFeedConfig> {
+        if let Some(config) = self.get_global_config("main").await? {
+            Ok(config.rss_config)
+        } else {
+            Ok(RssFeedConfig::default())
+        }
+    }
+
+    pub async fn set_rss_enabled(&self, enabled: bool) -> Result<()> {
+        if let Some(mut config) = self.get_global_config("main").await? {
+            config.rss_config.enabled = enabled;
+            self.set_global_config("main", &config).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn add_rss_feed(&self, name: String, url: String) -> Result<bool> {
+        if let Some(mut config) = self.get_global_config("main").await? {
+            // Check if feed with same name already exists
+            if config.rss_config.feeds.iter().any(|f| f.name == name) {
+                return Ok(false); // Feed already exists
+            }
+            
+            let new_feed = RssFeed {
+                name,
+                url,
+                enabled: true,
+                last_fetched: None,
+                last_item_guid: None,
+            };
+            
+            config.rss_config.feeds.push(new_feed);
+            self.set_global_config("main", &config).await?;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
+    }
+
+    pub async fn remove_rss_feed(&self, name: &str) -> Result<bool> {
+        if let Some(mut config) = self.get_global_config("main").await? {
+            let initial_len = config.rss_config.feeds.len();
+            config.rss_config.feeds.retain(|f| f.name != name);
+            
+            if config.rss_config.feeds.len() < initial_len {
+                self.set_global_config("main", &config).await?;
+                Ok(true)
+            } else {
+                Ok(false) // Feed not found
+            }
+        } else {
+            Ok(false)
+        }
+    }
+
+    pub async fn set_rss_feed_enabled(&self, name: &str, enabled: bool) -> Result<bool> {
+        if let Some(mut config) = self.get_global_config("main").await? {
+            if let Some(feed) = config.rss_config.feeds.iter_mut().find(|f| f.name == name) {
+                feed.enabled = enabled;
+                self.set_global_config("main", &config).await?;
+                Ok(true)
+            } else {
+                Ok(false) // Feed not found
+            }
+        } else {
+            Ok(false)
+        }
+    }
+
+    pub async fn set_rss_fetch_interval(&self, hours: u64, minutes: u64) -> Result<()> {
+        if let Some(mut config) = self.get_global_config("main").await? {
+            config.rss_config.fetch_interval = RssFetchInterval { hours, minutes };
+            self.set_global_config("main", &config).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn set_rss_notification_channel(&self, channel_id: Option<u64>) -> Result<()> {
+        if let Some(mut config) = self.get_global_config("main").await? {
+            config.rss_config.notification_channel = channel_id;
+            self.set_global_config("main", &config).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn update_rss_feed_last_fetched(&self, name: &str, last_fetched: DateTime<Utc>, last_item_guid: Option<String>) -> Result<()> {
+        if let Some(mut config) = self.get_global_config("main").await? {
+            if let Some(feed) = config.rss_config.feeds.iter_mut().find(|f| f.name == name) {
+                feed.last_fetched = Some(last_fetched);
+                if let Some(guid) = last_item_guid {
+                    feed.last_item_guid = Some(guid);
+                }
+                self.set_global_config("main", &config).await?;
+            }
+        }
+        Ok(())
     }
 }
 

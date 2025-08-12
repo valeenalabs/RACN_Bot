@@ -10,12 +10,14 @@ mod commands;
 mod error;
 mod drama;
 mod config_manager;
-// Add the new error module
+mod rss_service;
+mod wiki_fetcher;
 
 use crate::{
 	context::Context,
 	event_handler::handle_message_create,
 	error::{FmbyResult, FmbyError}, // Use our centralized error type
+	rss_service::RssService,
 };
 use std::sync::Arc;
 use tracing::info;
@@ -26,7 +28,8 @@ use reqwest::Client as ReqwestClient;
 use sqlx::PgPool;
 use tokio::task::JoinSet;
 use twilight_interactions::command::CreateCommand;
-use crate::commands::FmbyCommand;
+use crate::commands::{ConfigCommand, DevCommand, UtilCommand};
+use crate::commands::fun::FunCommand;
 use crate::event_handler::{handle_interaction_create, handle_message_delete, handle_message_update, handle_thread_create, handle_thread_delete, handle_thread_update};
 
 #[tokio::main]
@@ -63,8 +66,13 @@ async fn main() -> FmbyResult<()> {
 
 	let interaction_client = http.interaction(current_app.id);
 
-	// CREATE COMMANDS
-	let commands = [FmbyCommand::create_command().into()];
+	// CREATE COMMANDS - Register multiple top-level commands
+	let commands = [
+		ConfigCommand::create_command().into(),
+		DevCommand::create_command().into(),
+		UtilCommand::create_command().into(),
+		FunCommand::create_command().into(),
+	];
 
 	if let Err(error) = interaction_client.set_global_commands(&commands).await {
 		tracing::error!(?error, "failed to register commands")
@@ -97,7 +105,12 @@ async fn main() -> FmbyResult<()> {
 		.message_cache_size(10000)
 		.build());
 
-	let ctx = Arc::new(Context::new(current_app.id, fmby_db, http, cache, rqc));
+	let ctx = Arc::new(Context::new(current_app.id, fmby_db, http.clone(), cache, rqc));
+
+	// Initialize RSS service and start background task
+	let rss_service = Arc::new(RssService::new(ctx.clone(), http.clone()));
+	rss_service.clone().start_background_task().await;
+	tracing::info!("RSS service initialized and background task started");
 
 	let mut set = JoinSet::new();
 	for shard in shards {

@@ -9,30 +9,8 @@ use crate::context::Context;
 use crate::config_manager::{GlobalConfig, UserConfig, DevConfig, ResponsePreferences, ResponseType};
 use std::sync::Arc;
 
-/// Configuration commands
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "config", desc = "Bot configuration commands")]
-pub enum ConfigCommand {
-	#[command(name = "global")]
-	Global(GlobalConfigCommand),
-	#[command(name = "user")]
-	User(UserConfigCommand),
-	#[command(name = "dev")]
-	Dev(DevConfigCommand),
-	#[command(name = "show")]
-	Show(ShowConfigCommand),
-}
-
-impl ConfigCommand {
-	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
-		match self {
-			Self::Global(cmd) => cmd.run(interaction, client, ctx).await,
-			Self::User(cmd) => cmd.run(interaction, client, ctx).await,
-			Self::Dev(cmd) => cmd.run(interaction, client, ctx).await,
-			Self::Show(cmd) => cmd.run(interaction, client, ctx).await,
-		}
-	}
-}
+// Note: The main ConfigCommand enum is now defined in mod.rs as a top-level command
+// This file contains the individual command implementations
 
 /// Global configuration commands
 #[derive(CommandModel, CreateCommand, Debug)]
@@ -46,6 +24,24 @@ pub enum GlobalConfigCommand {
 	DisableCommand(DisableCommandCommand),
 	#[command(name = "set-presence")]
 	SetPresence(SetPresenceCommand),
+	#[command(name = "rss-enable")]
+	RssEnable(RssEnableCommand),
+	#[command(name = "rss-disable")]
+	RssDisable(RssDisableCommand),
+	#[command(name = "rss-add-feed")]
+	RssAddFeed(RssAddFeedCommand),
+	#[command(name = "rss-remove-feed")]
+	RssRemoveFeed(RssRemoveFeedCommand),
+	#[command(name = "rss-list-feeds")]
+	RssListFeeds(RssListFeedsCommand),
+	#[command(name = "rss-set-interval")]
+	RssSetInterval(RssSetIntervalCommand),
+	#[command(name = "rss-set-channel")]
+	RssSetChannel(RssSetChannelCommand),
+	#[command(name = "rss-enable-feed")]
+	RssEnableFeed(RssEnableFeedCommand),
+	#[command(name = "rss-disable-feed")]
+	RssDisableFeed(RssDisableFeedCommand),
 }
 
 impl GlobalConfigCommand {
@@ -71,6 +67,15 @@ impl GlobalConfigCommand {
 			Self::EnableCommand(cmd) => cmd.run(interaction, client, ctx).await,
 			Self::DisableCommand(cmd) => cmd.run(interaction, client, ctx).await,
 			Self::SetPresence(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssEnable(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssDisable(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssAddFeed(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssRemoveFeed(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssListFeeds(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssSetInterval(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssSetChannel(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssEnableFeed(cmd) => cmd.run(interaction, client, ctx).await,
+			Self::RssDisableFeed(cmd) => cmd.run(interaction, client, ctx).await,
 		}
 	}
 }
@@ -391,6 +396,316 @@ impl AddAdminCommand {
 	}
 }
 
+// RSS Command implementations
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-enable", desc = "Enable RSS feed functionality")]
+pub struct RssEnableCommand;
+
+impl RssEnableCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		ctx.config_manager().set_rss_enabled(true).await?;
+
+		let client = client.interaction(interaction.application_id);
+		let data = InteractionResponseDataBuilder::new()
+			.content("✅ RSS feed functionality has been enabled.")
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-disable", desc = "Disable RSS feed functionality")]
+pub struct RssDisableCommand;
+
+impl RssDisableCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		ctx.config_manager().set_rss_enabled(false).await?;
+
+		let client = client.interaction(interaction.application_id);
+		let data = InteractionResponseDataBuilder::new()
+			.content("✅ RSS feed functionality has been disabled.")
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-add-feed", desc = "Add an RSS feed")]
+pub struct RssAddFeedCommand {
+	#[command(desc = "Name for the RSS feed")]
+	pub name: String,
+	#[command(desc = "RSS feed URL")]
+	pub url: String,
+}
+
+impl RssAddFeedCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		let success = ctx.config_manager().add_rss_feed(self.name.clone(), self.url.clone()).await?;
+
+		let client = client.interaction(interaction.application_id);
+		let content = if success {
+			format!("✅ RSS feed '{}' has been added successfully.", self.name)
+		} else {
+			format!("❌ RSS feed '{}' already exists or could not be added.", self.name)
+		};
+		
+		let data = InteractionResponseDataBuilder::new()
+			.content(content)
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-remove-feed", desc = "Remove an RSS feed")]
+pub struct RssRemoveFeedCommand {
+	#[command(desc = "Name of the RSS feed to remove")]
+	pub name: String,
+}
+
+impl RssRemoveFeedCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		let success = ctx.config_manager().remove_rss_feed(&self.name).await?;
+
+		let client = client.interaction(interaction.application_id);
+		let content = if success {
+			format!("✅ RSS feed '{}' has been removed.", self.name)
+		} else {
+			format!("❌ RSS feed '{}' not found.", self.name)
+		};
+		
+		let data = InteractionResponseDataBuilder::new()
+			.content(content)
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-list-feeds", desc = "List all configured RSS feeds")]
+pub struct RssListFeedsCommand;
+
+impl RssListFeedsCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		let rss_config = ctx.config_manager().get_rss_config().await?;
+
+		let client = client.interaction(interaction.application_id);
+		
+		let content = if rss_config.feeds.is_empty() {
+			"📭 No RSS feeds configured.".to_string()
+		} else {
+			let mut feed_list = format!("📰 **RSS Feeds ({})**\n", rss_config.feeds.len());
+			feed_list.push_str(&format!("🔧 RSS Enabled: {}\n", if rss_config.enabled { "✅" } else { "❌" }));
+			feed_list.push_str(&format!("⏱️ Fetch Interval: {}h {}m\n\n", rss_config.fetch_interval.hours, rss_config.fetch_interval.minutes));
+			
+			for (i, feed) in rss_config.feeds.iter().enumerate() {
+				let status = if feed.enabled { "✅" } else { "❌" };
+				let last_fetch = if let Some(last) = &feed.last_fetched {
+					format!("(Last: {})", last.format("%m/%d %H:%M"))
+				} else {
+					"(Never)".to_string()
+				};
+				feed_list.push_str(&format!("{}. **{}** {} {}\n   📡 {}\n", 
+					i + 1, feed.name, status, last_fetch, feed.url));
+			}
+			feed_list
+		};
+		
+		let data = InteractionResponseDataBuilder::new()
+			.content(content)
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-set-interval", desc = "Set RSS fetch interval")]
+pub struct RssSetIntervalCommand {
+	#[command(desc = "Hours between fetches")]
+	pub hours: i64,
+	#[command(desc = "Additional minutes between fetches")]
+	pub minutes: Option<i64>,
+}
+
+impl RssSetIntervalCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		let minutes = self.minutes.unwrap_or(0).max(0) as u64;
+		let hours = self.hours.max(0) as u64;
+
+		if hours == 0 && minutes == 0 {
+			let client = client.interaction(interaction.application_id);
+			let data = InteractionResponseDataBuilder::new()
+				.content("❌ Interval must be at least 1 minute.")
+				.flags(MessageFlags::EPHEMERAL)
+				.build();
+			let response = InteractionResponse {
+				kind: InteractionResponseType::ChannelMessageWithSource,
+				data: Some(data)
+			};
+			client.create_response(interaction.id, &interaction.token, &response).await?;
+			return Ok(());
+		}
+
+		ctx.config_manager().set_rss_fetch_interval(hours, minutes).await?;
+
+		let client = client.interaction(interaction.application_id);
+		let data = InteractionResponseDataBuilder::new()
+			.content(format!("✅ RSS fetch interval set to {}h {}m.", hours, minutes))
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-set-channel", desc = "Set RSS notification channel")]
+pub struct RssSetChannelCommand {
+	#[command(desc = "Channel ID for RSS notifications (leave empty to disable)")]
+	pub channel_id: Option<String>,
+}
+
+impl RssSetChannelCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		let channel_id = if let Some(ref id_str) = self.channel_id {
+			match id_str.parse::<u64>() {
+				Ok(id) => Some(id),
+				Err(_) => {
+					let client = client.interaction(interaction.application_id);
+					let data = InteractionResponseDataBuilder::new()
+						.content("❌ Invalid channel ID. Please provide a valid Discord channel ID.")
+						.flags(MessageFlags::EPHEMERAL)
+						.build();
+					let response = InteractionResponse {
+						kind: InteractionResponseType::ChannelMessageWithSource,
+						data: Some(data)
+					};
+					client.create_response(interaction.id, &interaction.token, &response).await?;
+					return Ok(());
+				}
+			}
+		} else {
+			None
+		};
+
+		ctx.config_manager().set_rss_notification_channel(channel_id).await?;
+
+		let client = client.interaction(interaction.application_id);
+		let content = if let Some(id) = channel_id {
+			format!("✅ RSS notification channel set to <#{}>.", id)
+		} else {
+			"✅ RSS notifications disabled.".to_string()
+		};
+		
+		let data = InteractionResponseDataBuilder::new()
+			.content(content)
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-enable-feed", desc = "Enable a specific RSS feed")]
+pub struct RssEnableFeedCommand {
+	#[command(desc = "Name of the RSS feed to enable")]
+	pub name: String,
+}
+
+impl RssEnableFeedCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		let success = ctx.config_manager().set_rss_feed_enabled(&self.name, true).await?;
+
+		let client = client.interaction(interaction.application_id);
+		let content = if success {
+			format!("✅ RSS feed '{}' has been enabled.", self.name)
+		} else {
+			format!("❌ RSS feed '{}' not found.", self.name)
+		};
+		
+		let data = InteractionResponseDataBuilder::new()
+			.content(content)
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
+#[derive(CommandModel, CreateCommand, Debug)]
+#[command(name = "rss-disable-feed", desc = "Disable a specific RSS feed")]
+pub struct RssDisableFeedCommand {
+	#[command(desc = "Name of the RSS feed to disable")]
+	pub name: String,
+}
+
+impl RssDisableFeedCommand {
+	pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<Context>) -> Result<()> {
+		let success = ctx.config_manager().set_rss_feed_enabled(&self.name, false).await?;
+
+		let client = client.interaction(interaction.application_id);
+		let content = if success {
+			format!("✅ RSS feed '{}' has been disabled.", self.name)
+		} else {
+			format!("❌ RSS feed '{}' not found.", self.name)
+		};
+		
+		let data = InteractionResponseDataBuilder::new()
+			.content(content)
+			.flags(MessageFlags::EPHEMERAL)
+			.build();
+		let response = InteractionResponse {
+			kind: InteractionResponseType::ChannelMessageWithSource,
+			data: Some(data)
+		};
+		client.create_response(interaction.id, &interaction.token, &response).await?;
+		Ok(())
+	}
+}
+
 // Add Default implementations
 impl Default for GlobalConfig {
 	fn default() -> Self {
@@ -399,6 +714,7 @@ impl Default for GlobalConfig {
 			enabled_commands: vec!["config".to_string(), "dev".to_string(), "fun".to_string(), "util".to_string()],
 			disabled_commands: vec![],
 			rich_presence: Default::default(),
+			rss_config: Default::default(),
 		}
 	}
 }
