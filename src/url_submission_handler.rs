@@ -170,41 +170,34 @@ fn extract_urls(ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> 
 	Some(found_urls)
 }
 
+/// Enhanced wiki URL fetcher that replaces the old implementation
+/// with proper error handling, multi-source support, and advanced parsing
 pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
-	let request = reqwest::get("https://api.fmhy.net/single-page").await.unwrap().text()
-	                                                              .await.unwrap();
-	let parser = pulldown_cmark::Parser::new(&request);
-	let mut url = String::new();
-	let mut url_text = String::new();
-	let mut in_link = false;
-	let mut urls_vec: Vec<DbEntry> = Vec::new();
-
-	for event in parser {
-		match event {
-			Event::Start(Tag::Link { dest_url, .. }) => {
-				url = dest_url.to_string();
-				url_text.clear();
-				in_link = true;
-			}
-			Event::End(TagEnd::Link) => {
-				if in_link {
-					in_link = false;
-					let wiki_url = clean_url(&url).to_string();
-					let name = url_text.clone();
-					let wiki_db_entry = DbEntry::new().with_url(wiki_url).with_name(name);
-					urls_vec.push(wiki_db_entry);
+	use crate::wiki_fetcher;
+	use tracing::{info, warn};
+	
+	// Use the new enhanced wiki fetcher module
+	match wiki_fetcher::fetch_wiki_urls(ctx).await {
+		Ok(result) => {
+			info!(
+				"Wiki URL fetch completed successfully in {:?}: {} URLs parsed, {} URLs stored",
+				result.duration,
+				result.urls_parsed,
+				result.urls_stored
+			);
+			
+			// Log any warnings from the fetch operation
+			if !result.warnings.is_empty() {
+				for warning in &result.warnings {
+					warn!("Wiki fetch warning: {}", warning);
 				}
 			}
-			#[allow(unused)]
-			Event::Text(text) if in_link => {
-				url_text.push_str(&text);
-				continue;
-			}
-			_ => {}
 		}
-	};
-	if let Err(e) = insert_wiki_urls(ctx, urls_vec).await {
-		error!("Error while inserting wiki urls to database: {e}");
+		Err(e) => {
+			error!("Enhanced wiki URL fetch failed: {}", e);
+			// Log the specific error for debugging but don't crash the bot
+			warn!("Wiki URL fetching will be retried on the next scheduled run");
+		}
 	}
 }
 
