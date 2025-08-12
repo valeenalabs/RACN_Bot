@@ -1,13 +1,15 @@
 {
   "permissions": {
     "allow": [
-      "Bash(cargo check)",
-      "Bash(jj --help)",
-      "Bash(jj log:*)",
-      "Bash(jj status)",
-      "Bash(berg issue list)",
-      "Bash(curl -s \"https://codeberg.org/api/v1/repos/Valeena/fmby/milestones\")"
+      "mcp__jetbrains__list_directory_tree",
+      "mcp__jetbrains__get_file_text_by_path",
+      "mcp__jetbrains__get_project_problems",
+      "mcp__jetbrains__search_in_files_by_text",
+      "mcp__jetbrains__execute_terminal_command",
+      "mcp__jetbrains__create_new_file",
+      "mcp__jetbrains__replace_text_in_file"
     ],
-    "deny": []
+    "deny": [],
+    "ask": []
   }
 }

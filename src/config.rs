@@ -2,6 +2,8 @@ use once_cell::sync::Lazy;
 use serde::Deserialize;
 use strum::{AsRefStr, Display, EnumProperty};
 use twilight_model::channel::message::component::{Button as TwilightButton, ButtonStyle, Component};
+use twilight_model::guild::PartialMember;
+use twilight_model::user::User;
 use crate::db_operations::DbEntry;
 use crate::constants::*;
 
@@ -73,20 +75,6 @@ pub enum ChannelType {
 	#[default]
 	None,
 }
-
-#[derive(Default)]
-pub enum RoleLevel {
-	#[default]
-	None,
-	Privateer,
-	Pirate,
-	FirstMate,
-	ChatMod,
-	Celestial,
-	Captain,
-	Dev
-}
-
 
 
 impl UrlCategory {
@@ -216,6 +204,10 @@ impl UrlFormatter for [DbEntry] {
 	fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
 		self.to_vec().format_for_embed(category)
 	}
+}
+
+pub fn restart() {
+	todo!()
 }
 
 

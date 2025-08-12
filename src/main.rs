@@ -8,7 +8,8 @@ mod context;
 mod config;
 mod commands;
 mod error;
-mod command_context;
+mod drama;
+mod config_manager;
 // Add the new error module
 
 use crate::{
@@ -24,6 +25,8 @@ use twilight_http::Client as HttpClient;
 use reqwest::Client as ReqwestClient;
 use sqlx::PgPool;
 use tokio::task::JoinSet;
+use twilight_interactions::command::CreateCommand;
+use crate::commands::FmbyCommand;
 use crate::event_handler::{handle_interaction_create, handle_message_delete, handle_message_update, handle_thread_create, handle_thread_delete, handle_thread_update};
 
 #[tokio::main]
@@ -58,11 +61,25 @@ async fn main() -> FmbyResult<()> {
 
 	let current_app = http.current_user_application().await?.model().await?;
 
-	let interaction = http.interaction(current_app.id);
+	let interaction_client = http.interaction(current_app.id);
 
 	// CREATE COMMANDS
+	let commands = [FmbyCommand::create_command().into()];
+
+	if let Err(error) = interaction_client.set_global_commands(&commands).await {
+		tracing::error!(?error, "failed to register commands")
+	}
 
 	let fmby_db = Arc::new(PgPool::connect(&database_location).await?);
+
+	// Initialize configuration system
+	let config_manager = crate::config_manager::ConfigManager::new(fmby_db.clone());
+	if let Err(error) = config_manager.initialize_tables().await {
+		tracing::error!(?error, "failed to initialize config tables");
+		return Err(FmbyError::Database(error.downcast().unwrap_or_else(|e|
+			sqlx::Error::Protocol(format!("Config initialization failed: {}", e)))));
+	}
+	tracing::info!("Configuration system initialized");
 
 	let rqc = ReqwestClient::new();
 
@@ -123,8 +140,7 @@ async fn runner(mut shard: Shard, ctx: Arc<Context>) {
 					Event::ThreadUpdate(thread) => { handle_thread_update(ctx, thread).await }
 					Event::ThreadDelete(thread) => { handle_thread_delete(ctx, thread).await }
 					Event::InteractionCreate(interaction) => {
-						handle_interaction_create(ctx,
-						                          interaction).await
+						handle_interaction_create(ctx, interaction.0).await
 					}
 					_ => {}
 				}

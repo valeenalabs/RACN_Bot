@@ -4,16 +4,19 @@ use crate::context::{Context, PREFIX};
 use crate::message_data::{Builder, MessageDataBuilder};
 use crate::url_submission_handler::{handle_new_submission};
 use std::sync::Arc;
-use anyhow::bail;
-use twilight_model::application::interaction::{Interaction, InteractionData, InteractionType};
-use twilight_model::application::interaction::application_command::CommandData;
+use twilight_http::Client;
+use twilight_model::{
+	application::interaction::{
+		application_command::CommandData, Interaction, InteractionData
+	},
+	gateway::payload::incoming::{MessageCreate, MessageDelete, MessageUpdate, ThreadCreate, ThreadDelete, ThreadUpdate},
+	http::interaction::{InteractionResponse, InteractionResponseType},
+	channel::message::MessageFlags,
+	application::interaction::InteractionType
+};
 use twilight_model::application::interaction::message_component::MessageComponentInteractionData;
-use twilight_model::gateway::payload::incoming::{InteractionCreate, MessageCreate, MessageDelete, MessageUpdate, ThreadCreate, ThreadDelete, ThreadUpdate};
-use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
-use twilight_model::channel::message::MessageFlags;
-use twilight_util::builder::InteractionResponseDataBuilder;
-pub(crate) type EventHandlerResult<T> = anyhow::Result<T, anyhow::Error>;
-
+use crate::commands::FmbyCommand;
+use twilight_interactions::command::CommandModel;
 
 pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>){
 	tracing::debug!("MessageCreate event received: channel={}, user={} ({}), guild={:?}, content_len={}",
@@ -118,7 +121,7 @@ pub async fn handle_thread_update(ctx: Arc<Context>, thread: Box<ThreadUpdate>) 
 
 pub async fn handle_thread_delete(ctx: Arc<Context>, thread: ThreadDelete) {}
 
-pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Box<InteractionCreate>) {
+pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Interaction) {
 	match interaction.kind {
 		InteractionType::ApplicationCommand => {
 			let data = match mem::take(&mut interaction.data) {
@@ -128,6 +131,10 @@ pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Box<I
 					return;
 				}
 			};
+
+			if let Err(error) = handle_command(interaction, data, &ctx.http, ctx.clone()).await {
+				tracing::error!(?error, "error while handling command");
+			}
 
 		},
 		InteractionType::MessageComponent => {
@@ -146,6 +153,18 @@ pub async fn handle_interaction_create(ctx: Arc<Context>, mut interaction: Box<I
 		_ => {
 			tracing::debug!("ignoring interaction type: {:?}", interaction.kind);
 		}
+	}
+}
+
+async fn handle_command(interaction: Interaction, data: CommandData, client: &Client, ctx: Arc<Context>) ->
+                                                                                      anyhow::Result<()> {
+	match &*data.name {
+		"fmby" => {
+			// Parse the command from interaction data
+			let command = FmbyCommand::from_interaction(data.into())?;
+			command.run(interaction, client, ctx).await
+		},
+		name => anyhow::bail!("unknown command: {}", name)
 	}
 }
 
@@ -179,8 +198,8 @@ impl ButtonHandler {
 			.create_response(
 				interaction.id,
 				&interaction.token,
-				&twilight_model::http::interaction::InteractionResponse {
-					kind: twilight_model::http::interaction::InteractionResponseType::DeferredUpdateMessage,
+				&InteractionResponse {
+					kind: InteractionResponseType::DeferredUpdateMessage,
 					data: None,
 				},
 			)
@@ -207,8 +226,8 @@ impl ButtonHandler {
 			.create_response(
 				interaction.id,
 				&interaction.token,
-				&twilight_model::http::interaction::InteractionResponse {
-					kind: twilight_model::http::interaction::InteractionResponseType::DeferredUpdateMessage,
+				&InteractionResponse {
+					kind: InteractionResponseType::DeferredUpdateMessage,
 					data: None,
 				},
 			)
@@ -240,11 +259,11 @@ impl ButtonHandler {
 					.create_response(
 						interaction.id,
 						&interaction.token,
-						&twilight_model::http::interaction::InteractionResponse {
-							kind: twilight_model::http::interaction::InteractionResponseType::ChannelMessageWithSource,
+						&InteractionResponse {
+							kind: InteractionResponseType::ChannelMessageWithSource,
 							data: Some(twilight_model::http::interaction::InteractionResponseData {
 								content: Some(response_content),
-								flags: Some(twilight_model::channel::message::MessageFlags::EPHEMERAL),
+								flags: Some(MessageFlags::EPHEMERAL),
 								..Default::default()
 							}),
 						},
@@ -256,11 +275,11 @@ impl ButtonHandler {
 					.create_response(
 						interaction.id,
 						&interaction.token,
-						&twilight_model::http::interaction::InteractionResponse {
-							kind: twilight_model::http::interaction::InteractionResponseType::ChannelMessageWithSource,
+						&InteractionResponse {
+							kind: InteractionResponseType::ChannelMessageWithSource,
 							data: Some(twilight_model::http::interaction::InteractionResponseData {
 								content: Some("No valid URLs found or data has expired.".to_string()),
-								flags: Some(twilight_model::channel::message::MessageFlags::EPHEMERAL),
+								flags: Some(MessageFlags::EPHEMERAL),
 								..Default::default()
 							}),
 						},
