@@ -1,47 +1,41 @@
-use sqlx::PgPool;
+use sqlx::{PgPool, Row};
 use anyhow::Result;
+pub use crate::config::UrlCategory;
 
-#[derive(Debug, Clone)]
-pub enum UrlCategory {
-    Wiki,
-    Removed,
-    Queue,
-    Unknown,
-}
-
-pub struct UrlChecker {
+/// Simple URL database operations
+pub struct Database {
     pool: PgPool,
 }
 
-impl UrlChecker {
+impl Database {
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }
 
-    // Simplified single query approach based on reference codebase optimization
+    /// Check what category a URL belongs to across all tables
     pub async fn check_url_category(&self, url: &str) -> Result<UrlCategory> {
-        let result = sqlx::query!(
+        let result = sqlx::query(
             r#"
-            SELECT 'wiki' as category, url FROM wiki_urls WHERE url = $1
+            SELECT 'wiki' as category FROM wiki_urls WHERE url = $1
             UNION ALL  
-            SELECT 'removed' as category, url FROM removed_urls WHERE url = $1
+            SELECT 'removed' as category FROM removed_urls WHERE url = $1
             UNION ALL
-            SELECT 'queue' as category, url FROM queue_urls WHERE url = $1
+            SELECT 'queue' as category FROM queue_urls WHERE url = $1
             LIMIT 1
-            "#,
-            url
+            "#
         )
+        .bind(url)
         .fetch_optional(&self.pool)
         .await?;
 
         match result {
-            Some(row) => match row.category.as_str() {
+            Some(row) => match row.get::<String, _>("category").as_str() {
                 "wiki" => Ok(UrlCategory::Wiki),
                 "removed" => Ok(UrlCategory::Removed),
                 "queue" => Ok(UrlCategory::Queue),
-                _ => Ok(UrlCategory::Unknown),
+                _ => Ok(UrlCategory::None),
             },
-            None => Ok(UrlCategory::Unknown),
+            None => Ok(UrlCategory::None),
         }
     }
 }

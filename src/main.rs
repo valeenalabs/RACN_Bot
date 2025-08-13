@@ -17,11 +17,11 @@ use twilight_model::{
 };
 
 mod url;
-mod db_operations;
 mod config;
 mod constants;
 mod commands;
 mod util;
+mod database;
 
 pub struct Context {
 	pub http: Arc<HttpClient>,
@@ -61,6 +61,8 @@ async fn main() -> Result<()> {
 
 	info!("Bot starting...");
 
+	tokio::spawn(startup_tasks(Arc::clone(&ctx)));
+
 	// Start gateway connection
 	let intents = Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
 	let mut shard = Shard::new(ShardId::ONE, discord_token, intents);
@@ -99,4 +101,8 @@ async fn handle_event(event: Event, ctx: Arc<Context>) -> Result<(),Error> {
 	}
 
 	Ok(())
+}
+
+async fn startup_tasks(ctx: Arc<Context>) -> Result<()> {
+
 }

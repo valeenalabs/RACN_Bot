@@ -9,7 +9,7 @@ use twilight_model::{
 		}
 	}
 };
-use crate::commands::{send_response, CommandRunner};
+use crate::commands::{send_response, CommandHandler, CommandRunner};
 
 #[derive(CommandModel, CreateCommand, Debug)]
 #[command(name = "fun", desc = "Fun commands")]
@@ -23,15 +23,16 @@ pub enum EntertainmentCommand {
 	WordCloud(WordCloudCommand),
 }
 
-impl EntertainmentCommand {
-	pub async fn handle(interaction: Interaction, data: CommandData, client: &Client) -> Result<()> {
+impl CommandHandler for  EntertainmentCommand {
+	 async fn handle(interaction: Interaction, data: CommandData, client: Client) -> Result<
+		 ()> {
 		let command = Self::from_interaction(data.into()).context("failed to \
 		parse command data")?;
 
 		match command {
-			Self::Drama(command) => command.run(interaction, client).await,
-			Self::Comic(command) => command.run(interaction, client).await,
-			Self::WordCloud(command) => command.run(interaction, client).await,
+			Self::Drama(command) => command.run(interaction, &client).await,
+			Self::Comic(command) => command.run(interaction, &client).await,
+			Self::WordCloud(command) => command.run(interaction, &client).await,
 		}
 	}
 }

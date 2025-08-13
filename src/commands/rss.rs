@@ -13,6 +13,7 @@ use crate::commands::{send_response, CommandHandler, CommandRunner};
 
 #[derive(CommandModel, CreateCommand, Debug)]
 #[command(name = "rss", desc = "RSS commands")]
+#[allow(dead_code)]
 pub enum RssCommand {
 	#[command(name = "add")]
 	Add(AddFeedCommand),
@@ -25,8 +26,8 @@ impl CommandHandler for RssCommand {
         let command = Self::from_interaction(data.into()).context("failed to parse command data")?;
 
 		match command {
-			Self::Add(command) => command.run(interaction, client).await,
-			Self::Remove(command) => command.run(interaction, client).await,
+			Self::Add(command) => command.run(interaction, &client).await,
+			Self::Remove(command) => command.run(interaction, &client).await,
 		}
     }
 }

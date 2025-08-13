@@ -11,9 +11,9 @@ use twilight_model::{
 	id::Id,
 };
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
-use crate::config::{UrlCategory, UI_CONFIG, delete_all_button, get_valid_links_button, UrlFormatter};
+use crate::config::{UI_CONFIG, delete_all_button, get_valid_links_button, UrlFormatter};
+use crate::database::UrlCategory;
 use crate::Context;
-use crate::db_operations::{find_url_entry, insert, insert_wiki_urls, DbEntry};
 // Temporary simple implementations until proper modules are added
 fn clean_url(url: &str) -> &str {
     url.trim()
@@ -42,17 +42,16 @@ pub async fn extract_and_check_urls(ctx: Arc<Context>, content: &str) -> Vec<(St
 	};
 
 	let mut results = Vec::new();
+	let database = crate::database::Database::new((*ctx.db_pool).clone());
 	
 	for url in urls {
-		match find_url_entry(&ctx, &url).await {
-			Ok(Some((category, _))) => {
+		match database.check_url_category(&url).await {
+			Ok(category) => {
 				results.push((url, category));
-			}
-			Ok(None) => {
-				results.push((url, UrlCategory::None)); // Unknown/new URL
 			}
 			Err(e) => {
 				error!("Database error checking URL {}: {}", url, e);
+				results.push((url, UrlCategory::None)); // Fallback to unknown
 			}
 		}
 	}
@@ -64,8 +63,8 @@ pub async fn extract_and_check_urls(ctx: Arc<Context>, content: &str) -> Vec<(St
 pub async fn reply(
 	ctx: Arc<Context>,
 	channel_id: u64,
-	queue_entries: &[DbEntry],
-	removed_entries: &[DbEntry],
+	queue_urls: &[String],
+	removed_urls: &[String],
 	wiki_urls: &[String],
 ) -> Result<(), Box<dyn std::error::Error>> {
 
@@ -81,21 +80,21 @@ pub async fn reply(
 	}
 
 	// Add queue field if we have queue entries
-	if let Some(formatted) = queue_entries.format_for_embed(&UrlCategory::Queue) {
+	if let Some(formatted) = queue_urls.format_for_embed(&UrlCategory::Queue) {
 		let field = EmbedFieldBuilder::new(UrlCategory::Queue.field_title(), formatted)
 			.build();
 		embed = embed.field(field);
 	}
 
 	// Add removed field if we have removed entries
-	if let Some(formatted) = removed_entries.format_for_embed(&UrlCategory::Removed) {
+	if let Some(formatted) = removed_urls.format_for_embed(&UrlCategory::Removed) {
 		let field = EmbedFieldBuilder::new(UrlCategory::Removed.field_title(), formatted)
 			.build();
 		embed = embed.field(field);
 	}
 
 	// Buttons
-	let has_valid_urls = !queue_entries.is_empty();
+	let has_valid_urls = !queue_urls.is_empty();
 	let mut components = vec![delete_all_button()];
 	if has_valid_urls {
 		components.push(get_valid_links_button());
@@ -143,14 +142,26 @@ fn extract_urls(ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> 
 	Some(found_urls)
 }
 
-pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
-	let request = reqwest::get("https://api.fmhy.net/single-page").await.unwrap().text()
-	                                                              .await.unwrap();
+pub async fn fetch_wiki_urls(_ctx: Arc<Context>) -> Vec<(String, String)> {
+	let request = match reqwest::get("https://api.fmhy.net/single-page").await {
+		Ok(response) => match response.text().await {
+			Ok(text) => text,
+			Err(e) => {
+				error!("Failed to get text from FMHY API: {}", e);
+				return Vec::new();
+			}
+		},
+		Err(e) => {
+			error!("Failed to fetch from FMHY API: {}", e);
+			return Vec::new();
+		}
+	};
+	
 	let parser = pulldown_cmark::Parser::new(&request);
 	let mut url = String::new();
 	let mut url_text = String::new();
 	let mut in_link = false;
-	let mut urls_vec: Vec<DbEntry> = Vec::new();
+	let mut urls_vec: Vec<(String, String)> = Vec::new();
 
 	for event in parser {
 		match event {
@@ -164,19 +175,15 @@ pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
 					in_link = false;
 					let wiki_url = clean_url(&url).to_string();
 					let name = url_text.clone();
-					let wiki_db_entry = DbEntry::new().with_url(wiki_url).with_name(name);
-					urls_vec.push(wiki_db_entry);
+					urls_vec.push((wiki_url, name));
 				}
 			}
-			#[allow(unused)]
 			Event::Text(text) if in_link => {
 				url_text.push_str(&text);
-				continue;
 			}
 			_ => {}
 		}
-	};
-	if let Err(e) = insert_wiki_urls(ctx, urls_vec).await {
-		error!("Error while inserting wiki urls to database: {e}");
 	}
+	
+	urls_vec
 }

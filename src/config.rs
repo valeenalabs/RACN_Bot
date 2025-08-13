@@ -2,7 +2,6 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 use strum::{AsRefStr, Display, EnumProperty};
 use twilight_model::channel::message::component::{Button as TwilightButton, ButtonStyle, Component};
-use crate::db_operations::DbEntry;
 use crate::constants::*;
 
 pub(crate) static UI_CONFIG: LazyLock<UiConfig> = LazyLock::new(|| {
@@ -87,8 +86,6 @@ pub enum RoleLevel {
 	Dev
 }
 
-
-
 impl UrlCategory {
 	pub fn data(&self) -> &UrlCategoryData {
 		match self {
@@ -152,11 +149,11 @@ pub fn get_valid_links_button() -> Component {
 }
 
 pub trait UrlFormatter {
-	fn format_for_embed(&self, category: &UrlCategory) -> Option<String>;
+	fn format_for_embed(&self, _category: &UrlCategory) -> Option<String>;
 }
 
 impl UrlFormatter for Vec<String> {
-	fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
+	fn format_for_embed(&self, _category: &UrlCategory) -> Option<String> {
 		if self.is_empty() {
 			return None
 		}
@@ -164,7 +161,6 @@ impl UrlFormatter for Vec<String> {
 		         .map(|url| format!("• {url}"))
 		         .collect::<Vec<_>>()
 		         .join("\n"))
-
 	}
 }
 
@@ -173,49 +169,3 @@ impl UrlFormatter for [String] {
 		self.to_vec().format_for_embed(category)
 	}
 }
-
-impl UrlFormatter for Vec<DbEntry> {
-	fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
-		if self.is_empty() {
-			return None;
-		}
-
-		if category.needs_discord_link() {
-			Some(self.iter()
-			         .filter_map(|entry| {
-				         match (entry.guild_id, entry.channel_id, entry.message_id) {
-					         (Some(guild_id), Some(channel_id), Some(message_id)) => {
-						         Some(format!(
-							         "• {} - https://discord.com/channels/{}/{}/{}",
-							         entry.url, // url is String, not Option<String>
-							         guild_id,
-							         channel_id,
-							         message_id
-						         ))
-					         }
-					         _ => None
-				         }
-			         })
-			         .collect::<Vec<String>>()
-			         .join("\n"))
-		} else {
-			Some(self.iter()
-			         .map(|entry| format!("• {}", entry.url)) // No need for filter_map
-			         .collect::<Vec<String>>()
-			         .join("\n"))
-		}
-	}
-}
-
-
-
-
-
-
-impl UrlFormatter for [DbEntry] {
-	fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
-		self.to_vec().format_for_embed(category)
-	}
-}
-
-
