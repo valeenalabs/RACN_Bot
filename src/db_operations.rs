@@ -1,5 +1,5 @@
 /// Database operations for URL management.
-/// 
+///
 /// This module provides functions for interacting with the PostgreSQL database
 /// that stores URLs in different categories (wiki, queue, removed). It includes
 /// operations for searching, inserting, and deleting URL entries.
@@ -7,10 +7,7 @@ use std::option::Option;
 use sqlx::{Error as SqlxError, Execute, QueryBuilder, Row};
 use std::sync::Arc;
 use strum::EnumProperty;
-use crate::{
-	config::{UrlCategory},
-	context::Context,
-};
+use crate::{config::UrlCategory, Context};
 use thiserror::Error;
 
 /// Type alias for database operation results that don't return data
@@ -44,7 +41,7 @@ pub enum DbOperationError {
 }
 
 /// Represents a URL entry that can be stored in the database.
-/// 
+///
 /// This struct contains all the metadata associated with a URL submission,
 /// including Discord context (channel, user, message) and optional descriptive information.
 #[derive(Debug, Clone, Default)]
@@ -100,25 +97,25 @@ impl DbEntry {
 }
 
 /// Searches for a URL across all database tables to determine its status.
-/// 
+///
 /// This function checks whether a given URL exists in any of the three main database tables:
 /// wiki_urls, removed_urls, and queue_urls. It returns both the category where the URL
 /// was found and the associated database entry with metadata.
-/// 
+///
 /// # Arguments
 /// * `ctx` - The bot context containing the database connection pool
 /// * `url` - The URL string to search for (should be cleaned/normalized)
-/// 
+///
 /// # Returns
 /// * `Ok(Some((category, entry)))` - URL found, with its category and full database entry
 /// * `Ok(None)` - URL not found in any table (new URL)
 /// * `Err(DbOperationError)` - Database connection or query error
-/// 
+///
 /// # Search Order
 /// 1. **wiki_urls** - URLs already accepted into the FMHY wiki
-/// 2. **removed_urls** - URLs that have been rejected/removed 
+/// 2. **removed_urls** - URLs that have been rejected/removed
 /// 3. **queue_urls** - URLs pending review in submission queues
-/// 
+///
 /// # Example
 /// ```rust,no_run
 /// match find_url_entry(&ctx, "example.com").await {
@@ -140,85 +137,45 @@ pub async fn find_url_entry(
 	ctx: &Arc<Context>,
 	url: &str,
 ) -> DbLookupResult {
-	/*  #######################
-		### wiki_urls Table ###
-		#######################
-	*/
-	if let Some(row) = sqlx::query("SELECT url FROM wiki_urls WHERE url = $1")
-		.bind(url)
-		.fetch_optional(&*ctx.db_pool)
-		.await?
-	{
-		// Create DbEntry with the URL from database (no need to parse as it's already a String)
-		let db_entry = DbEntry::new().with_url(url.to_string());
-		return Ok(Some((UrlCategory::Wiki, db_entry)));
-	}
-
-	/*  ##########################
-		### removed_urls Table ###
-		##########################
-	*/
-	if let Some(row) = sqlx::query(
-		"SELECT url, channel_id, user_id, message_id, guild_id FROM removed_urls WHERE url = $1"
+	// Optimized single UNION query instead of 3 separate queries
+	// Based on CLAUDE.md performance recommendation
+	let result = sqlx::query(
+		r#"
+		SELECT 'wiki' as category, url, NULL::bigint as channel_id, NULL::bigint as user_id, NULL::bigint as message_id, NULL::bigint as guild_id FROM wiki_urls WHERE url = $1
+		UNION ALL  
+		SELECT 'removed' as category, url, channel_id, user_id, message_id, guild_id FROM removed_urls WHERE url = $1
+		UNION ALL
+		SELECT 'queue' as category, url, channel_id, user_id, message_id, guild_id FROM queue_urls WHERE url = $1
+		LIMIT 1
+		"#
 	)
-		.bind(url)
-		.fetch_optional(&*ctx.db_pool)
-		.await?
-	{
+	.bind(url)
+	.fetch_optional(&*ctx.db_pool)
+	.await?;
 
-		// Get the values from the database query
-		let url: Option<String> = row.get("url");
+	if let Some(row) = result {
+		let category: String = row.get("category");
+		let category = match category.as_str() {
+			"wiki" => UrlCategory::Wiki,
+			"removed" => UrlCategory::Removed,
+			"queue" => UrlCategory::Queue,
+			_ => return Ok(None),
+		};
+
+		let url: String = row.get("url");
+		let mut db_entry = DbEntry::new().with_url(url);
+		
 		let channel_id: Option<i64> = row.get("channel_id");
 		let user_id: Option<i64> = row.get("user_id");
 		let message_id: Option<i64> = row.get("message_id");
 		let guild_id: Option<i64> = row.get("guild_id");
-
-		let mut db_entry = DbEntry::new();
-		if let Some(url) = url {
-			db_entry.url = url;
-		}
-
-		// Create a new DbEntry object
+		
 		db_entry.channel_id = channel_id.map(|id| id as u64);
 		db_entry.user_id = user_id.map(|id| id as u64);
 		db_entry.message_id = message_id.map(|id| id as u64);
 		db_entry.guild_id = guild_id.map(|id| id as u64);
 
-		// Return the tuple
-		return Ok(Some((UrlCategory::Removed, db_entry)));
-	}
-
-	/*  ########################
-		### queue_urls Table ###
-		########################
-	*/
-	if let Some(row) = sqlx::query(
-		"SELECT url, channel_id, user_id, message_id, guild_id FROM queue_urls WHERE url = $1"
-	)
-		.bind(url)
-		.fetch_optional(&*ctx.db_pool)
-		.await?
-	{
-		// Get the values from the database query
-		let url: Option<String> = row.get("url");
-		let channel_id: Option<i64> = row.get("channel_id");
-		let user_id: Option<i64> = row.get("user_id");
-		let message_id: Option<i64> = row.get("message_id");
-		let guild_id: Option<i64> = row.get("guild_id");
-
-		let mut db_entry = DbEntry::new();
-		if let Some(url) = url {
-			db_entry.url = url;
-		}
-
-		// Create a new DbEntry object
-		db_entry.channel_id = channel_id.map(|id| id as u64);
-		db_entry.user_id = user_id.map(|id| id as u64);
-		db_entry.message_id = message_id.map(|id| id as u64);
-		db_entry.guild_id = guild_id.map(|id| id as u64);
-
-		return Ok(Some((UrlCategory
-		                ::Queue, db_entry)));
+		return Ok(Some((category, db_entry)));
 	}
 
 	Ok(None)
@@ -237,10 +194,10 @@ DbOperationResult {
 
 	// Validate all entries have required fields before proceeding
 	for entry in &db_entries {
-		if entry.message_id.is_none() || entry.channel_id.is_none() || 
-		   entry.guild_id.is_none() || entry.user_id.is_none() {
-			return Err(DbOperationError::OperationFailed { 
-				operation: "Insert failed: missing required fields (message_id, channel_id, guild_id, or user_id)".to_string() 
+		if entry.message_id.is_none() || entry.channel_id.is_none() ||
+			entry.guild_id.is_none() || entry.user_id.is_none() {
+			return Err(DbOperationError::OperationFailed {
+				operation: "Insert failed: missing required fields (message_id, channel_id, guild_id, or user_id)".to_string()
 			});
 		}
 	}

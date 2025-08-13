@@ -12,10 +12,12 @@ use twilight_model::{
 };
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
 use crate::config::{UrlCategory, UI_CONFIG, delete_all_button, get_valid_links_button, UrlFormatter};
-use crate::context::Context;
+use crate::Context;
 use crate::db_operations::{find_url_entry, insert, insert_wiki_urls, DbEntry};
-use crate::message_data::MessageData;
-use crate::util::clean_url;
+// Temporary simple implementations until proper modules are added
+fn clean_url(url: &str) -> &str {
+    url.trim()
+}
 
 pub type CategorizedUrls = HashMap<UrlCategory, Box<dyn UrlFormatter + Send + Sync>>;
 
@@ -33,58 +35,29 @@ pub type CategorizedUrls = HashMap<UrlCategory, Box<dyn UrlFormatter + Send + Sy
 /// ```
 ///
 /// ```
-// this method is called by the event handler when a new message is created in the
-// submissions channels
-pub async fn handle_new_submission(ctx: Arc<Context>, message_data: MessageData) {
-	let Some(urls) = extract_urls(&ctx, message_data.message_content.clone().unwrap_or_default()) else {
-		return;
+// Simple URL extraction function for basic message processing
+pub async fn extract_and_check_urls(ctx: Arc<Context>, content: &str) -> Vec<(String, UrlCategory)> {
+	let Some(urls) = extract_urls(&ctx, content.to_string()) else {
+		return Vec::new();
 	};
 
-	let mut wiki_urls = Vec::new();
-	let mut queue_entries = Vec::new();
-	let mut removed_entries = Vec::new();
-
+	let mut results = Vec::new();
+	
 	for url in urls {
 		match find_url_entry(&ctx, &url).await {
-			Ok(Some((UrlCategory::Wiki, _))) => {
-				wiki_urls.push(url);
+			Ok(Some((category, _))) => {
+				results.push((url, category));
 			}
-			Ok(Some((UrlCategory::Queue, db_entry))) => {
-				queue_entries.push(db_entry);
+			Ok(None) => {
+				results.push((url, UrlCategory::None)); // Unknown/new URL
 			}
-			Ok(Some((UrlCategory::Removed, db_entry))) => {
-				removed_entries.push(db_entry);
-			}
-			_ => {
-				// Valid URL - create entry for queue
-				let db_entry = DbEntry::new()
-					.with_url(url)
-					.with_channel_id(message_data.channel_id)
-					.with_user_id(message_data.user_id.unwrap())
-					.with_message_id(message_data.message_id.unwrap())
-					.with_guild_id(message_data.guild_id.unwrap());
-
-				queue_entries.push(db_entry);
+			Err(e) => {
+				error!("Database error checking URL {}: {}", url, e);
 			}
 		}
 	}
-
-	// Send reply
-	if let Err(e) = reply(ctx.clone(), message_data.channel_id, &queue_entries, &removed_entries, &wiki_urls).await {
-		error!("Failed to send reply: {}", e);
-	}
-
-	// Handle database operations for valid URLs
-	if !queue_entries.is_empty() {
-		ctx.store_valid_urls(
-			message_data.message_id.unwrap(),
-			queue_entries.iter().filter_map(|e| Option::from(e.url.clone())).collect()
-		).await;
-
-		if let Err(e) = insert(ctx.clone(), queue_entries, UrlCategory::Queue).await {
-			error!("Failed to insert valid URLs: {}", e);
-		}
-	}
+	
+	results
 }
 
 
@@ -170,35 +143,40 @@ fn extract_urls(ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> 
 	Some(found_urls)
 }
 
-/// Enhanced wiki URL fetcher that replaces the old implementation
-/// with proper error handling, multi-source support, and advanced parsing
 pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
-	use crate::wiki_fetcher;
-	use tracing::{info, warn};
-	
-	// Use the new enhanced wiki fetcher module
-	match wiki_fetcher::fetch_wiki_urls(ctx).await {
-		Ok(result) => {
-			info!(
-				"Wiki URL fetch completed successfully in {:?}: {} URLs parsed, {} URLs stored",
-				result.duration,
-				result.urls_parsed,
-				result.urls_stored
-			);
-			
-			// Log any warnings from the fetch operation
-			if !result.warnings.is_empty() {
-				for warning in &result.warnings {
-					warn!("Wiki fetch warning: {}", warning);
+	let request = reqwest::get("https://api.fmhy.net/single-page").await.unwrap().text()
+	                                                              .await.unwrap();
+	let parser = pulldown_cmark::Parser::new(&request);
+	let mut url = String::new();
+	let mut url_text = String::new();
+	let mut in_link = false;
+	let mut urls_vec: Vec<DbEntry> = Vec::new();
+
+	for event in parser {
+		match event {
+			Event::Start(Tag::Link { dest_url, .. }) => {
+				url = dest_url.to_string();
+				url_text.clear();
+				in_link = true;
+			}
+			Event::End(TagEnd::Link) => {
+				if in_link {
+					in_link = false;
+					let wiki_url = clean_url(&url).to_string();
+					let name = url_text.clone();
+					let wiki_db_entry = DbEntry::new().with_url(wiki_url).with_name(name);
+					urls_vec.push(wiki_db_entry);
 				}
 			}
+			#[allow(unused)]
+			Event::Text(text) if in_link => {
+				url_text.push_str(&text);
+				continue;
+			}
+			_ => {}
 		}
-		Err(e) => {
-			error!("Enhanced wiki URL fetch failed: {}", e);
-			// Log the specific error for debugging but don't crash the bot
-			warn!("Wiki URL fetching will be retried on the next scheduled run");
-		}
+	};
+	if let Err(e) = insert_wiki_urls(ctx, urls_vec).await {
+		error!("Error while inserting wiki urls to database: {e}");
 	}
 }
-
-

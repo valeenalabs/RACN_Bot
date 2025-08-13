@@ -1,13 +1,11 @@
-use once_cell::sync::Lazy;
+use std::sync::LazyLock;
 use serde::Deserialize;
 use strum::{AsRefStr, Display, EnumProperty};
 use twilight_model::channel::message::component::{Button as TwilightButton, ButtonStyle, Component};
-use twilight_model::guild::PartialMember;
-use twilight_model::user::User;
 use crate::db_operations::DbEntry;
 use crate::constants::*;
 
-pub(crate) static UI_CONFIG: Lazy<UiConfig> = Lazy::new(|| {
+pub(crate) static UI_CONFIG: LazyLock<UiConfig> = LazyLock::new(|| {
 	let config_str = include_str!("../config/ui_text.toml");
 	toml::from_str(config_str).expect("Failed to parse UI config")
 });
@@ -75,6 +73,20 @@ pub enum ChannelType {
 	#[default]
 	None,
 }
+
+#[derive(Default)]
+pub enum RoleLevel {
+	#[default]
+	None,
+	Privateer,
+	Pirate,
+	FirstMate,
+	ChatMod,
+	Celestial,
+	Captain,
+	Dev
+}
+
 
 
 impl UrlCategory {
@@ -204,12 +216,6 @@ impl UrlFormatter for [DbEntry] {
 	fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
 		self.to_vec().format_for_embed(category)
 	}
-}
-
-pub fn restart() {
-	// This function is deprecated in favor of the /dev restart command
-	// which properly handles Docker container restarts
-	eprintln!("Warning: restart() function called - use /dev restart command instead");
 }
 
 

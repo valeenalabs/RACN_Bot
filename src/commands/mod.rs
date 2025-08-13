@@ -1,103 +1,89 @@
 use anyhow::Result;
 use twilight_http::Client;
-use twilight_interactions::command::{CommandModel, CreateCommand};
+use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::application::interaction::Interaction;
-use std::sync::Arc;
+use twilight_model::channel::message::MessageFlags;
+use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
+use twilight_util::builder::InteractionResponseDataBuilder;
+/*
+impl XkcdCommand {
+    /// Handle incoming `/xkcd` commands.
+    pub async fn handle(
+        interaction: Interaction,
+        data: CommandData,
+        client: &Client,
+    ) -> anyhow::Result<()> {
+        // Parse the command data into a structure using twilight-interactions.
+        let command =
+            XkcdCommand::from_interaction(data.into()).context("failed to parse command data")?;
 
-// Module declarations
-pub mod config;
-pub mod dev;
-pub mod fun;
+        // Call the appropriate subcommand.
+        match command {
+            XkcdCommand::Latest(command) => command.run(interaction, client).await,
+            XkcdCommand::Number(command) => command.run(interaction, client).await,
+            XkcdCommand::Random(command) => command.run(interaction, client).await,
+        }
+    }
+}
+ */
+
+/*
+impl XkcdCommand {
+    /// Handle incoming `/xkcd` commands.
+    pub async fn handle(
+        interaction: Interaction,
+        data: CommandData,
+        client: &Client,
+    ) -> anyhow::Result<()> {
+        // Parse the command data into a structure using twilight-interactions.
+        let command =
+            XkcdCommand::from_interaction(data.into()).context("failed to parse command data")?;
+
+        // Call the appropriate subcommand.
+        match command {
+            XkcdCommand::Latest(command) => command.run(interaction, client).await,
+            XkcdCommand::Number(command) => command.run(interaction, client).await,
+            XkcdCommand::Random(command) => command.run(interaction, client).await,
+        }
+    }
+}
+ */
+
+trait CommandRunner {
+	async fn run(&self, interaction: Interaction, client: &Client) -> Result<()>;
+}
+
+trait CommandHandler {
+	async fn handle(interaction: Interaction, data: CommandData, client: Client) -> Result<()>;
+}
+
+async fn send_response(interaction: &Interaction, client: &Client, content: &str, ephemeral:
+bool) -> Result<()> {
+	let client = client.interaction(interaction.application_id);
+
+	let mut data = InteractionResponseDataBuilder::new().content(content);
+	if ephemeral {
+		data = data.flags(MessageFlags::EPHEMERAL);
+	}
+
+	let response = InteractionResponse {
+		kind: InteractionResponseType::ChannelMessageWithSource,
+		data: Some(data.build())
+	};
+
+	client
+		.create_response(interaction.id, &interaction.token, &response)
+		.await?;
+
+	Ok(())
+
+}
+
+pub mod entertainment;
+pub mod rss;
+pub mod wiki;
 pub mod util;
+pub mod global_config;
+pub mod user_settings;
+pub mod dev;
 
-// Re-export individual command structs only
-pub use config::{ShowConfigCommand, SetBotNameCommand, RssEnableCommand, RssDisableCommand};
-pub use dev::{RestartCommand, RefreshDbCommand};
-pub use util::{PingCommand, InfoCommand};
-
-/// Trait for command handling - provides consistent interface
-pub trait CommandHandler {
-    async fn run(&self, interaction: Interaction, client: &Client) -> Result<()>;
-}
-
-/// Configuration commands - top level command
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "config", desc = "Bot configuration commands")]
-pub enum ConfigCommand {
-    #[command(name = "show")]
-    Show(config::ShowConfigCommand),
-    #[command(name = "set-name")]
-    SetName(config::SetBotNameCommand),
-    #[command(name = "rss")]
-    Rss(ConfigRssGroup),
-}
-
-/// RSS configuration subcommand group
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "rss", desc = "RSS configuration commands")]
-pub enum ConfigRssGroup {
-    #[command(name = "enable")]
-    Enable(config::RssEnableCommand),
-    #[command(name = "disable")]
-    Disable(config::RssDisableCommand),
-}
-
-/// Development commands - top level command
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "dev", desc = "Development and maintenance commands")]
-pub enum DevCommand {
-    #[command(name = "restart")]
-    Restart(dev::RestartCommand),
-    #[command(name = "refresh-db")]
-    RefreshDb(dev::RefreshDbCommand),
-}
-
-/// Utility commands - top level command
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "util", desc = "Utility commands")]
-pub enum UtilCommand {
-    #[command(name = "ping")]
-    Ping(util::PingCommand),
-    #[command(name = "info")]
-    Info(util::InfoCommand),
-}
-
-/// Fun commands - import from fun.rs
-pub use fun::FunCommand;
-
-impl ConfigCommand {
-    pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<crate::context::Context>) -> Result<()> {
-        match self {
-            Self::Show(cmd) => cmd.run(interaction, client, ctx).await,
-            Self::SetName(cmd) => cmd.run(interaction, client, ctx).await,
-            Self::Rss(group) => group.run(interaction, client, ctx).await,
-        }
-    }
-}
-
-impl ConfigRssGroup {
-    pub async fn run(&self, interaction: Interaction, client: &Client, ctx: Arc<crate::context::Context>) -> Result<()> {
-        match self {
-            Self::Enable(cmd) => cmd.run(interaction, client, ctx).await,
-            Self::Disable(cmd) => cmd.run(interaction, client, ctx).await,
-        }
-    }
-}
-
-impl DevCommand {
-    pub async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
-        match self {
-            Self::Restart(cmd) => cmd.run(interaction, client).await,
-            Self::RefreshDb(cmd) => cmd.run(interaction, client).await,
-        }
-    }
-}
-
-impl UtilCommand {
-    pub async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
-        match self {
-            Self::Ping(cmd) => cmd.run(interaction, client).await,
-            Self::Info(cmd) => cmd.run(interaction, client).await,
-        }
-    }
-}
