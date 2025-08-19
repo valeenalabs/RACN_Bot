@@ -24,15 +24,13 @@ pub enum EntertainmentCommand {
 }
 
 impl CommandHandler for  EntertainmentCommand {
-	 async fn handle(interaction: Interaction, data: CommandData, client: Client) -> Result<
-		 ()> {
-		let command = Self::from_interaction(data.into()).context("failed to \
-		parse command data")?;
+	async fn handle(interaction: Interaction, data: CommandData, client: &Client) -> Result<()> {
+		let command = Self::from_interaction(data.into()).context("failed to parse command data")?;
 
 		match command {
-			Self::Drama(command) => command.run(interaction, &client).await,
-			Self::Comic(command) => command.run(interaction, &client).await,
-			Self::WordCloud(command) => command.run(interaction, &client).await,
+			Self::Drama(command) => command.run(interaction, client).await,
+			Self::Comic(command) => command.run(interaction, client).await,
+			Self::WordCloud(command) => command.run(interaction, client).await,
 		}
 	}
 }

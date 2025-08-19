@@ -8,8 +8,8 @@ anyhow = "1.0.99"
 chrono = "0.4.41"
 pulldown-cmark = "0.13.0"
 reqwest = "0.12.23"
-serde = "1.0.219"
-sqlx = { version = "0.8.6", features = ["postgres", "chrono", "runtime-tokio-rustls", "macros"]}
+serde = { version = "1.0.219", features = ["derive"] }
+sqlx = { version = "0.8.6", features = ["runtime-tokio-rustls", "postgres", "chrono", "uuid", "migrate"] }
 strum = { version = "0.27.2", features = ["strum_macros", "derive"] }
 tokio = { version = "1.47.1", features = [ "full"]}
 toml = "0.9.5"
@@ -27,3 +27,5 @@ url = "2.5.4"
 dotenvy = "0.15.7"
 regex = "1.11.1"
 thiserror = "2.0.14"
+uuid = { version = "1.0", features = ["v4", "serde"] }
+feed-rs = "2.3.1"

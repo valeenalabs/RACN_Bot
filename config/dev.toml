@@ -1,0 +1,9 @@
+# Environment variables for FMBY Bot
+
+debug = true
+
+[discord]
+token = "MTM5MDE0NzY1ODUyNTU3MzIyMA.GXdeCg.kqNnOvW6ZINgWC-jI7ZPv6_Th1QwV_lKleVi4k"
+
+[database]
+url = "postgresql://postgres.vcvksypqohfnhsowsorl:Gy9bu4uenupFw!NWnW3t@aws-0-ca-central-1.pooler.supabase.com:5432/postgres"

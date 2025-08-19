@@ -20,11 +20,11 @@ pub enum UserSettingscommand {
 }
 
 impl CommandHandler for UserSettingscommand {
-	async fn handle(interaction: Interaction, data: CommandData, client: Client) -> Result<()> {
+	async fn handle(interaction: Interaction, data: CommandData, client: &Client) -> Result<()> {
         let command = Self::from_interaction(data.into()).context("failed to parse command data")?;
 
 		match command {
-			Self::SetRemovalReply(command) => command.run(interaction, &client).await,
+			Self::SetRemovalReply(command) => command.run(interaction, client).await,
 		}
     }
 }

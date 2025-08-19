@@ -26,8 +26,8 @@ impl CommandHandler for RssCommand {
         let command = Self::from_interaction(data.into()).context("failed to parse command data")?;
 
 		match command {
-			Self::Add(command) => command.run(interaction, &client).await,
-			Self::Remove(command) => command.run(interaction, &client).await,
+			Self::Add(command) => command.run(interaction, client).await,
+			Self::Remove(command) => command.run(interaction, client).await,
 		}
     }
 }

@@ -1,8 +1,9 @@
 use anyhow::Result;
 use twilight_http::Client;
-use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::application::interaction::Interaction;
+use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::channel::message::MessageFlags;
+use twilight_model::gateway::payload::incoming::InteractionCreate;
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_util::builder::InteractionResponseDataBuilder;
 /*
@@ -49,41 +50,52 @@ impl XkcdCommand {
 }
  */
 
-trait CommandRunner {
-	async fn run(&self, interaction: Interaction, client: &Client) -> Result<()>;
+pub trait CommandRunner {
+    async fn run(
+        &self,
+        interaction: InteractionCreate,
+        ctx: std::sync::Arc<crate::Context>,
+    ) -> Result<()>;
 }
 
-trait CommandHandler {
-	async fn handle(interaction: Interaction, data: CommandData, client: Client) -> Result<()>;
+pub trait CommandHandler {
+    async fn handle(
+        interaction: InteractionCreate,
+        data: CommandData,
+        ctx: std::sync::Arc<crate::Context>,
+    ) -> Result<()>;
 }
 
-async fn send_response(interaction: &Interaction, client: &Client, content: &str, ephemeral:
-bool) -> Result<()> {
-	let client = client.interaction(interaction.application_id);
+async fn send_response(
+    interaction: &Interaction,
+    client: &Client,
+    content: &str,
+    ephemeral: bool,
+) -> Result<()> {
+    let client = client.interaction(interaction.application_id);
 
-	let mut data = InteractionResponseDataBuilder::new().content(content);
-	if ephemeral {
-		data = data.flags(MessageFlags::EPHEMERAL);
-	}
+    let mut data = InteractionResponseDataBuilder::new().content(content);
+    if ephemeral {
+        data = data.flags(MessageFlags::EPHEMERAL);
+    }
 
-	let response = InteractionResponse {
-		kind: InteractionResponseType::ChannelMessageWithSource,
-		data: Some(data.build())
-	};
+    let response = InteractionResponse {
+        kind: InteractionResponseType::ChannelMessageWithSource,
+        data: Some(data.build()),
+    };
 
-	client
-		.create_response(interaction.id, &interaction.token, &response)
-		.await?;
+    client
+        .create_response(interaction.id, &interaction.token, &response)
+        .await?;
 
-	Ok(())
-
+    Ok(())
 }
 
-pub mod entertainment;
-pub mod rss;
-pub mod wiki;
-pub mod util;
-pub mod global_config;
-pub mod user_settings;
 pub mod dev;
-
+pub mod util;
+// TODO: Re-enable these after updating their CommandHandler/CommandRunner implementations
+// pub mod entertainment;
+// pub mod rss;
+// pub mod wiki;
+// pub mod global_config;
+// pub mod user_settings;

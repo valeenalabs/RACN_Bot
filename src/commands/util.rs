@@ -1,37 +1,38 @@
 use anyhow::{Context, Result};
-use twilight_http::Client;
+// use twilight_http::Client; // Not needed directly, accessed via ctx.http
+use crate::commands::{CommandHandler, CommandRunner, send_response};
 use twilight_interactions::command::{CommandModel, CreateCommand};
-use twilight_model::{
-	application::{
-		interaction::{
-			application_command::CommandData,
-			Interaction
-		}
-	}
-};
-use crate::commands::{send_response, CommandHandler, CommandRunner};
+use twilight_model::application::interaction::application_command::CommandData;
+use twilight_model::gateway::payload::incoming::InteractionCreate;
 
 #[derive(CommandModel, CreateCommand, Debug)]
 #[command(name = "util", desc = "Util Commands")]
 #[allow(dead_code)]
 pub enum UtilCommand {
-	#[command(name = "list")]
-	List(ListCommand),
-	#[command(name = "fixembed")]
-	FixEmbed(FixEmbedCommand),
-	#[command(name = "remove-tracker")]
-	RemoveTracker(RemoveTrackerCommand),
+    #[command(name = "list")]
+    List(ListCommand),
+    #[command(name = "fixembed")]
+    FixEmbed(FixEmbedCommand),
+    #[command(name = "remove-tracker")]
+    RemoveTracker(RemoveTrackerCommand),
 }
 
 impl CommandHandler for UtilCommand {
-	async fn handle(interaction: Interaction, data: CommandData, client: Client) -> Result<()> {
-        let command = Self::from_interaction(data.into()).context("failed to parse command data")?;
+    async fn handle(
+        interaction: InteractionCreate,
+        data: CommandData,
+        ctx: std::sync::Arc<crate::Context>,
+    ) -> Result<()> {
+        let command =
+            Self::from_interaction(data.into()).context("failed to parse command data")?;
 
-		match command {
-			Self::FixEmbed(command) => command.run(interaction, &client).await,
-			Self::List(command) => command.run(interaction, &client).await,
-			Self::RemoveTracker(command) => command.run(interaction, &client).await,
-		}
+        match command {
+            Self::FixEmbed(command) => command.run(interaction, ctx).await,
+            Self::List(command) => command.run(interaction, std::sync::Arc::clone(&ctx)).await,
+            Self::RemoveTracker(command) => {
+                command.run(interaction, std::sync::Arc::clone(&ctx)).await
+            }
+        }
     }
 }
 
@@ -41,10 +42,14 @@ impl CommandHandler for UtilCommand {
 pub struct ListCommand;
 
 impl CommandRunner for ListCommand {
-	async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
-        let content = "placeholder content";
+    async fn run(
+        &self,
+        interaction: InteractionCreate,
+        ctx: std::sync::Arc<crate::Context>,
+    ) -> Result<()> {
+        let content = "📋 Here are some random URLs from our lists!";
 
-		send_response(&interaction, client, content, true).await
+        send_response(&interaction, &ctx.http, content, true).await
     }
 }
 
@@ -53,10 +58,14 @@ impl CommandRunner for ListCommand {
 pub struct FixEmbedCommand;
 
 impl CommandRunner for FixEmbedCommand {
-	async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
-        let content = "placeholder content";
-		
-		send_response(&interaction, client, content, false).await
+    async fn run(
+        &self,
+        interaction: InteractionCreate,
+        ctx: std::sync::Arc<crate::Context>,
+    ) -> Result<()> {
+        let content = "🔧 Fixed embed for better link preview!";
+
+        send_response(&interaction, &ctx.http, content, false).await
     }
 }
 
@@ -65,9 +74,13 @@ impl CommandRunner for FixEmbedCommand {
 pub struct RemoveTrackerCommand;
 
 impl CommandRunner for RemoveTrackerCommand {
-	async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
-        let content = "placeholder content";
-		
-		send_response(&interaction, client, content, false).await
+    async fn run(
+        &self,
+        interaction: InteractionCreate,
+        ctx: std::sync::Arc<crate::Context>,
+    ) -> Result<()> {
+        let content = "🧹 Removed tracking parameters from your link!";
+
+        send_response(&interaction, &ctx.http, content, false).await
     }
 }

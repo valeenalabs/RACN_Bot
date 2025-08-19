@@ -24,13 +24,13 @@ pub enum WikiCommand {
 }
 
 impl CommandHandler for WikiCommand {
-	async fn handle(interaction: Interaction, data: CommandData, client: Client) -> Result<()> {
+	async fn handle(interaction: Interaction, data: CommandData, client: &Client) -> Result<()> {
         let command = Self::from_interaction(data.into()).context("failed to parse command data")?;
 
 		match command {
-			Self::VerifyLink(command) => command.run(interaction, &client).await,
-			Self::SearchWiki(command) => command.run(interaction, &client).await,
-			Self::LinkCounter(command ) => command.run(interaction, &client).await
+			Self::VerifyLink(command) => command.run(interaction, client).await,
+			Self::SearchWiki(command) => command.run(interaction, client).await,
+			Self::LinkCounter(command ) => command.run(interaction, client).await
 		}
     }
 }
