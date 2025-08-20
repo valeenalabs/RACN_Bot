@@ -1,34 +1,36 @@
-use anyhow::{Context, Result};
-use twilight_http::Client;
-use twilight_interactions::command::{CommandModel, CreateCommand};
-use twilight_model::{
-	application::{
-		interaction::{
-			application_command::CommandData,
-			Interaction
-		}
-	}
+use crate::{
+    Context,
+    commands::{CommandHandler, CommandRunner, send_response},
 };
-use crate::commands::{send_response, CommandHandler, CommandRunner};
+use anyhow::{Context as AnyhowContext, Result};
+use std::sync::Arc;
+use twilight_interactions::command::{CommandModel, CreateCommand};
+use twilight_model::application::interaction::application_command::CommandData;
+use twilight_model::gateway::payload::incoming::InteractionCreate;
 
 #[derive(CommandModel, CreateCommand, Debug)]
 #[command(name = "rss", desc = "RSS commands")]
 #[allow(dead_code)]
 pub enum RssCommand {
-	#[command(name = "add")]
-	Add(AddFeedCommand),
-	#[command(name = "remove")]
-	Remove(RemoveFeedCommand),
+    #[command(name = "add")]
+    Add(AddFeedCommand),
+    #[command(name = "remove")]
+    Remove(RemoveFeedCommand),
 }
 
 impl CommandHandler for RssCommand {
-	async fn handle(interaction: Interaction, data: CommandData, client: Client) -> Result<()> {
-        let command = Self::from_interaction(data.into()).context("failed to parse command data")?;
+    async fn handle(
+        interaction: InteractionCreate,
+        data: CommandData,
+        ctx: Arc<Context>,
+    ) -> Result<()> {
+        let command =
+            Self::from_interaction(data.into()).context("failed to parse command data")?;
 
-		match command {
-			Self::Add(command) => command.run(interaction, client).await,
-			Self::Remove(command) => command.run(interaction, client).await,
-		}
+        match command {
+            Self::Add(command) => command.run(interaction, ctx).await,
+            Self::Remove(command) => command.run(interaction, ctx).await,
+        }
     }
 }
 
@@ -38,8 +40,8 @@ impl CommandHandler for RssCommand {
 pub struct AddFeedCommand;
 
 impl CommandRunner for AddFeedCommand {
-	async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
-        send_response(&interaction, client, "rss added", true).await
+    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
+        send_response(interaction, ctx, "rss added", true).await
     }
 }
 
@@ -49,7 +51,7 @@ impl CommandRunner for AddFeedCommand {
 pub struct RemoveFeedCommand;
 
 impl CommandRunner for RemoveFeedCommand {
-	async fn run(&self, interaction: Interaction, client: &Client) -> Result<()> {
-        send_response(&interaction, client, "rss removed", true).await
+    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
+        send_response(interaction, ctx, "rss removed", true).await
     }
 }

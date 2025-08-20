@@ -3,15 +3,14 @@ use crate::config::{
     UI_CONFIG, UrlCategory, UrlFormatter, delete_all_button, get_valid_links_button,
 };
 use crate::database::{DbEntry, find_url_entry, insert, insert_wiki_urls};
+use anyhow::Result;
 use pulldown_cmark::{Event, Tag, TagEnd};
 use regex::Regex;
 use std::sync::Arc;
-use tracing::{error, info};
-use twilight_model::{channel::message::Component, channel::message::component::ActionRow, id::Id};
-use twilight_model::channel::message::EmojiReactionType;
-use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
-use anyhow::Result;
+use tracing::error;
 use twilight_http::request::channel::reaction::RequestReactionType;
+use twilight_model::{channel::message::Component, channel::message::component::ActionRow, id::Id};
+use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder, EmbedFooterBuilder};
 
 ///
 ///
@@ -35,14 +34,14 @@ pub async fn handle_new_submission(
     message_id: u64,
     content: String,
 ) -> Result<()> {
-	let Some(urls) = extract_urls(&ctx, content) else {
+    let Some(urls) = extract_urls(&ctx, content) else {
         return Ok(());
     };
 
     let mut wiki_urls = Vec::new();
     let mut queue_entries = Vec::new();
     let mut removed_entries = Vec::new();
-	let mut new_entries = Vec::new();
+    let mut new_entries = Vec::new();
 
     for url in urls {
         match find_url_entry(&ctx, &url).await {
@@ -67,19 +66,21 @@ pub async fn handle_new_submission(
         }
     }
 
-	if !queue_entries.is_empty() | !removed_entries.is_empty() | !wiki_urls.is_empty() {
-		// Send reply
-		if let Err(e) = reply(
-			ctx.clone(),
-			channel_id,
-			message_id,
-			&queue_entries,
-			&removed_entries,
-			&wiki_urls,
-		).await {
-			error!("Failed to send reply: {}", e);
-		}
- 	} else if !new_entries.is_empty() {
+    if !queue_entries.is_empty() | !removed_entries.is_empty() | !wiki_urls.is_empty() {
+        // Send reply
+        if let Err(e) = reply(
+            ctx.clone(),
+            channel_id,
+            message_id,
+            &queue_entries,
+            &removed_entries,
+            &wiki_urls,
+        )
+        .await
+        {
+            error!("Failed to send reply: {}", e);
+        }
+    } else if !new_entries.is_empty() {
         ctx.store_valid_urls(
             message_id,
             new_entries
@@ -92,15 +93,17 @@ pub async fn handle_new_submission(
         if let Err(e) = insert(ctx.clone(), new_entries, UrlCategory::Queue).await {
             error!("Failed to insert valid URLs: {}", e);
         }
-		let emoji = RequestReactionType::Unicode { name: "✅" };
-		if let Err(e) = ctx.http
-		                   .create_reaction(Id::new(channel_id), Id::new(message_id), &emoji)
-		                   .await {
-			error!("Failed to create reaction: {}", e);
-		}
+        let emoji = RequestReactionType::Unicode { name: "✅" };
+        if let Err(e) = ctx
+            .http
+            .create_reaction(Id::new(channel_id), Id::new(message_id), &emoji)
+            .await
+        {
+            error!("Failed to create reaction: {}", e);
+        }
     }
 
-	Ok(())
+    Ok(())
 }
 
 pub async fn reply(

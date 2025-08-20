@@ -1,3 +1,5 @@
+use crate::commands::entertainment::EntertainmentCommand;
+use crate::commands::wiki::WikiCommand;
 use crate::commands::{dev::DevCommand, util::UtilCommand};
 use crate::rss::{RssConfig, load_rss_config, rss_scheduler};
 use anyhow::Result;
@@ -152,7 +154,8 @@ async fn register_commands(ctx: Arc<Context>) -> Result<()> {
     let commands = vec![
         DevCommand::create_command().into(),
         UtilCommand::create_command().into(),
-        // TODO: Add other commands after updating their implementations
+        EntertainmentCommand::create_command().into(),
+        WikiCommand::create_command().into(),
     ];
 
     // Register commands globally

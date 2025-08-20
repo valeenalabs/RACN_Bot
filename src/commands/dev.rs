@@ -1,6 +1,7 @@
 use crate::Context;
 use crate::commands::{CommandHandler, CommandRunner, send_response};
 use anyhow::{Context as AnyhowContext, Result};
+use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
@@ -16,7 +17,7 @@ impl CommandHandler for DevCommand {
     async fn handle(
         interaction: InteractionCreate,
         data: CommandData,
-        ctx: std::sync::Arc<crate::Context>,
+        ctx: Arc<Context>,
     ) -> Result<()> {
         let command =
             Self::from_interaction(data.into()).with_context(|| "failed to parse command data")?;
@@ -33,22 +34,18 @@ impl CommandHandler for DevCommand {
 pub struct RefreshDbCommand;
 
 impl CommandRunner for RefreshDbCommand {
-    async fn run(
-        &self,
-        interaction: InteractionCreate,
-        ctx: std::sync::Arc<Context>,
-    ) -> Result<()> {
+    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
         // Send initial response
         send_response(
-            &interaction,
-            &ctx.http,
+            interaction,
+            ctx.clone(),
             "🔄 Starting wiki URLs refresh...",
             true,
         )
         .await?;
 
         // Call the actual wiki URL fetching function in the background
-        let ctx_clone = std::sync::Arc::clone(&ctx);
+        let ctx_clone = ctx.clone();
         tokio::spawn(async move { todo!() });
 
         Ok(())

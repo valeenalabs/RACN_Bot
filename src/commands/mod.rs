@@ -1,78 +1,54 @@
+use crate::{
+    Context, commands::dev::DevCommand, commands::entertainment::EntertainmentCommand,
+    commands::rss::RssCommand, commands::util::UtilCommand, commands::wiki::WikiCommand,
+};
 use anyhow::Result;
-use twilight_http::Client;
-use twilight_model::application::interaction::Interaction;
+use std::sync::Arc;
+use tracing::{debug, warn};
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::channel::message::MessageFlags;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_util::builder::InteractionResponseDataBuilder;
-/*
-impl XkcdCommand {
-    /// Handle incoming `/xkcd` commands.
-    pub async fn handle(
-        interaction: Interaction,
-        data: CommandData,
-        client: &Client,
-    ) -> anyhow::Result<()> {
-        // Parse the command data into a structure using twilight-interactions.
-        let command =
-            XkcdCommand::from_interaction(data.into()).context("failed to parse command data")?;
-
-        // Call the appropriate subcommand.
-        match command {
-            XkcdCommand::Latest(command) => command.run(interaction, client).await,
-            XkcdCommand::Number(command) => command.run(interaction, client).await,
-            XkcdCommand::Random(command) => command.run(interaction, client).await,
-        }
-    }
-}
- */
-
-/*
-impl XkcdCommand {
-    /// Handle incoming `/xkcd` commands.
-    pub async fn handle(
-        interaction: Interaction,
-        data: CommandData,
-        client: &Client,
-    ) -> anyhow::Result<()> {
-        // Parse the command data into a structure using twilight-interactions.
-        let command =
-            XkcdCommand::from_interaction(data.into()).context("failed to parse command data")?;
-
-        // Call the appropriate subcommand.
-        match command {
-            XkcdCommand::Latest(command) => command.run(interaction, client).await,
-            XkcdCommand::Number(command) => command.run(interaction, client).await,
-            XkcdCommand::Random(command) => command.run(interaction, client).await,
-        }
-    }
-}
- */
+// Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
 pub trait CommandRunner {
-    async fn run(
-        &self,
-        interaction: InteractionCreate,
-        ctx: std::sync::Arc<crate::Context>,
-    ) -> Result<()>;
+    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()>;
 }
 
 pub trait CommandHandler {
     async fn handle(
         interaction: InteractionCreate,
         data: CommandData,
-        ctx: std::sync::Arc<crate::Context>,
+        ctx: Arc<Context>,
     ) -> Result<()>;
 }
 
+pub async fn dispatcher(
+    ctx: Arc<Context>,
+    interaction: InteractionCreate,
+    cmd_data: Box<CommandData>,
+) -> Result<()> {
+    // Route to appropriate command handler based on command name
+    match cmd_data.name.as_str() {
+        "dev" => DevCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
+        "util" => UtilCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
+        "fun" => EntertainmentCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
+        "wiki" => WikiCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
+        "rss" => RssCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
+        _ => debug!("Unhandled command: {}", cmd_data.name),
+    }
+
+    Ok(())
+}
+
 async fn send_response(
-    interaction: &Interaction,
-    client: &Client,
+    interaction: InteractionCreate,
+    ctx: Arc<Context>,
     content: &str,
     ephemeral: bool,
 ) -> Result<()> {
-    let client = client.interaction(interaction.application_id);
+    let client = ctx.http.interaction(interaction.application_id);
 
     let mut data = InteractionResponseDataBuilder::new().content(content);
     if ephemeral {
@@ -92,10 +68,7 @@ async fn send_response(
 }
 
 pub mod dev;
+pub mod entertainment;
+mod rss;
 pub mod util;
-// TODO: Re-enable these after updating their CommandHandler/CommandRunner implementations
-// pub mod entertainment;
-// pub mod rss;
-// pub mod wiki;
-// pub mod global_config;
-// pub mod user_settings;
+pub mod wiki;

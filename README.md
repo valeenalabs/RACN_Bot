@@ -1,5 +1,5 @@
 This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net). 
-## Feature List
+# Feature List
 
 **Legend**
 - ⚙️ - Work In Progress
@@ -32,6 +32,7 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 			- [ ] The link will be added to the removed URLs database
 			- [ ] The bot will react with ✅
 			 
+## Other Features
 
 - On startup
 	- [ ] The bot will check for any missed messages. 
@@ -41,7 +42,7 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 - [ ] Notify users when their link-testing submission was approved or rejected
 - [ ] Notify users when their suggestion was approved or rejected
 - [ ] When a user will react with 🔖 (emoji looks different on discord), the bot will send a DM to the user with an embed containing the message, its content, and the link of the message
-- Using the FreeStuff API
+- Replacing FreeStuff bot
 	- Post about...
 		- [ ] Free to Keep Games
 		- [ ] Free for the weekend games

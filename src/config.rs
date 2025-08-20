@@ -1,5 +1,4 @@
-use crate::constants::*;
-use crate::database::DbEntry;
+use crate::{constants::*, database::DbEntry};
 use serde::Deserialize;
 use std::sync::LazyLock;
 use strum::{AsRefStr, Display, EnumProperty};
@@ -11,6 +10,64 @@ pub(crate) static UI_CONFIG: LazyLock<UiConfig> = LazyLock::new(|| {
     let config_str = include_str!("../config/ui_text.toml");
     toml::from_str(config_str).expect("Failed to parse UI config")
 });
+
+static PIRACY_DRAMA: LazyLock<PiracyDrama> = LazyLock::new(|| {
+    let drama_str = include_str!("../config/piracy_drama.json");
+    serde_json::from_str(drama_str).expect("Failed to parse piracy_drama.json")
+});
+
+#[derive(Deserialize, Debug)]
+pub struct PiracyDrama {
+    people: Vec<String>,
+    servers: Vec<String>,
+    bsoftware: Vec<String>,
+    phrases: Vec<String>,
+}
+
+impl PiracyDrama {
+    pub fn generate_drama() -> String {
+        let phrase = &PIRACY_DRAMA.phrases[fastrand::usize(..PIRACY_DRAMA.phrases.len())];
+        let mut result = phrase.clone();
+
+        // Replace each %s with a different random server
+        while let Some(pos) = result.find("%s") {
+            let server = Self::generate_server();
+            result.replace_range(pos..pos + 2, server);
+        }
+
+        // Replace each %p with a different random person
+        while let Some(pos) = result.find("%p") {
+            let person = Self::generate_people();
+            result.replace_range(pos..pos + 2, person);
+        }
+
+        // Replace each %b with a different random software
+        while let Some(pos) = result.find("%b") {
+            let software = Self::generate_bsoftware();
+            result.replace_range(pos..pos + 2, software);
+        }
+
+        result
+    }
+
+    fn generate_people() -> &'static str {
+        let people_vec = &PIRACY_DRAMA.people;
+        let rand = fastrand::usize(..people_vec.len());
+        people_vec[rand].as_str()
+    }
+
+    fn generate_server() -> &'static str {
+        let server_vec = &PIRACY_DRAMA.servers;
+        let rand = fastrand::usize(..server_vec.len());
+        server_vec[rand].as_str()
+    }
+
+    fn generate_bsoftware() -> &'static str {
+        let bloatware_vec = &PIRACY_DRAMA.bsoftware;
+        let rand = fastrand::usize(..bloatware_vec.len());
+        bloatware_vec[rand].as_str()
+    }
+}
 
 #[derive(Deserialize, Debug)]
 pub struct UiConfig {
@@ -114,7 +171,9 @@ impl UrlCategory {
     pub fn from_channel(channel_id: u64) -> Self {
         match channel_id {
             DEV_ADD_LINKS | DEV_LINK_TESTING | FMHY_ADD_LINKS | FMHY_LINK_TESTING
-            | FMHY_EARLY_DEV | FMHY_NON_ENG | FMHY_NSFW_ADD_LINKS | 1407387313998139485 => Self::Queue,
+            | FMHY_EARLY_DEV | FMHY_NON_ENG | FMHY_NSFW_ADD_LINKS | 1407387313998139485 => {
+                Self::Queue
+            }
             DEV_REMOVE_SITES | DEV_DEAD_SITES | FMHY_REMOVE_SITES | FMHY_DEAD_SITES
             | FMHY_NSFW_REMOVED => Self::Removed,
             _ => Self::None,

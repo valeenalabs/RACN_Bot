@@ -1,5 +1,7 @@
-use anyhow::{Context, Result};
+use anyhow::{Context as AnyhowContext, Result};
+use std::sync::Arc;
 // use twilight_http::Client; // Not needed directly, accessed via ctx.http
+use crate::Context;
 use crate::commands::{CommandHandler, CommandRunner, send_response};
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
@@ -21,7 +23,7 @@ impl CommandHandler for UtilCommand {
     async fn handle(
         interaction: InteractionCreate,
         data: CommandData,
-        ctx: std::sync::Arc<crate::Context>,
+        ctx: Arc<Context>,
     ) -> Result<()> {
         let command =
             Self::from_interaction(data.into()).context("failed to parse command data")?;
@@ -42,14 +44,10 @@ impl CommandHandler for UtilCommand {
 pub struct ListCommand;
 
 impl CommandRunner for ListCommand {
-    async fn run(
-        &self,
-        interaction: InteractionCreate,
-        ctx: std::sync::Arc<crate::Context>,
-    ) -> Result<()> {
+    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
         let content = "📋 Here are some random URLs from our lists!";
 
-        send_response(&interaction, &ctx.http, content, true).await
+        send_response(interaction, ctx, content, true).await
     }
 }
 
@@ -58,14 +56,10 @@ impl CommandRunner for ListCommand {
 pub struct FixEmbedCommand;
 
 impl CommandRunner for FixEmbedCommand {
-    async fn run(
-        &self,
-        interaction: InteractionCreate,
-        ctx: std::sync::Arc<crate::Context>,
-    ) -> Result<()> {
+    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
         let content = "🔧 Fixed embed for better link preview!";
 
-        send_response(&interaction, &ctx.http, content, false).await
+        send_response(interaction, ctx, content, false).await
     }
 }
 
@@ -74,13 +68,9 @@ impl CommandRunner for FixEmbedCommand {
 pub struct RemoveTrackerCommand;
 
 impl CommandRunner for RemoveTrackerCommand {
-    async fn run(
-        &self,
-        interaction: InteractionCreate,
-        ctx: std::sync::Arc<crate::Context>,
-    ) -> Result<()> {
+    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
         let content = "🧹 Removed tracking parameters from your link!";
 
-        send_response(&interaction, &ctx.http, content, false).await
+        send_response(interaction, ctx, content, false).await
     }
 }

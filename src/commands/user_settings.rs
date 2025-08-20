@@ -14,7 +14,7 @@ use crate::commands::{send_response, CommandHandler, CommandRunner};
 #[derive(CommandModel, CreateCommand, Debug)]
 #[command(name = "user-settings", desc = "User Config")]
 #[allow(dead_code)]
-pub enum UserSettingscommand {
+pub enum UserSettingsCommand {
 	#[command(name = "removal-reply")]
 	SetRemovalReply(SetRemovalReplyCommand),
 }

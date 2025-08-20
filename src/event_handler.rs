@@ -1,16 +1,16 @@
 use crate::{
-	Context,
-	commands::CommandHandler,
-	commands::dev::DevCommand,
-	commands::util::UtilCommand,
-	config::UrlCategory,
-	constants::{
-		DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES, FMHY_ADD_LINKS, FMHY_DEAD_SITES,
-		FMHY_EARLY_DEV, FMHY_LINK_TESTING, FMHY_NON_ENG, FMHY_NSFW_ADD_LINKS, FMHY_NSFW_REMOVED,
-		FMHY_REMOVE_SITES, FMHY_TO_DO,
-	},
-	url::handle_new_submission,
-	constants::DEV_ADD_LINKS
+    Context, commands,
+    commands::CommandHandler,
+    commands::dev::DevCommand,
+    commands::util::UtilCommand,
+    config::UrlCategory,
+    constants::DEV_ADD_LINKS,
+    constants::{
+        DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES, FMHY_ADD_LINKS, FMHY_DEAD_SITES,
+        FMHY_EARLY_DEV, FMHY_LINK_TESTING, FMHY_NON_ENG, FMHY_NSFW_ADD_LINKS, FMHY_NSFW_REMOVED,
+        FMHY_REMOVE_SITES, FMHY_TO_DO,
+    },
+    url::handle_new_submission,
 };
 use anyhow::Result;
 use std::mem;
@@ -28,10 +28,8 @@ use twilight_model::{
 };
 
 fn is_url_channel(channel_id: u64) -> bool {
-    matches!(channel_id,
-	    | DEV_ADD_LINKS
-	    | DEV_LINK_TESTING
-	    | DEV_REMOVE_SITES
+    matches!(channel_id, |DEV_ADD_LINKS| DEV_LINK_TESTING
+        | DEV_REMOVE_SITES
         | DEV_DEAD_SITES
         | FMHY_ADD_LINKS
         | FMHY_LINK_TESTING
@@ -46,14 +44,15 @@ fn is_url_channel(channel_id: u64) -> bool {
 }
 
 pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
-	//info!("Received event: {:?}", event);
+    //info!("Received event: {:?}", event);
     match event {
+        Event::Ready(ready) => info!("Bot is ready"),
         Event::MessageCreate(message) => {
-	        //info!("message_create");
-	        handle_message_create(ctx, message).await?
-        },
+            //info!("message_create");
+            handle_message_create(ctx, message).await?
+        }
         Event::InteractionCreate(interaction) => {
-	    //    info!("interaction_create");
+            //    info!("interaction_create");
             handle_interaction_create(ctx, interaction).await?
         }
         Event::ThreadCreate(thread) => handle_thread_create(ctx, thread).await?,
@@ -80,14 +79,22 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
         return Ok(());
     }
 
-	//let mut channel_id = message.channel_id;
+    //let mut channel_id = message.channel_id;
 
-	if ctx.http.channel(message.channel_id).await?.model().await?.kind.is_thread() {
-		info!("{}", message.channel_id.get())
-	}
+    if ctx
+        .http
+        .channel(message.channel_id)
+        .await?
+        .model()
+        .await?
+        .kind
+        .is_thread()
+    {
+        info!("{}", message.channel_id.get())
+    }
 
     if !is_url_channel(message.channel_id.get()) {
-	    info!("not a url channel");
+        info!("not a url channel");
         return Ok(());
     }
 
@@ -150,17 +157,14 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 
 pub async fn handle_thread_create(ctx: Arc<Context>, thread: Box<ThreadCreate>) -> Result<()> {
     // Early return if the thread isn't in an authorized forum or isn't an authorized thread
- //   if !is_url_channel(thread.parent_id.unwrap().get()) || !is_url_channel(thread.id.get()) {
-  //      return Ok(());
-//    }
+    //   if !is_url_channel(thread.parent_id.unwrap().get()) || !is_url_channel(thread.id.get()) {
+    //      return Ok(());
+    //    }
 
-	let messages = ctx.http
-		.channel_messages(thread.id)
-		.limit(1)
-		.await?;
-	let message_id = messages.model().await?.first().unwrap().id;
+    let messages = ctx.http.channel_messages(thread.id).limit(1).await?;
+    let message_id = messages.model().await?.first().unwrap().id;
 
-	let content = ctx
+    let content = ctx
         .http
         .message(thread.id, message_id)
         .await?
@@ -173,7 +177,7 @@ pub async fn handle_thread_create(ctx: Arc<Context>, thread: Box<ThreadCreate>) 
 }
 
 pub async fn handle_thread_update(ctx: Arc<Context>, thread: Box<ThreadUpdate>) -> Result<()> {
-	info!("thread update");
+    info!("thread update");
     let message_id = thread.last_message_id.unwrap().get();
     let content = ctx
         .http
@@ -199,18 +203,7 @@ pub async fn handle_interaction_create(
             let interaction = *interaction;
             if let Some(data) = interaction.data.clone() {
                 if let InteractionData::ApplicationCommand(cmd_data) = data {
-                    // Route to appropriate command hxandler based on command name
-                    match cmd_data.name.as_str() {
-                        "dev" => {
-                            DevCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?
-                        }
-                        "util" => {
-                            UtilCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?
-                        }
-                        _ => {
-                            warn!("Unhandled command: {}", cmd_data.name);
-                        }
-                    }
+                    commands::dispatcher(ctx, interaction, cmd_data).await?;
                 }
             }
         }
