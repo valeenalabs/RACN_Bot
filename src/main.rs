@@ -27,6 +27,7 @@ mod database;
 mod event_handler;
 mod rss;
 mod url;
+mod util;
 
 type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
 
@@ -106,7 +107,10 @@ async fn main() -> Result<()> {
     tokio::spawn(startup_tasks(Arc::clone(&ctx)));
 
     // Start gateway connection
-    let intents = Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT | Intents::GUILDS;
+    let intents = Intents::GUILD_MESSAGES
+        | Intents::MESSAGE_CONTENT
+        | Intents::GUILDS
+        | Intents::GUILD_MESSAGE_REACTIONS;
     let mut shard = Shard::new(ShardId::ONE, discord_token, intents);
 
     // Since we only care about new messages, make the cache only

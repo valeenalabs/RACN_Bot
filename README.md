@@ -41,7 +41,7 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 	- [ ] To links
 - [ ] Notify users when their link-testing submission was approved or rejected
 - [ ] Notify users when their suggestion was approved or rejected
-- [ ] When a user will react with 🔖 (emoji looks different on discord), the bot will send a DM to the user with an embed containing the message, its content, and the link of the message
+- [x] When a user will react with 🔖 (emoji looks different on discord), the bot will send a DM to the user with an embed containing the message, its content, and the link of the message
 - Replacing FreeStuff bot
 	- Post about...
 		- [ ] Free to Keep Games
@@ -59,9 +59,14 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 
 ### Entertainment
 
-- [ ] /drama [default: new,  og/original]- Generates funny drama
-- [ ] /meme - Will send a funny meme (will only work in explodives)
+-  [ ] /drama [default: new,  og/original]- Generates funny drama
+	- [x] piracy (original)
+	- [ ] fmhy
+- /meme - Will send a funny meme (will only work in explodives)
+
 - [ ] /comic [garfield, ...] - Will send a random comic from the selection
+	- [ ] garfield
+	- [ ] ...
 - [ ] /wordcloud - Generates wordcloud from the channel's message history
 ### Wiki
 

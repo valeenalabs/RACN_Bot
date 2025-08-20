@@ -1,3 +1,4 @@
+use crate::util::Util;
 use crate::{
     Context, commands,
     commands::CommandHandler,
@@ -14,10 +15,12 @@ use crate::{
 };
 use anyhow::Result;
 use std::mem;
+use std::ops::Deref;
 use std::sync::Arc;
 use tracing::{info, warn};
+use twilight_model::channel::message::EmojiReactionType;
 use twilight_model::gateway::event::Event;
-use twilight_model::gateway::payload::incoming::{ThreadCreate, ThreadUpdate};
+use twilight_model::gateway::payload::incoming::{ReactionAdd, ThreadCreate, ThreadUpdate};
 use twilight_model::id::Id;
 use twilight_model::{
     application::interaction::message_component::MessageComponentInteractionData,
@@ -46,7 +49,8 @@ fn is_url_channel(channel_id: u64) -> bool {
 pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
     match event {
-        Event::Ready(ready) => info!("Bot is ready"),
+        Event::Ready(_) => info!("Bot is ready"),
+        Event::ReactionAdd(reaction) => handle_reaction_add(ctx, reaction).await?,
         Event::MessageCreate(message) => {
             //info!("message_create");
             handle_message_create(ctx, message).await?
@@ -59,6 +63,33 @@ pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
         Event::ThreadUpdate(thread) => handle_thread_update(ctx, thread).await?,
         _ => {}
     }
+
+    Ok(())
+}
+
+async fn handle_reaction_add(ctx: Arc<Context>, reaction: Box<ReactionAdd>) -> Result<()> {
+    let reaction = *reaction;
+    info!("{:?}", reaction.emoji);
+    let bookmark = EmojiReactionType::Unicode {
+        name: "🔖".to_string(),
+    };
+
+    if reaction.emoji == bookmark {
+        let guild_id = reaction
+            .guild_id
+            .map(|id| id.get())
+            .unwrap_or_else(|| reaction.channel_id.get());
+
+        Util::send_bookmark(
+            ctx,
+            reaction.user_id.get(),
+            reaction.message_id.get(),
+            reaction.channel_id.get(),
+            guild_id,
+            reaction.message_author_id.unwrap().get(),
+        )
+        .await?;
+    };
 
     Ok(())
 }
