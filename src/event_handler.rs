@@ -1,4 +1,4 @@
-use crate::user::User;
+use crate::user::{RoleLevel, User};
 use crate::util::Util;
 use crate::{
     Context, commands,
@@ -68,7 +68,7 @@ async fn bot_ready(ctx: Arc<Context>, ready: Box<Ready>) -> Result<()> {
 
 async fn handle_reaction_add(ctx: Arc<Context>, reaction: Box<ReactionAdd>) -> Result<()> {
     let reaction = *reaction;
-    info!("{:?}", reaction.emoji);
+    //info!("{:?}", reaction.emoji);
     let bookmark = EmojiReactionType::Unicode {
         name: "🔖".to_string(),
     };
@@ -295,10 +295,45 @@ impl ButtonHandler {
             .await?;
 
         if let Some(message) = &interaction.message {
-            let user_message_id = message.reference.as_ref().and_then(|ref_| ref_.message_id);
+            // interaction clone
+            let interaction = interaction.clone();
 
-            if let Some(user_msg_id) = user_message_id {
+            // message marker of the original message
+            let original_message_marker =
+                message.reference.as_ref().and_then(|ref_| ref_.message_id);
+
+            // message object
+            let original_message = ctx.http.message(
+                interaction.channel.unwrap().id,
+                original_message_marker.unwrap(),
+            );
+
+            // reference to the author of the original message
+            let author_marker = original_message.await?.model().await?.author.id;
+
+            // user marker of the user who triggered the interaction
+            let interaction_user_marker = interaction.member.clone().unwrap().user.unwrap().id;
+
+            // guild_id in u64 format
+            let interaction_guild_id = interaction.guild_id.unwrap().get();
+
+            let user_role_level = User::get_role_level(
+                ctx.clone(),
+                interaction_user_marker.get(),
+                interaction_guild_id,
+            )
+            .await?;
+
+            // if the user isn't the author of the message or is below First Mate role, return
+            if author_marker.get() != interaction_user_marker.get()
+                && user_role_level < RoleLevel::Tester
+            {
+                return Ok(());
+            }
+
+            if let Some(user_msg_id) = original_message_marker {
                 let _ = ctx
+                    .clone()
                     .http
                     .delete_message(message.channel_id, user_msg_id)
                     .await;

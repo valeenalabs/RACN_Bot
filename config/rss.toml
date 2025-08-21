@@ -11,7 +11,7 @@ max_entries_per_check = 5
 max_concurrent_checks = 5
 
 # Debug mode: always post entries even if they aren't new (for testing)
-debug_force_post = true
+debug_force_post = false
 
 # RSS fetcher settings
 [fetcher]

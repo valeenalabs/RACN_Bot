@@ -1,6 +1,6 @@
 use crate::{
-    Context, commands::dev::DevCommand, commands::entertainment::EntertainmentCommand,
-    commands::rss::RssCommand, commands::util::UtilCommand, commands::wiki::WikiCommand,
+	Context, commands::dev::DevCommand, commands::entertainment::EntertainmentCommand,
+	commands::rss_commands::RssCommand, commands::util::UtilCommand, commands::wiki::WikiCommand,
 };
 use anyhow::Result;
 use std::sync::Arc;
@@ -69,6 +69,6 @@ async fn send_response(
 
 pub mod dev;
 pub mod entertainment;
-mod rss;
+pub mod rss_commands;
 pub mod util;
 pub mod wiki;

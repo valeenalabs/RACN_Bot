@@ -239,7 +239,7 @@ pub async fn insert(
     Ok(())
 }
 
-pub async fn insert_wiki_urls(ctx: Arc<Context>, entries: Vec<DbEntry>) -> Result<(), SqlxError> {
+pub async fn insert_wiki_urls(ctx: &Arc<Context>, entries: Vec<DbEntry>) -> Result<(), SqlxError> {
     let mut tx = ctx.db_pool.begin().await?;
     let mut query_builder = QueryBuilder::new("INSERT INTO wiki_urls (url, name)");
 

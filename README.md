@@ -35,8 +35,8 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 ## Other Features
 
 - On startup
-	- [ ] The bot will check for any missed messages. 
-	- [ ] It will ignore any messages with the ✋ reaction.
+	- [x] The bot will check for any missed messages. 
+	- [x] It will ignore any messages with the ✋ reaction.
 - Answer in DMs
 	- [ ] To links
 - [ ] Notify users when their link-testing submission was approved or rejected
@@ -63,19 +63,16 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 	- [x] piracy (original)
 	- [ ] fmhy
 	- [ ] boring
-- [ ] /roast
-- /meme - Will send a funny meme (will only work in explodives)
+- [ ] /meme - Will send a funny meme (will only work in explodives)
 
 - [ ] /comic [garfield, ...] - Will send a random comic from the selection
 	- [ ] garfield
-	- [ ] ...ah ok 
-- [ ] /wordcloud -yes
-- [ ] + Generates wordcloud from the channel's message history
+- [ ] /wordcloud 
+- [ ] Generates wordcloud from the channel's message history
 	- [x] Basic command (fetches 75 msg)
 	- [ ] Number of messages to fetch as arg
 	- [ ] Fix the random errors
 ### Wiki
-
 - [ ] /list
 - [ ] /url-counter [all, category name] - the bot will reply with the number of urls
 - [ ] /check-link (or /verify-link?) - user can use this command to check the validity of a link and the bot will answer with an ephemeral message
@@ -86,7 +83,7 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 - [ ] /removetracker
 ### RSS
 
-- [ ] /rss add [rss feed url, name]
+- [x] /rss add [rss feed url, name]
 - [ ] /rss remove [rss feed url or name ]
 - [ ] /rss list [will list all the rss feeds currently added]
 ### Settings

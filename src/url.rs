@@ -67,6 +67,11 @@ pub async fn handle_new_submission(
     }
 
     if !queue_entries.is_empty() | !removed_entries.is_empty() | !wiki_urls.is_empty() {
+	    let emoji = RequestReactionType::Unicode { name: "⚠️" };
+	    if let Err(e) = ctx.http.create_reaction(Id::new(channel_id), Id::new(message_id), &emoji)
+		    .await {
+		    error!("Failed to send reaction warning reaction: {}", e);
+	    }
         // Send reply
         if let Err(e) = reply(
             ctx.clone(),
@@ -99,7 +104,7 @@ pub async fn handle_new_submission(
             .create_reaction(Id::new(channel_id), Id::new(message_id), &emoji)
             .await
         {
-            error!("Failed to create reaction: {}", e);
+            error!("Failed to create reaction check mark reaction: {}", e);
         }
     }
 
@@ -182,7 +187,7 @@ fn extract_urls(msg_content: String) -> Option<Vec<String>> {
     Some(found_urls)
 }
 
-pub async fn fetch_wiki_urls(ctx: Arc<Context>) {
+pub async fn fetch_wiki_urls(ctx: &Arc<Context>) {
     let request = reqwest::get("https://api.fmhy.net/single-page")
         .await
         .unwrap()

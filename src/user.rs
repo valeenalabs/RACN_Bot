@@ -1,6 +1,6 @@
 use crate::Context;
-use std::sync::Arc;
 use fastrand::u64;
+use std::sync::Arc;
 use strum::{EnumIter, EnumProperty, IntoEnumIterator};
 use tracing::info;
 use twilight_model::id::marker::{GuildMarker, RoleMarker};
@@ -23,43 +23,49 @@ pub enum RoleLevel {
     ChatMod = 5,
     Celestial = 6,
     Captain = 7,
+    Tester = 8,
 }
 
 impl RoleLevel {
-	pub fn get_role_id(&self) -> Option<u64> {
-		match self {
-			RoleLevel::None => None,
-			RoleLevel::Privateer => Some(1166287715524943912),
-			RoleLevel::Atlantean => Some(956006107564879876),
-			RoleLevel::Pirate => Some(956006107564879878),
-			RoleLevel::FirstMate => Some(956006107564879880),
-			RoleLevel::ChatMod => Some(1250583645631156285),
-			RoleLevel::Celestial => Some(1195383987347140658),
-			RoleLevel::Captain => Some(1195383987347140658),
-		}
-	}
+    pub fn get_role_id(&self) -> Option<u64> {
+        match self {
+            RoleLevel::None => None,
+            RoleLevel::Privateer => Some(1166287715524943912),
+            RoleLevel::Atlantean => Some(956006107564879876),
+            RoleLevel::Pirate => Some(956006107564879878),
+            RoleLevel::FirstMate => Some(956006107564879880),
+            RoleLevel::ChatMod => Some(1250583645631156285),
+            RoleLevel::Celestial => Some(1195383987347140658),
+            RoleLevel::Captain => Some(1195383987347140658),
+            RoleLevel::Tester => Some(1395464219679526924),
+        }
+    }
 }
 
 impl User {
-    pub async fn get_role_level(ctx: Arc<Context>, user_id: u64, guild_id: u64) ->
-                                                                                anyhow::Result<RoleLevel> {
-	    let user_roles = Self::get_roles(ctx, user_id, guild_id).await?;
-	    let user_role_ids: Vec<u64> = user_roles.iter().map(|r| r.get()).collect();
+    pub async fn get_role_level(
+        ctx: Arc<Context>,
+        user_id: u64,
+        guild_id: u64,
+    ) -> anyhow::Result<RoleLevel> {
+        let user_roles = Self::get_roles(ctx, user_id, guild_id).await?;
+        let user_role_ids: Vec<u64> = user_roles.iter().map(|r| r.get()).collect();
 
-	    let highest_role = RoleLevel::iter()
-		    .filter(|role|
-		    if let Some(role_id) = role.get_role_id() {
-			    user_role_ids.contains(&role_id)
-		    } else {
-			    false
-		    })
-		    .max()
-		    .unwrap_or(RoleLevel::None);
+        let highest_role = RoleLevel::iter()
+            .filter(|role| {
+                if let Some(role_id) = role.get_role_id() {
+                    user_role_ids.contains(&role_id)
+                } else {
+                    false
+                }
+            })
+            .max()
+            .unwrap_or(RoleLevel::None);
 
-	    Ok(highest_role)
+        Ok(highest_role)
     }
 
-	async fn get_roles(
+    async fn get_roles(
         ctx: Arc<Context>,
         user_id: u64,
         guild_id: u64,
