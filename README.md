@@ -68,6 +68,9 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 	- [ ] garfield
 	- [ ] ...
 - [ ] /wordcloud - Generates wordcloud from the channel's message history
+	- [x] Basic command (fetches 75 msg)
+	- [ ] Number of messages to fetch as arg
+	- [ ] Fix the random errors
 ### Wiki
 
 - [ ] /list

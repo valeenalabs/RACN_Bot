@@ -1,7 +1,9 @@
-use crate::commands::entertainment::EntertainmentCommand;
-use crate::commands::wiki::WikiCommand;
-use crate::commands::{dev::DevCommand, util::UtilCommand};
-use crate::rss::{RssConfig, load_rss_config, rss_scheduler};
+use crate::{
+	commands::wiki::WikiCommand,
+	commands::entertainment::EntertainmentCommand,
+	commands::{dev::DevCommand, util::UtilCommand},
+	rss::{RssConfig, load_rss_config, rss_scheduler}
+};
 use anyhow::Result;
 use reqwest::Client as ReqwestClient;
 use sqlx::PgPool;
@@ -9,6 +11,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 use tokio::sync::RwLock;
 use tracing::{info, warn};
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as HttpClient;
@@ -57,9 +60,22 @@ impl Context {
     }
 }
 
+fn init_logging() {
+	// Create a filter that silences wordcloud-rs
+	let filter = EnvFilter::try_from_default_env()
+		.unwrap_or_else(|_| EnvFilter::new("info"))
+		.add_directive("wordcloud=off".parse().unwrap());
+
+	tracing_subscriber::registry()
+		.with(tracing_subscriber::fmt::layer())
+		.with(filter)
+		.init();
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
-    tracing_subscriber::fmt::init();
+	//unsafe { std::env::set_var("RUST_LOG", "info,wordcloud-rs=off"); }
+	init_logging();
 
     let discord_token = dotenvy::var("DISCORD_TOKEN").expect(
         "DISCORD_TOKEN env variable not \
