@@ -1,4 +1,5 @@
 // BOT IDS
+#[allow(unused)]
 pub const DEV_BOT_ID: u64 = 1390147658525573220;
 
 // DEVELOPMENT IDS

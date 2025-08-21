@@ -1,7 +1,7 @@
 use crate::{constants::*, database::DbEntry};
 use serde::Deserialize;
 use std::sync::LazyLock;
-use strum::{AsRefStr, Display, EnumProperty};
+use strum::{AsRefStr, Display, EnumCount, EnumProperty};
 use twilight_model::channel::message::component::{
     Button as TwilightButton, ButtonStyle, Component,
 };
@@ -131,19 +131,6 @@ pub enum ChannelType {
     Removal,
     #[default]
     None,
-}
-
-#[derive(Default)]
-pub enum RoleLevel {
-    #[default]
-    None,
-    Privateer,
-    Pirate,
-    FirstMate,
-    ChatMod,
-    Celestial,
-    Captain,
-    Dev,
 }
 
 impl UrlCategory {

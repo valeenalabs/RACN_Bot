@@ -1,9 +1,7 @@
+use crate::user::User;
 use crate::util::Util;
 use crate::{
     Context, commands,
-    commands::CommandHandler,
-    commands::dev::DevCommand,
-    commands::util::UtilCommand,
     config::UrlCategory,
     constants::DEV_ADD_LINKS,
     constants::{
@@ -15,12 +13,11 @@ use crate::{
 };
 use anyhow::Result;
 use std::mem;
-use std::ops::Deref;
 use std::sync::Arc;
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 use twilight_model::channel::message::EmojiReactionType;
 use twilight_model::gateway::event::Event;
-use twilight_model::gateway::payload::incoming::{ReactionAdd, ThreadCreate, ThreadUpdate};
+use twilight_model::gateway::payload::incoming::{ReactionAdd, Ready, ThreadCreate, ThreadUpdate};
 use twilight_model::id::Id;
 use twilight_model::{
     application::interaction::message_component::MessageComponentInteractionData,
@@ -49,14 +46,10 @@ fn is_url_channel(channel_id: u64) -> bool {
 pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
     match event {
-        Event::Ready(_) => info!("Bot is ready"),
+        Event::Ready(ready) => bot_ready(ctx, ready).await?,
         Event::ReactionAdd(reaction) => handle_reaction_add(ctx, reaction).await?,
-        Event::MessageCreate(message) => {
-            //info!("message_create");
-            handle_message_create(ctx, message).await?
-        }
+        Event::MessageCreate(message) => handle_message_create(ctx, message).await?,
         Event::InteractionCreate(interaction) => {
-            //    info!("interaction_create");
             handle_interaction_create(ctx, interaction).await?
         }
         Event::ThreadCreate(thread) => handle_thread_create(ctx, thread).await?,
@@ -64,6 +57,12 @@ pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
         _ => {}
     }
 
+    Ok(())
+}
+
+#[allow(unused)]
+async fn bot_ready(ctx: Arc<Context>, ready: Box<Ready>) -> Result<()> {
+    info!("Bot is started");
     Ok(())
 }
 
@@ -95,7 +94,7 @@ async fn handle_reaction_add(ctx: Arc<Context>, reaction: Box<ReactionAdd>) -> R
 }
 
 pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>) -> Result<()> {
-    tracing::debug!(
+    debug!(
         "MessageCreate event received: channel={}, user={} ({}), guild={:?}, content_len={}",
         message.channel_id.get(),
         message.author.name,
@@ -106,7 +105,7 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
 
     // Skip bot messages
     if message.author.bot {
-        tracing::debug!("Ignoring bot message from user: {}", message.author.name);
+        debug!("Ignoring bot message from user: {}", message.author.name);
         return Ok(());
     }
 
@@ -125,19 +124,18 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
     }
 
     if !is_url_channel(message.channel_id.get()) {
-        info!("not a url channel");
         return Ok(());
     }
 
     let channel_category = UrlCategory::from_channel(message.channel_id.get());
-    tracing::debug!(
+    debug!(
         "Channel {} mapped to category: {:?}",
         message.channel_id.get(),
         channel_category
     );
 
     if channel_category == UrlCategory::None {
-        tracing::debug!(
+        debug!(
             "Ignoring message in unsupported channel: {} from user: {}",
             message.channel_id.get(),
             message.author.name
@@ -145,14 +143,14 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
         return Ok(());
     }
 
-    info!(
+    debug!(
         "Processing URL submission in channel {} (category: {:?}) from user: {}",
         message.channel_id.get(),
         channel_category,
         message.author.name
     );
 
-    tracing::debug!(
+    debug!(
         "Message content: {}",
         if message.content.len() > 200 {
             format!(
@@ -165,7 +163,7 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
         }
     );
 
-    tracing::debug!(
+    debug!(
         "Built MessageData for submission processing: msg_id={}, user_id={}",
         message.id.get(),
         message.author.id.get()
@@ -225,6 +223,7 @@ pub async fn handle_thread_update(ctx: Arc<Context>, thread: Box<ThreadUpdate>) 
 
 // pub async fn handle_thread_delete(ctx: Arc<Context>, thread: ThreadDelete) {}
 
+/// Handler for the interactions
 pub async fn handle_interaction_create(
     ctx: Arc<Context>,
     mut interaction: Box<InteractionCreate>,
@@ -232,10 +231,8 @@ pub async fn handle_interaction_create(
     match interaction.kind {
         InteractionType::ApplicationCommand => {
             let interaction = *interaction;
-            if let Some(data) = interaction.data.clone() {
-                if let InteractionData::ApplicationCommand(cmd_data) = data {
-                    commands::dispatcher(ctx, interaction, cmd_data).await?;
-                }
+            if let Some(InteractionData::ApplicationCommand(cmd_data)) = interaction.data.clone() {
+                commands::dispatcher(ctx, interaction, cmd_data).await?;
             }
         }
         InteractionType::MessageComponent => {
@@ -252,7 +249,7 @@ pub async fn handle_interaction_create(
             }
         }
         _ => {
-            tracing::debug!("ignoring interaction type: {:?}", interaction.kind);
+            debug!("ignoring interaction type: {:?}", interaction.kind);
         }
     }
 
@@ -335,7 +332,7 @@ impl ButtonHandler {
             ctx.http
                 .delete_message(message.channel_id, message.id)
                 .await?;
-            tracing::info!("Deleted reply message {}", message.id);
+            info!("Deleted reply message {}", message.id);
         }
 
         Ok(())

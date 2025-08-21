@@ -62,12 +62,15 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 -  [ ] /drama [default: new,  og/original]- Generates funny drama
 	- [x] piracy (original)
 	- [ ] fmhy
+	- [ ] boring
+- [ ] /roast
 - /meme - Will send a funny meme (will only work in explodives)
 
 - [ ] /comic [garfield, ...] - Will send a random comic from the selection
 	- [ ] garfield
 	- [ ] ...ah ok 
-- [ ] /wordcloud - Generates wordcloud from the channel's message history
+- [ ] /wordcloud -yes
+- [ ] + Generates wordcloud from the channel's message history
 	- [x] Basic command (fetches 75 msg)
 	- [ ] Number of messages to fetch as arg
 	- [ ] Fix the random errors
@@ -101,4 +104,5 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 
 Those are suggested features that I am not sure yet about
 
-- Send a message in a thread about movie releases on Bluray or streaming services ([suggested by topdraggerna](https://discord.com/channels/956006107564879872/1397658354654121984/1406900480055054356))
+- Send a message in a thread about movie releases on Bluray or streaming services ([suggested by topfraggerna](https://discord.com/channels/956006107564879872/1397658354654121984/1406900480055054356))
+- Fortune cookie

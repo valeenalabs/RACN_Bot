@@ -34,7 +34,7 @@ pub async fn handle_new_submission(
     message_id: u64,
     content: String,
 ) -> Result<()> {
-    let Some(urls) = extract_urls(&ctx, content) else {
+    let Some(urls) = extract_urls(content) else {
         return Ok(());
     };
 
@@ -153,7 +153,7 @@ pub async fn reply(
     Ok(())
 }
 
-fn extract_urls(ctx: &Arc<Context>, msg_content: String) -> Option<Vec<String>> {
+fn extract_urls(msg_content: String) -> Option<Vec<String>> {
     let url_regexes = [
         Regex::new(r"https?://\S{3,}").unwrap(), // Minimum 3 chars after
         // protocol

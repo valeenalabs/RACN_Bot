@@ -1,8 +1,8 @@
 use crate::{
-	commands::wiki::WikiCommand,
-	commands::entertainment::EntertainmentCommand,
-	commands::{dev::DevCommand, util::UtilCommand},
-	rss::{RssConfig, load_rss_config, rss_scheduler}
+    commands::entertainment::EntertainmentCommand,
+    commands::wiki::WikiCommand,
+    commands::{dev::DevCommand, util::UtilCommand},
+    rss::{RssConfig, load_rss_config, rss_scheduler},
 };
 use anyhow::Result;
 use reqwest::Client as ReqwestClient;
@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
 use tokio::sync::RwLock;
 use tracing::{info, warn};
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
+use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as HttpClient;
@@ -30,6 +30,7 @@ mod database;
 mod event_handler;
 mod rss;
 mod url;
+mod user;
 mod util;
 
 type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
@@ -61,21 +62,21 @@ impl Context {
 }
 
 fn init_logging() {
-	// Create a filter that silences wordcloud-rs
-	let filter = EnvFilter::try_from_default_env()
-		.unwrap_or_else(|_| EnvFilter::new("info"))
-		.add_directive("wordcloud=off".parse().unwrap());
+    // Create a filter that silences wordcloud-rs
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("info"))
+        .add_directive("wordcloud=off".parse().unwrap());
 
-	tracing_subscriber::registry()
-		.with(tracing_subscriber::fmt::layer())
-		.with(filter)
-		.init();
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer())
+        .with(filter)
+        .init();
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
-	//unsafe { std::env::set_var("RUST_LOG", "info,wordcloud-rs=off"); }
-	init_logging();
+    //unsafe { std::env::set_var("RUST_LOG", "info,wordcloud-rs=off"); }
+    init_logging();
 
     let discord_token = dotenvy::var("DISCORD_TOKEN").expect(
         "DISCORD_TOKEN env variable not \
@@ -154,16 +155,6 @@ async fn main() -> Result<()> {
 
 async fn startup_tasks(_ctx: Arc<Context>) -> Result<()> {
     Ok(())
-}
-
-/// Quick regex check to avoid expensive URL processing
-fn has_potential_urls(content: &str) -> bool {
-    // Basic patterns that might indicate URLs
-    content.contains("http")
-        || content.contains("www.")
-        || content.contains(".com")
-        || content.contains(".org")
-        || content.contains(".net")
 }
 
 /// Register all slash commands with Discord

@@ -45,7 +45,6 @@ impl CommandRunner for RefreshDbCommand {
         .await?;
 
         // Call the actual wiki URL fetching function in the background
-        let ctx_clone = ctx.clone();
         tokio::spawn(async move { todo!() });
 
         Ok(())
