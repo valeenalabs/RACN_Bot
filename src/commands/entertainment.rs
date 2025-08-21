@@ -62,6 +62,8 @@ enum DramaType {
     #[default]
     #[option(name = "piracy", value = "piracy")]
     Piracy,
+	#[option(name = "boring", value = "boring")]
+	Boring,
 }
 
 #[derive(CommandModel, CreateCommand, Debug)]
@@ -84,8 +86,124 @@ impl CommandRunner for DramaCommand {
                 false,
             )
             .await?
+        } else if self.drama_type == DramaType::Boring {
+	        let boring_drama_phrases: Vec<&str> = vec![
+		        "The quarterly reports don't lie, Margaret.",
+		        "You can't just waltz back into this office like nothing happened.",
+		        "I've been waiting by the phone for three days.",
+		        "The merger changes everything between us.",
+		        "Your father would be disappointed in the choices you've made.",
+		        "I saw you at the coffee shop with him yesterday.",
+		        "The promotion should have been mine, and you know it.",
+		        "We need to talk about what happened at the company retreat.",
+		        "I found the letter you wrote but never sent.",
+		        "The board of directors has made their decision.",
+		        "You promised me you'd be there for the presentation.",
+		        "I can't keep covering for your mistakes, David.",
+		        "The insurance claim was denied again.",
+		        "Your mother called about the family dinner next Sunday.",
+		        "I've been thinking about what you said in the elevator.",
+		        "The lease on the downtown office expires next month.",
+		        "You left your reading glasses in my car again.",
+		        "The accountant found discrepancies in last month's budget.",
+		        "I heard you're transferring to the Seattle branch.",
+		        "We've been neighbors for twelve years, and this is how it ends?",
+		        "The committee meeting has been moved to Thursday.",
+		        "I never should have trusted you with the Peterson account.",
+		        "Your parking spot assignment has been revoked.",
+		        "The annual performance review is next week.",
+		        "I saw the email you sent to HR about me.",
+		        "The copier repair technician is coming tomorrow.",
+		        "You missed the deadline for the Henderson proposal.",
+		        "I found your umbrella in the conference room.",
+		        "The new intern reminds me of you when you started here.",
+		        "Your expense report from last month was rejected.",
+		        "I can't believe you forgot about the client lunch.",
+		        "The building maintenance crew needs access to your office.",
+		        "You never returned my stapler from three months ago.",
+		        "The parking garage rates are increasing next quarter.",
+		        "I heard you're taking vacation time during the busy season.",
+		        "Your computer password expires in two days.",
+		        "The office holiday party planning committee needs volunteers.",
+		        "I saw you leaving early again on Friday.",
+		        "The new dress code policy affects everyone in our department.",
+		        "You left the conference room projector on all weekend.",
+		        "I can't cover your shift at the trade show booth.",
+		        "The supply closet inventory doesn't match the records.",
+		        "Your dental appointment conflicts with the team meeting.",
+		        "I found your coffee mug in the break room sink again.",
+		        "The fire drill evacuation route has changed.",
+		        "You never submitted your timesheet for approval.",
+		        "The office thermostat is broken on our floor.",
+		        "I heard you're carpooling with someone from accounting.",
+		        "Your library books are three weeks overdue.",
+		        "The printer toner needs to be replaced before Monday.",
+		        "I can't believe you ordered lunch without asking anyone else.",
+		        "The security badge reader is malfunctioning near your cubicle.",
+		        "You forgot to water the office plants again.",
+		        "The monthly safety training is mandatory for all employees.",
+		        "I saw you using the executive bathroom yesterday.",
+		        "Your subscription to the industry magazine expired.",
+		        "The office recycling bins haven't been emptied in weeks.",
+		        "You left your lunch in the refrigerator over the weekend.",
+		        "The elevator inspection is scheduled for tomorrow morning.",
+		        "I can't find the backup files you promised to organize.",
+		        "Your business cards have the old company logo.",
+		        "The conference call audio quality was terrible on your end.",
+		        "You never responded to the team building survey.",
+		        "The office supply budget has been reduced by fifteen percent.",
+		        "I heard you're switching to the morning yoga class.",
+		        "Your desk lamp has been flickering for two weeks.",
+		        "The client feedback forms need to be processed by Friday.",
+		        "You missed the mandatory diversity training session.",
+		        "The office coffee machine is out of order again.",
+		        "I can't believe you scheduled a personal call during work hours.",
+		        "Your parking permit renewal notice is on your desk.",
+		        "The team lunch reservation was cancelled due to your absence.",
+		        "You left the office door unlocked when you left yesterday.",
+		        "The new employee handbook has updated vacation policies.",
+		        "I saw you taking extra napkins from the cafeteria.",
+		        "Your computer monitor brightness is disturbing other workers.",
+		        "The office book club selection for next month is due.",
+		        "You forgot to sign out the company vehicle logbook.",
+		        "The quarterly team photo session is next Tuesday.",
+		        "I can't locate the files you borrowed from my cabinet.",
+		        "Your health insurance enrollment period ends tomorrow.",
+		        "The office potluck signup sheet is missing your contribution.",
+		        "You left the copier paper tray empty after your print job.",
+		        "The building security cameras captured you leaving late.",
+		        "I heard you're switching from decaf to regular coffee.",
+		        "Your desk phone voicemail box is completely full.",
+		        "The office emergency contact information needs updating.",
+		        "You never returned the borrowed extension cord.",
+		        "The monthly department newsletter deadline is approaching.",
+		        "I can't believe you used the last of the printer paper.",
+		        "Your cubicle decorations violate the new workplace guidelines.",
+		        "The office first aid kit is missing several items.",
+		        "You forgot to lock your computer screen during lunch break.",
+		        "The annual office supply order form is due next week.",
+		        "I saw you adjusting the conference room temperature again.",
+		        "Your professional development seminar request was denied.",
+		        "The office suggestion box hasn't been checked in months.",
+		        "You left your car windows down in the parking lot.",
+		        "The team building retreat location has been changed.",
+		        "I can't find the meeting notes you promised to distribute.",
+		        "Your office chair height adjustment is squeaking loudly.",
+		        "The company picnic volunteer coordination meeting is tomorrow.",
+		        "You never submitted your reimbursement receipts from the conference.",
+		        "The office bulletin board announcements are three months old.",
+		        "I heard you're switching to the afternoon fitness class.",
+		        "Your desk drawer lock mechanism appears to be broken.",
+		        "The quarterly performance metrics spreadsheet needs your input.",
+		        "You left the break room microwave door open overnight.",
+		        "The office plant watering schedule rotation includes your name.",
+	        ];
+
+	        let drama = boring_drama_phrases[fastrand::usize(..boring_drama_phrases.len())];
+
+	        send_response(interaction, ctx, drama, false).await?
         } else if self.drama_type == DramaType::Fmhy {
-            send_response(interaction, ctx, "drama", false).await?
+	        send_response(interaction, ctx, "told you it wasnt ready", false).await?;
         }
 
         Ok(())
@@ -99,7 +217,7 @@ pub struct ComicCommand;
 
 impl CommandRunner for ComicCommand {
     async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-        let content = "here's your comic";
+        let content = "go away, i have nothing for you now";
         send_response(interaction, ctx, content, false).await
     }
 }
