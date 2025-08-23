@@ -64,10 +64,8 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 	- [ ] fmhy
 	- [ ] boring
 - [ ] /meme - Will send a funny meme (will only work in explodives)
-
 - [ ] /comic [garfield, ...] - Will send a random comic from the selection
 	- [ ] garfield
-- [ ] /wordcloud 
 - [ ] Generates wordcloud from the channel's message history
 	- [x] Basic command (fetches 75 msg)
 	- [ ] Number of messages to fetch as arg
@@ -75,8 +73,10 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 ### Wiki
 - [ ] /list
 - [ ] /url-counter [all, category name] - the bot will reply with the number of urls
+	- [x] option: all ✅ 2025-08-23
+	- [ ] option: category name
 - [ ] /check-link (or /verify-link?) - user can use this command to check the validity of a link and the bot will answer with an ephemeral message
-- [ ] /search
+- [x] /search ✅ 2025-08-23
 ### Utils
 
 - [ ] /fixembeb
