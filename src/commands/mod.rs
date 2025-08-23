@@ -68,31 +68,30 @@ async fn send_response(
 }
 
 async fn send_embed_response(
-	interaction: InteractionCreate,
-	ctx: Arc<Context>,
-	embeds: Vec<Embed>,
-	ephemeral: bool,
+    interaction: InteractionCreate,
+    ctx: Arc<Context>,
+    embeds: Vec<Embed>,
+    ephemeral: bool,
 ) -> Result<()> {
-	let client = ctx.http.interaction(interaction.application_id);
+    let client = ctx.http.interaction(interaction.application_id);
 
-	let mut data = InteractionResponseDataBuilder::new().embeds(embeds);
+    let mut data = InteractionResponseDataBuilder::new().embeds(embeds);
 
-	if ephemeral {
-		data = data.flags(MessageFlags::EPHEMERAL);
-	}
+    if ephemeral {
+        data = data.flags(MessageFlags::EPHEMERAL);
+    }
 
-	let response = InteractionResponse {
-		kind: InteractionResponseType::ChannelMessageWithSource,
-		data: Some(data.build()),
-	};
+    let response = InteractionResponse {
+        kind: InteractionResponseType::ChannelMessageWithSource,
+        data: Some(data.build()),
+    };
 
-	client
-		.create_response(interaction.id, &interaction.token, &response)
-		.await?;
+    client
+        .create_response(interaction.id, &interaction.token, &response)
+        .await?;
 
-	Ok(())
+    Ok(())
 }
-
 
 pub mod dev;
 pub mod entertainment;

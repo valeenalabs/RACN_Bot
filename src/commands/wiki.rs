@@ -1,9 +1,10 @@
-use std::collections::HashSet;
-use crate::commands::{CommandHandler, CommandRunner, send_response, send_embed_response};
+use crate::commands::{CommandHandler, CommandRunner, send_embed_response, send_response};
 use crate::config::UrlCount;
+use crate::url::wiki_urls::WikiUrl;
 use crate::{Context, database};
 use anyhow::{Context as AnyhowContext, Result};
 use num_format::{Locale, ToFormattedString};
+use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::info;
 use twilight_interactions::command::{CommandModel, CreateCommand};
@@ -11,7 +12,6 @@ use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::channel::message::Embed;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 use twilight_util::builder::embed::EmbedBuilder;
-use crate::url::wiki_urls::WikiUrl;
 
 #[derive(CommandModel, CreateCommand, Debug)]
 #[command(name = "wiki", desc = "Wiki Commands")]
@@ -68,60 +68,44 @@ pub struct SearchWikiCommand {
 
 impl CommandRunner for SearchWikiCommand {
     async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-	    let query = self.query.trim();
+        let query = self.query.trim();
         let search_results = database::search_wiki_urls_by_name(ctx.clone(), query).await?;
-		let embed = Self::search_results_embed(&self.query, search_results).await;
+        let embed = Self::search_results_embed(&self.query, search_results).await;
 
         send_embed_response(interaction, ctx, vec![embed], false).await
     }
 }
 
 impl SearchWikiCommand {
-	async fn search_results_embed(query: &String, results: HashSet<WikiUrl>) -> Embed {
+	async fn search_results_embed(query: &str, results: HashSet<WikiUrl>) -> Embed {
 		let embed_title = format!("Search results for *{}*", query);
-		let mut embed_description = String::new();
-		if results.is_empty() {
-			embed_description = String::from("No results were found!")
+
+		let embed_description = if results.is_empty() {
+			"No results were found!".to_string()
 		} else {
-			embed_description = results
+			results
 				.iter()
 				.take(30)
-				.filter_map(|r|
-					match (&r.is_starred, r.is_list, r.is_index) {
-						(true, false, false) => {
-							Some(format!("\
-										 {category} => STAR_ICON **[{name}]\
-						 		 	   	({url})**",
-							             category = r.category,
-							             name = r.name,
-							             url = r.url))
-						}
-						(false, true, false) => {
-							Some(format!("{category} => LIST_ICON [{name}]({url})", category = r
-								.category, name = r.name, url = r.url))
-						}
-						(false, false, true) => {
-							Some(format!("{cat} INDEX_ICON => [{name}]({url})", cat = r.category,
-							             name = r.name, url = r.url))
-						}
-						(false, false, false) => {
-							Some(format!("{} => [{}]({})", r.category, r.name, r.url))
-						}
-						_ => { Some(format!("{} => [{}]({})", r.category, r.name, r.url)) }
-					}
-				)
+				.map(|r| {
+					let (prefix, style) = match (r.is_starred, r.is_list, r.is_index) {
+						(true, false, false) => ("⭐ ", "**"),
+						(false, true, false) => ("↪️ ", "**"),
+						(false, false, true) => ("🌐 ", "**"),
+						_ => ("", ""),
+					};
+					format!("{} / {} 🔹 {prefix}{style}[{}]({}){style} 🔹", r.category, r
+						.sub_category, r.name, r
+						.url)
+				})
 				.collect::<Vec<_>>()
-				.join("\n");
-		}
+				.join("\n")
+		};
 
-		let embed = EmbedBuilder::new()
+		EmbedBuilder::new()
 			.title(embed_title)
 			.description(embed_description)
-			.build();
-
-		embed
+			.build()
 	}
-
 }
 
 
