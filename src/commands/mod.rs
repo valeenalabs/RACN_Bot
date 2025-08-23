@@ -1,12 +1,12 @@
 use crate::{
-	Context, commands::dev::DevCommand, commands::entertainment::EntertainmentCommand,
-	commands::rss_commands::RssCommand, commands::util::UtilCommand, commands::wiki::WikiCommand,
+    Context, commands::dev::DevCommand, commands::entertainment::EntertainmentCommand,
+    commands::rss_commands::RssCommand, commands::util::UtilCommand, commands::wiki::WikiCommand,
 };
 use anyhow::Result;
 use std::sync::Arc;
-use tracing::{debug, warn};
+use tracing::debug;
 use twilight_model::application::interaction::application_command::CommandData;
-use twilight_model::channel::message::MessageFlags;
+use twilight_model::channel::message::{Embed, MessageFlags};
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_util::builder::InteractionResponseDataBuilder;
@@ -66,6 +66,33 @@ async fn send_response(
 
     Ok(())
 }
+
+async fn send_embed_response(
+	interaction: InteractionCreate,
+	ctx: Arc<Context>,
+	embeds: Vec<Embed>,
+	ephemeral: bool,
+) -> Result<()> {
+	let client = ctx.http.interaction(interaction.application_id);
+
+	let mut data = InteractionResponseDataBuilder::new().embeds(embeds);
+
+	if ephemeral {
+		data = data.flags(MessageFlags::EPHEMERAL);
+	}
+
+	let response = InteractionResponse {
+		kind: InteractionResponseType::ChannelMessageWithSource,
+		data: Some(data.build()),
+	};
+
+	client
+		.create_response(interaction.id, &interaction.token, &response)
+		.await?;
+
+	Ok(())
+}
+
 
 pub mod dev;
 pub mod entertainment;

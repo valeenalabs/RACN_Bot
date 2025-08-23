@@ -1,11 +1,11 @@
 use crate::{constants::*, database::DbEntry};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
-use strum::{AsRefStr, Display, EnumCount, EnumProperty};
+use strum::{AsRefStr, Display, EnumProperty};
+use tokio::sync::RwLock;
 use twilight_model::channel::message::component::{
     Button as TwilightButton, ButtonStyle, Component,
 };
-
 pub(crate) static UI_CONFIG: LazyLock<UiConfig> = LazyLock::new(|| {
     let config_str = include_str!("../config/ui_text.toml");
     toml::from_str(config_str).expect("Failed to parse UI config")
@@ -15,6 +15,43 @@ static PIRACY_DRAMA: LazyLock<PiracyDrama> = LazyLock::new(|| {
     let drama_str = include_str!("../config/piracy_drama.json");
     serde_json::from_str(drama_str).expect("Failed to parse piracy_drama.json")
 });
+
+#[derive(Deserialize, Serialize, Clone)]
+pub struct UrlCount {
+    url_count: usize,
+}
+
+static URL_COUNT_CACHE: LazyLock<RwLock<UrlCount>> = LazyLock::new(|| {
+    let file = include_str!("../config/fmhy_url_count.toml");
+    let config: UrlCount = toml::from_str(file).expect("Failed to parse fmhy_url_count.toml");
+    RwLock::new(config)
+});
+
+impl UrlCount {
+    const CONFIG_PATH: &'static str = "config/fmhy_url_count.toml";
+
+    pub async fn get_count() -> anyhow::Result<usize> {
+        let cache = URL_COUNT_CACHE.read().await;
+        Ok(cache.url_count)
+    }
+
+    pub async fn update_count(new_count: usize) -> anyhow::Result<()> {
+        // Update cache
+        {
+            let mut cache = URL_COUNT_CACHE.write().await;
+            cache.url_count = new_count;
+        }
+
+        // Write to file
+        let config = UrlCount {
+            url_count: new_count,
+        };
+        let toml_string = toml::to_string_pretty(&config)?;
+        async_fs::write(Self::CONFIG_PATH, toml_string).await?;
+
+        Ok(())
+    }
+}
 
 #[derive(Deserialize, Debug)]
 pub struct PiracyDrama {
@@ -89,6 +126,7 @@ pub struct UrlCategories {
     pub removed: UrlCategoryData,
 }
 
+#[allow(unused)]
 #[derive(Deserialize, Debug)]
 pub struct UrlCategoryData {
     pub field_title: String,
@@ -96,6 +134,7 @@ pub struct UrlCategoryData {
     pub needs_discord_link: bool,
 }
 
+#[allow(unused)]
 #[derive(Deserialize, Debug)]
 pub struct Buttons {
     pub delete_all: Button,
@@ -123,6 +162,7 @@ pub enum UrlCategory {
     None,
 }
 
+#[allow(unused)]
 #[derive(Default, Debug, PartialEq)]
 pub enum ChannelType {
     // NEW SUBMISSION
@@ -151,6 +191,7 @@ impl UrlCategory {
         self.data().needs_discord_link
     }
 
+    #[allow(unused)]
     pub fn emoji(&self) -> &str {
         &self.data().emoji
     }
@@ -201,6 +242,7 @@ pub trait UrlFormatter {
     fn format_for_embed(&self, category: &UrlCategory) -> Option<String>;
 }
 
+#[allow(unused)]
 impl UrlFormatter for Vec<String> {
     fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
         if self.is_empty() {

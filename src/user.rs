@@ -1,10 +1,8 @@
 use crate::Context;
-use fastrand::u64;
 use std::sync::Arc;
-use strum::{EnumIter, EnumProperty, IntoEnumIterator};
-use tracing::info;
-use twilight_model::id::marker::{GuildMarker, RoleMarker};
-use twilight_model::{id::Id, id::marker::UserMarker};
+use strum::{EnumIter, IntoEnumIterator};
+use twilight_model::id::Id;
+use twilight_model::id::marker::RoleMarker;
 /*
     This module is a wild idea I have to create my own user structure to better regroup all
     things related to the user in the code. WIP.

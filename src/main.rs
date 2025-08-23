@@ -1,11 +1,11 @@
+use crate::commands::rss_commands::RssCommand;
 use crate::constants::{DEV_ADD_LINKS, DEV_REMOVE_SITES};
-use crate::url::{fetch_wiki_urls, handle_new_submission};
+use crate::url::{handle_new_submission, wiki_urls::WikiUrlFetcher};
 use crate::{
-	commands::entertainment::EntertainmentCommand,
-	commands::wiki::WikiCommand,
-	commands::{dev::DevCommand, util::UtilCommand},
-	commands::rss_commands,
-	rss::{RssConfig, load_rss_config, rss_scheduler},
+    commands::entertainment::EntertainmentCommand,
+    commands::wiki::WikiCommand,
+    commands::{dev::DevCommand, util::UtilCommand},
+    rss::{RssConfig, load_rss_config, rss_scheduler},
 };
 use anyhow::Result;
 use reqwest::Client as ReqwestClient;
@@ -15,7 +15,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use tokio::sync::RwLock;
 use tokio::time::interval;
-use tracing::{info, warn};
+use tracing::{error, info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
@@ -28,7 +28,6 @@ use twilight_model::{
     id::marker::ApplicationMarker,
 };
 use twilight_standby::Standby;
-use crate::commands::rss_commands::RssCommand;
 
 mod commands;
 mod config;
@@ -45,6 +44,7 @@ type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
 pub(crate) static VALID_URLS_MESSAGE: LazyLock<ValidUrlsMap> =
     LazyLock::new(|| Arc::new(RwLock::new(HashMap::new())));
 
+#[derive(Clone, Debug)]
 pub struct Context {
     pub http: Arc<HttpClient>,
     pub db_pool: Arc<PgPool>,
@@ -161,22 +161,37 @@ async fn main() -> Result<()> {
 }
 
 async fn startup_tasks(ctx: Arc<Context>) -> Result<()> {
-    //startup_fetch_messages(&ctx).await?;
+	if let Err(e) = WikiUrlFetcher::start_fetching(Arc::clone(&ctx)).await {
+		error!("Error while parsing the URLs from the wiki: {e}")
+	}
+
+    if dotenvy::var("DEV_MODE").expect("Expected DEV_MODE") == "true" {
+        info!("DEV_MODE is on, skipping startup tasks...");
+        return Ok(());
+    }
+
+    info!("DEV_MODE is OFF, beginning startup tasks...");
+
+    startup_fetch_messages(&ctx).await?;
+
+
     // wait 12 hours
     let mut interval = interval(Duration::from_secs(43200));
 
     loop {
         interval.tick().await;
-        fetch_wiki_urls(&ctx).await
+        if let Err(e) = WikiUrlFetcher::start_fetching(Arc::clone(&ctx)).await {
+            error!("Error while parsing the URLs from the wiki: {e}")
+        }
     }
 }
 
 async fn startup_fetch_messages(ctx: &Arc<Context>) -> Result<()> {
     let channel_id = 1390113377300381787;
 
-	let emoji_raised_hand = EmojiReactionType::Unicode {
-		name: "✋".to_string()
-	};
+    let emoji_raised_hand = EmojiReactionType::Unicode {
+        name: "✋".to_string(),
+    };
     let emoji_ok = EmojiReactionType::Unicode {
         name: "✅".to_string(),
     };
@@ -186,16 +201,19 @@ async fn startup_fetch_messages(ctx: &Arc<Context>) -> Result<()> {
 
     let dev_channels = vec![DEV_ADD_LINKS, DEV_REMOVE_SITES];
     for channel in dev_channels {
-	    let channel_messages = ctx.http.channel_messages(Id::new(channel)).limit(50).await?;
+        let channel_messages = ctx
+            .http
+            .channel_messages(Id::new(channel))
+            .limit(50)
+            .await?;
         for message in channel_messages.model().await? {
-            let has_status_reaction = message
-                .reactions
-                .iter()
-                .any(|r| r.emoji == emoji_ok || r.emoji == emoji_warning || r.emoji == emoji_raised_hand);
+            let has_status_reaction = message.reactions.iter().any(|r| {
+                r.emoji == emoji_ok || r.emoji == emoji_warning || r.emoji == emoji_raised_hand
+            });
 
             if !has_status_reaction {
-	            let mut timer = interval(Duration::from_secs(2));
-	            timer.tick().await;
+                let mut timer = interval(Duration::from_secs(2));
+                timer.tick().await;
 
                 handle_new_submission(
                     Arc::clone(ctx),

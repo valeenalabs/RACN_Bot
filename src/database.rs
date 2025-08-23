@@ -1,5 +1,7 @@
+use crate::url::wiki_urls::WikiUrl;
 use crate::{Context, config::UrlCategory};
 use sqlx::{Error as SqlxError, Execute, QueryBuilder, Row};
+use std::collections::HashSet;
 /// Database operations for URL management.
 ///
 /// This module provides functions for interacting with the PostgreSQL database
@@ -239,19 +241,69 @@ pub async fn insert(
     Ok(())
 }
 
-pub async fn insert_wiki_urls(ctx: &Arc<Context>, entries: Vec<DbEntry>) -> Result<(), SqlxError> {
+pub async fn search_wiki_urls_by_name(
+    ctx: Arc<Context>,
+    search_term: &str,
+) -> Result<HashSet<WikiUrl>, SqlxError> {
+    let rows = sqlx::query_as!(
+        WikiUrl,
+        "SELECT id as uuid, url, name, category, sub_category, is_starred, is_index, is_list
+         FROM wiki_urls
+         WHERE name ILIKE $1",
+        format!("%{}%", search_term)
+    )
+    .fetch_all(ctx.db_pool.as_ref())
+    .await?;
+
+    Ok(rows.into_iter().collect())
+}
+
+pub async fn insert_wiki_urls(
+    ctx: &Arc<Context>,
+    entries: HashSet<WikiUrl>,
+) -> Result<(), SqlxError> {
+    const BATCH_SIZE: usize = 1000;
+
+    let entries_vec: Vec<_> = entries.into_iter().collect();
     let mut tx = ctx.db_pool.begin().await?;
-    let mut query_builder = QueryBuilder::new("INSERT INTO wiki_urls (url, name)");
 
-    query_builder.push_values(
-        entries.iter().map(|e| (&e.url, &e.name)),
-        |mut b, (url, name)| {
-            b.push_bind(url).push_bind(name);
-        },
-    );
+    // Clear existing data
+    sqlx::query("DELETE FROM wiki_urls")
+        .execute(&mut *tx)
+        .await?;
 
-    query_builder.push(" ON CONFLICT (url) DO NOTHING");
-    query_builder.build().execute(&mut *tx).await?;
+    for chunk in entries_vec.chunks(BATCH_SIZE) {
+        let mut query_builder = QueryBuilder::new(
+            "INSERT INTO wiki_urls (id, url, name, category, sub_category, is_starred, is_index, is_list)",
+        );
+
+        query_builder.push_values(
+            chunk.iter().map(|e| {
+                (
+                    &e.uuid,
+                    &e.url,
+                    &e.name,
+                    &e.category,
+                    &e.sub_category,
+                    &e.is_starred,
+                    &e.is_index,
+                    &e.is_list,
+                )
+            }),
+            |mut b, (uuid, url, name, category, sub_category, is_starred, is_index, is_list)| {
+                b.push_bind(uuid)
+                    .push_bind(url)
+                    .push_bind(name)
+                    .push_bind(category)
+                    .push_bind(sub_category)
+                    .push_bind(is_starred)
+                    .push_bind(is_index)
+                    .push_bind(is_list);
+            },
+        );
+
+        query_builder.build().execute(&mut *tx).await?;
+    }
 
     tx.commit().await?;
     Ok(())

@@ -2,9 +2,8 @@ use crate::Context;
 use crate::config::{
     UI_CONFIG, UrlCategory, UrlFormatter, delete_all_button, get_valid_links_button,
 };
-use crate::database::{DbEntry, find_url_entry, insert, insert_wiki_urls};
+use crate::database::{DbEntry, find_url_entry, insert};
 use anyhow::Result;
-use pulldown_cmark::{Event, Tag, TagEnd};
 use regex::Regex;
 use std::sync::Arc;
 use tracing::error;
@@ -67,11 +66,14 @@ pub async fn handle_new_submission(
     }
 
     if !queue_entries.is_empty() | !removed_entries.is_empty() | !wiki_urls.is_empty() {
-	    let emoji = RequestReactionType::Unicode { name: "⚠️" };
-	    if let Err(e) = ctx.http.create_reaction(Id::new(channel_id), Id::new(message_id), &emoji)
-		    .await {
-		    error!("Failed to send reaction warning reaction: {}", e);
-	    }
+        let emoji = RequestReactionType::Unicode { name: "⚠️" };
+        if let Err(e) = ctx
+            .http
+            .create_reaction(Id::new(channel_id), Id::new(message_id), &emoji)
+            .await
+        {
+            error!("Failed to send reaction warning reaction: {}", e);
+        }
         // Send reply
         if let Err(e) = reply(
             ctx.clone(),
@@ -187,45 +189,140 @@ fn extract_urls(msg_content: String) -> Option<Vec<String>> {
     Some(found_urls)
 }
 
-pub async fn fetch_wiki_urls(ctx: &Arc<Context>) {
-    let request = reqwest::get("https://api.fmhy.net/single-page")
-        .await
-        .unwrap()
-        .text()
-        .await
-        .unwrap();
-    let parser = pulldown_cmark::Parser::new(&request);
-    let mut url = String::new();
-    let mut url_text = String::new();
-    let mut in_link = false;
-    let mut urls_vec: Vec<DbEntry> = Vec::new();
+pub mod wiki_urls {
+    use crate::config::{UrlCount};
+    use crate::{Context, database};
+    use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
+    use std::collections::HashSet;
+    use std::sync::Arc;
+    use tracing::{debug, error, info};
+    use uuid::Uuid;
 
-    for event in parser {
-        match event {
-            Event::Start(Tag::Link { dest_url, .. }) => {
-                url = dest_url.to_string();
-                url_text.clear();
-                in_link = true;
+    #[derive(Hash, PartialOrd, PartialEq, Ord, Eq, Debug)]
+    #[derive(Clone)]
+pub struct WikiUrl {
+        pub uuid: Uuid,
+        pub url: String,
+        pub name: String,
+        pub category: String,
+        pub sub_category: String,
+        pub is_starred: bool,
+        pub is_index: bool,
+        pub is_list: bool,
+    }
+
+    impl WikiUrl {
+        pub fn new(
+            uuid: Uuid,
+            url: String,
+            name: String,
+            category: String,
+            sub_category: String,
+            is_starred: bool,
+            is_index: bool,
+            is_list: bool,
+        ) -> WikiUrl {
+            WikiUrl {
+                uuid,
+                url,
+                name,
+                category,
+                sub_category,
+                is_starred,
+                is_index,
+                is_list,
             }
-            Event::End(TagEnd::Link) => {
-                if in_link {
-                    in_link = false;
-                    let wiki_url = clean_url(&url).to_string();
-                    let name = url_text.clone();
-                    let wiki_db_entry = DbEntry::new().with_url(wiki_url).with_name(name);
-                    urls_vec.push(wiki_db_entry);
-                }
-            }
-            #[allow(unused)]
-            Event::Text(text) if in_link => {
-                url_text.push_str(&text);
-                continue;
-            }
-            _ => {}
         }
     }
-    if let Err(e) = insert_wiki_urls(ctx, urls_vec).await {
-        error!("Error while inserting wiki urls to database: {e}");
+
+    pub struct WikiUrlFetcher;
+
+    impl WikiUrlFetcher {
+        pub async fn start_fetching(ctx: Arc<Context>) -> anyhow::Result<()> {
+
+	        let md_file = reqwest::get("https://api.fmhy.net/single-page").await?.text().await?;
+	        let all_links = Self::process_md_file(md_file.as_str()).await?;
+	        database::insert_wiki_urls(&ctx, all_links.clone()).await?;
+	        UrlCount::update_count(all_links.len()).await?;
+
+	        Ok(())
+        }
+
+        async fn process_md_file(content: &str) -> anyhow::Result<HashSet<WikiUrl>> {
+            let parser = Parser::new(content);
+            let mut links = HashSet::new();
+            let mut current_h1 = String::new();
+            let mut current_h2 = String::new();
+            let mut bold_depth: i32 = 0;
+            let mut current_text = String::new();
+            let mut pending_link: Option<String> = None;
+            for event in parser {
+                match event {
+                    Event::Start(Tag::Heading {
+                        level: HeadingLevel::H1,
+                        ..
+                    }) => {
+                        current_text.clear();
+                    }
+                    Event::Start(Tag::Heading {
+                        level: HeadingLevel::H2,
+                        ..
+                    }) => {
+                        current_text.clear();
+                    }
+                    Event::End(TagEnd::Heading(HeadingLevel::H1)) => {
+                        current_h1 = current_text.clone();
+                        current_text.clear();
+                    }
+                    Event::End(TagEnd::Heading(HeadingLevel::H2)) => {
+                        current_h2 = current_text.clone();
+                        current_text.clear();
+                    }
+                    Event::Start(Tag::Strong) => {
+                        bold_depth += 1;
+                        current_text.clear();
+                    }
+                    Event::End(TagEnd::Strong) => {
+                        bold_depth = bold_depth.saturating_sub(1);
+                    }
+                    Event::Start(Tag::Link { dest_url, .. }) => {
+                        pending_link = Some(dest_url.to_string());
+                        current_text.clear();
+                    }
+                    Event::End(TagEnd::Link) => {
+	                    if let Some(url) = pending_link.take() {
+		                    let (is_starred, is_index, is_list) = if bold_depth > 0 {
+			                    (
+				                    current_text.starts_with('⭐'),
+				                    current_text.starts_with('🌐'),
+				                    current_text.starts_with("↪️"),
+			                    )
+		                    } else {
+			                    
+			                    (false, false, false)
+		                    };
+
+		                    links.insert(WikiUrl::new(
+			                    Uuid::new_v4(),
+			                    url,
+			                    current_text.clone(),
+			                    current_h1.clone(),
+			                    current_h2.clone(),
+			                    is_starred,
+			                    is_index,
+			                    is_list,
+		                    ));
+                        }
+                        current_text.clear();
+                    }
+                    Event::Text(text) => {
+                        current_text.push_str(&text);
+                    }
+                    _ => {}
+                }
+            }
+            Ok(links)
+        }
     }
 }
 

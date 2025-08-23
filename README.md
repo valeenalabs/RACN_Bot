@@ -39,9 +39,9 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 	- [x] It will ignore any messages with the ✋ reaction.
 - Answer in DMs
 	- [ ] To links
-- [ ] Notify users when their link-testing submission was approved or rejected
-- [ ] Notify users when their suggestion was approved or rejected
-- [x] When a user will react with 🔖 (emoji looks different on discord), the bot will send a DM to the user with an embed containing the message, its content, and the link of the message
+- [ ] Notify users when their link-testing submission was approved or rejected (opt in)
+- [ ] Notify users when their suggestion was approved or rejected (opt in)
+- [x] When a user will react with 🔖 (emoji looks different on discord), the bot will send a DM to the user with an embed containing the message, its content, and the link of the messagi s tis
 - Replacing FreeStuff bot
 	- Post about...
 		- [ ] Free to Keep Games
@@ -79,7 +79,7 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 - [ ] /search
 ### Utils
 
-- [ ] /fixembed
+- [ ] /fixembeb
 - [ ] /removetracker
 ### RSS
 
