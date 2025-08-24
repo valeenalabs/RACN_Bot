@@ -190,174 +190,174 @@ fn extract_urls(msg_content: String) -> Option<Vec<String>> {
 }
 
 pub mod wiki_urls {
-	use crate::config::UrlCount;
-	use crate::{Context, database};
-	use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
-	use std::collections::HashSet;
-	use std::sync::Arc;
-	use tracing::{debug, error, info};
-	use uuid::Uuid;
+    use crate::config::UrlCount;
+    use crate::{Context, database};
+    use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
+    use std::collections::HashSet;
+    use std::sync::Arc;
+    use tracing::{debug, error, info};
+    use uuid::Uuid;
 
-	#[derive(Hash, PartialOrd, PartialEq, Ord, Eq, Debug, Clone)]
-	pub struct WikiUrl {
-		pub uuid: Uuid,
-		pub url: String,
-		pub name: String,
-		pub category: String,
-		pub sub_category: String,
-		pub is_starred: bool,
-		pub is_index: bool,
-		pub is_list: bool,
-	}
+    #[derive(Hash, PartialOrd, PartialEq, Ord, Eq, Debug, Clone)]
+    pub struct WikiUrl {
+        pub uuid: Uuid,
+        pub url: String,
+        pub name: String,
+        pub category: String,
+        pub sub_category: String,
+        pub is_starred: bool,
+        pub is_index: bool,
+        pub is_list: bool,
+    }
 
-	impl WikiUrl {
-		pub fn new(
-			uuid: Uuid,
-			url: String,
-			name: String,
-			category: String,
-			sub_category: String,
-			is_starred: bool,
-			is_index: bool,
-			is_list: bool,
-		) -> WikiUrl {
-			WikiUrl {
-				uuid,
-				url,
-				name,
-				category,
-				sub_category,
-				is_starred,
-				is_index,
-				is_list,
-			}
-		}
-	}
+    impl WikiUrl {
+        pub fn new(
+            uuid: Uuid,
+            url: String,
+            name: String,
+            category: String,
+            sub_category: String,
+            is_starred: bool,
+            is_index: bool,
+            is_list: bool,
+        ) -> WikiUrl {
+            WikiUrl {
+                uuid,
+                url,
+                name,
+                category,
+                sub_category,
+                is_starred,
+                is_index,
+                is_list,
+            }
+        }
+    }
 
-	pub struct WikiUrlFetcher;
+    pub struct WikiUrlFetcher;
 
-	impl WikiUrlFetcher {
-		pub async fn start_fetching(ctx: Arc<Context>) -> anyhow::Result<()> {
-			let md_file = reqwest::get("https://api.fmhy.net/single-page")
-				.await?
-				.text()
-				.await?;
-			let all_links = Self::process_md_file(md_file.as_str()).await?;
-			database::insert_wiki_urls(&ctx, all_links.clone()).await?;
-			UrlCount::update_count(all_links.len()).await?;
+    impl WikiUrlFetcher {
+        pub async fn start_fetching(ctx: Arc<Context>) -> anyhow::Result<()> {
+            let md_file = reqwest::get("https://api.fmhy.net/single-page")
+                .await?
+                .text()
+                .await?;
+            let all_links = Self::process_md_file(md_file.as_str()).await?;
+            database::insert_wiki_urls(&ctx, all_links.clone()).await?;
+            UrlCount::update_count(all_links.len()).await?;
 
-			Ok(())
-		}
+            Ok(())
+        }
 
-		async fn process_md_file(content: &str) -> anyhow::Result<HashSet<WikiUrl>> {
-			let parser = Parser::new(content);
-			let mut links = HashSet::new();
-			let mut current_h1 = String::new();
-			let mut current_h2 = String::new();
-			let mut bold_depth: i32 = 0;
-			let mut current_text = String::new();
-			let mut pending_link: Option<String> = None;
-			// Track text accumulated outside of links to capture emoji prefixes
-			let mut accumulated_text = String::new();
-			// Track if we're currently inside a heading to handle text accumulation properly
-			let mut in_heading = false;
+        async fn process_md_file(content: &str) -> anyhow::Result<HashSet<WikiUrl>> {
+            let parser = Parser::new(content);
+            let mut links = HashSet::new();
+            let mut current_h1 = String::new();
+            let mut current_h2 = String::new();
+            let mut bold_depth: i32 = 0;
+            let mut current_text = String::new();
+            let mut pending_link: Option<String> = None;
+            // Track text accumulated outside of links to capture emoji prefixes
+            let mut accumulated_text = String::new();
+            // Track if we're currently inside a heading to handle text accumulation properly
+            let mut in_heading = false;
 
-			for event in parser {
-				match event {
-					Event::Start(Tag::Heading {
-						             level: HeadingLevel::H1,
-						             ..
-					             }) => {
-						current_text.clear();
-						in_heading = true;
-					}
-					Event::Start(Tag::Heading {
-						             level: HeadingLevel::H2,
-						             ..
-					             }) => {
-						current_text.clear();
-						in_heading = true;
-					}
-					Event::End(TagEnd::Heading(HeadingLevel::H1)) => {
-						current_h1 = current_text.clone();
-						current_text.clear();
-						in_heading = false;
-						// Clear accumulated text when we finish processing a heading
-						accumulated_text.clear();
-					}
-					Event::End(TagEnd::Heading(HeadingLevel::H2)) => {
-						current_h2 = current_text.clone();
-						current_text.clear();
-						in_heading = false;
-						// Clear accumulated text when we finish processing a heading
-						accumulated_text.clear();
-					}
-					Event::Start(Tag::Strong) => {
-						bold_depth += 1;
-						current_text.clear();
-					}
-					Event::End(TagEnd::Strong) => {
-						bold_depth = bold_depth.saturating_sub(1);
-					}
-					Event::Start(Tag::Link { dest_url, .. }) => {
-						pending_link = Some(dest_url.to_string());
-						current_text.clear();
-					}
-					Event::End(TagEnd::Link) => {
-						if let Some(url) = pending_link.take() {
-							// Combine accumulated text (which may contain emojis) with link text
-							let full_text = format!("{}{}", accumulated_text, current_text);
+            for event in parser {
+                match event {
+                    Event::Start(Tag::Heading {
+                        level: HeadingLevel::H1,
+                        ..
+                    }) => {
+                        current_text.clear();
+                        in_heading = true;
+                    }
+                    Event::Start(Tag::Heading {
+                        level: HeadingLevel::H2,
+                        ..
+                    }) => {
+                        current_text.clear();
+                        in_heading = true;
+                    }
+                    Event::End(TagEnd::Heading(HeadingLevel::H1)) => {
+                        current_h1 = current_text.clone();
+                        current_text.clear();
+                        in_heading = false;
+                        // Clear accumulated text when we finish processing a heading
+                        accumulated_text.clear();
+                    }
+                    Event::End(TagEnd::Heading(HeadingLevel::H2)) => {
+                        current_h2 = current_text.clone();
+                        current_text.clear();
+                        in_heading = false;
+                        // Clear accumulated text when we finish processing a heading
+                        accumulated_text.clear();
+                    }
+                    Event::Start(Tag::Strong) => {
+                        bold_depth += 1;
+                        current_text.clear();
+                    }
+                    Event::End(TagEnd::Strong) => {
+                        bold_depth = bold_depth.saturating_sub(1);
+                    }
+                    Event::Start(Tag::Link { dest_url, .. }) => {
+                        pending_link = Some(dest_url.to_string());
+                        current_text.clear();
+                    }
+                    Event::End(TagEnd::Link) => {
+                        if let Some(url) = pending_link.take() {
+                            // Combine accumulated text (which may contain emojis) with link text
+                            let full_text = format!("{}{}", accumulated_text, current_text);
 
-							let (is_starred, is_index, is_list) = if bold_depth > 0 {
-								(
-									// Check both accumulated text and current text for emoji prefixes
-									full_text.contains('⭐') || accumulated_text.contains('⭐'),
-									full_text.contains('🌐') || accumulated_text.contains('🌐'),
-									full_text.contains("↪️") || accumulated_text.contains("↪️"),
-								)
-							} else {
-								(false, false, false)
-							};
+                            let (is_starred, is_index, is_list) = if bold_depth > 0 {
+                                (
+                                    // Check both accumulated text and current text for emoji prefixes
+                                    full_text.contains('⭐') || accumulated_text.contains('⭐'),
+                                    full_text.contains('🌐') || accumulated_text.contains('🌐'),
+                                    full_text.contains("↪️") || accumulated_text.contains("↪️"),
+                                )
+                            } else {
+                                (false, false, false)
+                            };
 
-							links.insert(WikiUrl::new(
-								Uuid::new_v4(),
-								url,
-								current_text.clone(), // Keep original link text clean
-								current_h1.clone(),
-								current_h2.clone(),
-								is_starred,
-								is_index,
-								is_list,
-							));
-						}
-						current_text.clear();
-						// Clear accumulated text after processing a link
-						accumulated_text.clear();
-					}
-					Event::Text(text) => {
-						if in_heading {
-							// We're inside a heading, accumulate to current_text for heading processing
-							current_text.push_str(&text);
-						} else if pending_link.is_some() {
-							// We're inside a link, accumulate to current_text
-							current_text.push_str(&text);
-						} else {
-							// We're outside a link and not in a heading, accumulate to track emojis
-							accumulated_text.push_str(&text);
-						}
-					}
-					_ => {}
-				}
-			}
-			Ok(links)
-		}
-	}
+                            links.insert(WikiUrl::new(
+                                Uuid::new_v4(),
+                                url,
+                                current_text.clone(), // Keep original link text clean
+                                current_h1.clone(),
+                                current_h2.clone(),
+                                is_starred,
+                                is_index,
+                                is_list,
+                            ));
+                        }
+                        current_text.clear();
+                        // Clear accumulated text after processing a link
+                        accumulated_text.clear();
+                    }
+                    Event::Text(text) => {
+                        if in_heading {
+                            // We're inside a heading, accumulate to current_text for heading processing
+                            current_text.push_str(&text);
+                        } else if pending_link.is_some() {
+                            // We're inside a link, accumulate to current_text
+                            current_text.push_str(&text);
+                        } else {
+                            // We're outside a link and not in a heading, accumulate to track emojis
+                            accumulated_text.push_str(&text);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(links)
+        }
+    }
 }
 
 pub fn clean_url(url: &str) -> &str {
-	url.trim()
-	   .trim_start_matches("https://")
-	   .trim_start_matches("http://")
-	   .trim_start_matches("www.")
-	   .trim_end_matches('/')
+    url.trim()
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_start_matches("www.")
+        .trim_end_matches('/')
 }

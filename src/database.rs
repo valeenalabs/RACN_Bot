@@ -59,6 +59,7 @@ pub struct DbEntry {
 }
 
 impl DbEntry {
+	
     pub(crate) fn new() -> Self {
         Self::default()
     }

@@ -11,8 +11,6 @@ use twilight_model::gateway::payload::incoming::InteractionCreate;
 #[command(name = "util", desc = "Util Commands")]
 #[allow(dead_code)]
 pub enum UtilCommand {
-    #[command(name = "list")]
-    List(ListCommand),
     #[command(name = "fixembed")]
     FixEmbed(FixEmbedCommand),
     #[command(name = "remove-tracker")]
@@ -30,24 +28,8 @@ impl CommandHandler for UtilCommand {
 
         match command {
             Self::FixEmbed(command) => command.run(interaction, ctx).await,
-            Self::List(command) => command.run(interaction, std::sync::Arc::clone(&ctx)).await,
-            Self::RemoveTracker(command) => {
-                command.run(interaction, std::sync::Arc::clone(&ctx)).await
-            }
+            Self::RemoveTracker(command) => command.run(interaction, Arc::clone(&ctx)).await,
         }
-    }
-}
-
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "list", desc = "Display random URl(s) from the list of lists")]
-#[allow(dead_code)]
-pub struct ListCommand;
-
-impl CommandRunner for ListCommand {
-    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-        let content = "📋 Here are some random URLs from our lists!";
-
-        send_response(interaction, ctx, content, true).await
     }
 }
 

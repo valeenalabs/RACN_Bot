@@ -71,7 +71,6 @@ This bot is intended to be used in the Discord server of [FMHY](https://fmhy.net
 	- [ ] Number of messages to fetch as arg
 	- [ ] Fix the random errors
 ### Wiki
-- [ ] /list
 - [ ] /url-counter [all, category name] - the bot will reply with the number of urls
 	- [x] option: all ✅ 2025-08-23
 	- [ ] option: category name

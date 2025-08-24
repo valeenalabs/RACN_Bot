@@ -77,37 +77,37 @@ impl CommandRunner for SearchWikiCommand {
 }
 
 impl SearchWikiCommand {
-	async fn search_results_embed(query: &str, results: HashSet<WikiUrl>) -> Embed {
-		let embed_title = format!("Search results for *{}*", query);
+    async fn search_results_embed(query: &str, results: HashSet<WikiUrl>) -> Embed {
+        let embed_title = format!("Search results for *{}*", query);
 
-		let embed_description = if results.is_empty() {
-			"No results were found!".to_string()
-		} else {
-			results
-				.iter()
-				.take(30)
-				.map(|r| {
-					let (prefix, style) = match (r.is_starred, r.is_list, r.is_index) {
-						(true, false, false) => ("⭐ ", "**"),
-						(false, true, false) => ("↪️ ", "**"),
-						(false, false, true) => ("🌐 ", "**"),
-						_ => ("", ""),
-					};
-					format!("{} / {} 🔹 {prefix}{style}[{}]({}){style} 🔹", r.category, r
-						.sub_category, r.name, r
-						.url)
-				})
-				.collect::<Vec<_>>()
-				.join("\n")
-		};
+        let embed_description = if results.is_empty() {
+            "No results were found!".to_string()
+        } else {
+            results
+                .iter()
+                .take(30)
+                .map(|r| {
+                    let (prefix, style) = match (r.is_starred, r.is_list, r.is_index) {
+                        (true, false, false) => ("⭐ ", "**"),
+                        (false, true, false) => ("↪️ ", "**"),
+                        (false, false, true) => ("🌐 ", "**"),
+                        _ => ("", ""),
+                    };
+                    format!(
+                        "{} / {} 🔹 {prefix}{style}[{}]({}){style} 🔹",
+                        r.category, r.sub_category, r.name, r.url
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
 
-		EmbedBuilder::new()
-			.title(embed_title)
-			.description(embed_description)
-			.build()
-	}
+        EmbedBuilder::new()
+            .title(embed_title)
+            .description(embed_description)
+            .build()
+    }
 }
-
 
 #[derive(CommandModel, CreateCommand, Debug)]
 #[command(name = "url-count", desc = "How many URLs are parsed by this bot")]

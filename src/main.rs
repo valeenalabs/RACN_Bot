@@ -161,19 +161,7 @@ async fn main() -> Result<()> {
 }
 
 async fn startup_tasks(ctx: Arc<Context>) -> Result<()> {
-	if let Err(e) = WikiUrlFetcher::start_fetching(Arc::clone(&ctx)).await {
-		error!("Error while parsing the URLs from the wiki: {e}")
-	}
-    if dotenvy::var("DEV_MODE").expect("Expected DEV_MODE") == "true" {
-        info!("DEV_MODE is on, skipping startup tasks...");
-        return Ok(());
-    }
-
-    info!("DEV_MODE is OFF, beginning startup tasks...");
-
-
-
-    startup_fetch_messages(&ctx).await?;
+   // startup_fetch_messages(&ctx).await?;
 
     // wait 12 hours
     let mut interval = interval(Duration::from_secs(43200));
