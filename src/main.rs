@@ -32,6 +32,7 @@ use twilight_standby::Standby;
 mod commands;
 mod config;
 mod constants;
+mod core;
 mod database;
 mod event_handler;
 mod rss;
@@ -52,6 +53,7 @@ pub struct Context {
     pub rqc: Arc<ReqwestClient>,
     pub rss_config: RssConfig,
     pub standby: Arc<Standby>,
+    pub cache: Arc<DefaultInMemoryCache>,
 }
 
 impl Context {
@@ -110,6 +112,13 @@ async fn main() -> Result<()> {
 
     let standby = Arc::new(Standby::new());
 
+    // NOTE: Should be adjusted as needed to support other resource types
+    let cache = Arc::new(
+        DefaultInMemoryCache::builder()
+            .resource_types(ResourceType::MESSAGE)
+            .build(),
+    );
+
     // Create context
     let ctx = Arc::new(Context {
         http: http.clone(),
@@ -118,6 +127,7 @@ async fn main() -> Result<()> {
         rqc: rqc.clone(),
         rss_config,
         standby,
+        cache: cache.clone(),
     });
 
     // Start the RSS scheduler
@@ -137,12 +147,6 @@ async fn main() -> Result<()> {
         | Intents::GUILD_MESSAGE_REACTIONS;
     let mut shard = Shard::new(ShardId::ONE, discord_token, intents);
 
-    // Since we only care about new messages, make the cache only
-    // cache new messages.
-    let cache = DefaultInMemoryCache::builder()
-        .resource_types(ResourceType::MESSAGE)
-        .build();
-
     // Event Loop
     while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
         let Ok(event) = item else {
@@ -152,7 +156,7 @@ async fn main() -> Result<()> {
         };
 
         // Update the cache with the event
-        cache.update(&event);
+        ctx.cache.update(&event);
 
         tokio::spawn(event_handler::dispatcher(ctx.clone(), event));
     }
@@ -161,7 +165,7 @@ async fn main() -> Result<()> {
 }
 
 async fn startup_tasks(ctx: Arc<Context>) -> Result<()> {
-   // startup_fetch_messages(&ctx).await?;
+    // startup_fetch_messages(&ctx).await?;
 
     // wait 12 hours
     let mut interval = interval(Duration::from_secs(43200));
