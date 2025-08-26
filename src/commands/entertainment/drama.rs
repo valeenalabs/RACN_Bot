@@ -4,7 +4,9 @@ use crate::config::PiracyDrama;
 use anyhow::Result;
 use std::sync::Arc;
 use tracing::info;
-use twilight_interactions::command::{CommandModel, CommandOption, CreateCommand, CreateOption};
+use twilight_interactions::command::{
+    CommandModel, CommandOption, CreateCommand, CreateOption, ResolvedUser,
+};
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 
 #[derive(Debug, PartialEq, Default, CommandOption, CreateOption)]
@@ -19,11 +21,13 @@ enum DramaType {
 }
 
 #[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "drama", desc = "drama command")]
+#[command(name = "drama", desc = "DRAAAAAAAMMMMMAAAAAA")]
 #[allow(dead_code)]
 pub struct DramaCommand {
     /// Type of drama
     drama_type: DramaType,
+    /// User involved in the drama
+    drama_user: ResolvedUser,
 }
 
 impl CommandRunner for DramaCommand {

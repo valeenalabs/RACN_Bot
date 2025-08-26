@@ -1,11 +1,11 @@
 use crate::Context;
 use crate::commands::{CommandHandler, CommandRunner, send_response};
+use crate::user::{RoleLevel, User};
 use anyhow::{Context as AnyhowContext, Result};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
-use crate::user::{RoleLevel, User};
 
 #[derive(CommandModel, CreateCommand, Debug)]
 #[command(name = "dev", desc = "dev commands")]
@@ -42,9 +42,10 @@ impl CommandRunner for RestartCommand {
             .map(|user| user.id.get())
             .unwrap_or(0);
 
-        if User::get_role_level(ctx.clone(), user_id, interaction.guild_id.unwrap().get()).await? !=
-	        RoleLevel::Dev {
-	        return Ok(())
+        if User::get_role_level(ctx.clone(), user_id, interaction.guild_id.unwrap().get()).await?
+            != RoleLevel::Dev
+        {
+            return Ok(());
         }
 
         send_response(interaction, ctx.clone(), "Restarting the bot!", true).await?;

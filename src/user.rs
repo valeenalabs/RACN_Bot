@@ -14,18 +14,18 @@ pub struct User;
 pub enum RoleLevel {
     #[default]
     None = 0,
-	Citizen = 1,
-	Team = 2,
-	Dev = 3,
+    Citizen = 1,
+    Team = 2,
+    Dev = 3,
 }
 
 impl RoleLevel {
     pub fn get_role_id(&self) -> Option<u64> {
         match self {
             RoleLevel::None => None,
-			RoleLevel::Citizen => Some(1393735982481801236),
-	        RoleLevel::Team => Some(1390351559233245306),
-	        RoleLevel::Dev => Some(1400604989658759190),
+            RoleLevel::Citizen => Some(1393735982481801236),
+            RoleLevel::Team => Some(1390351559233245306),
+            RoleLevel::Dev => Some(1400604989658759190),
         }
     }
 }

@@ -1,3 +1,4 @@
+use crate::commands::role_commands::ColorCommand;
 use crate::commands::rss_commands::RssCommand;
 use crate::{
     commands::entertainment::EntertainmentCommand,
@@ -5,9 +6,9 @@ use crate::{
     core::rss::{RssConfig, load_rss_config, rss_scheduler},
 };
 use anyhow::Result;
-use reqwest::Client as ReqwestClient;
+use confique::Config;
 use sqlx::PgPool;
-use std::sync::{Arc};
+use std::sync::Arc;
 use tracing::{info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
@@ -19,8 +20,6 @@ use twilight_model::{
     id::Id,
     id::marker::ApplicationMarker,
 };
-use twilight_standby::Standby;
-use crate::commands::role_commands::ColorCommand;
 
 mod commands;
 mod config;
@@ -29,16 +28,12 @@ mod event_handler;
 mod user;
 mod util;
 
-
-#[derive(Clone, Debug)]
+#[derive(Debug, Clone)]
 pub struct Context {
     pub http: Arc<HttpClient>,
     pub db_pool: Arc<PgPool>,
     pub app_id: Id<ApplicationMarker>,
-    pub rqc: Arc<ReqwestClient>,
     pub rss_config: RssConfig,
-    pub standby: Arc<Standby>,
-    pub cache: Arc<DefaultInMemoryCache>,
 }
 
 fn init_logging() {
@@ -75,13 +70,9 @@ async fn main() -> Result<()> {
 
     // Connect to db
     let db_pool = Arc::new(PgPool::connect(&database_location).await?);
-
-    let rqc = Arc::new(ReqwestClient::new());
-
+	
     // Load RSS configuration once at startup
     let rss_config = load_rss_config();
-
-    let standby = Arc::new(Standby::new());
 
     // NOTE: Should be adjusted as needed to support other resource types
     let cache = Arc::new(
@@ -95,10 +86,7 @@ async fn main() -> Result<()> {
         http: http.clone(),
         db_pool,
         app_id,
-        rqc: rqc.clone(),
         rss_config,
-        standby,
-        cache: cache.clone(),
     });
 
     // Start the RSS scheduler
@@ -125,7 +113,7 @@ async fn main() -> Result<()> {
         };
 
         // Update the cache with the event
-        ctx.cache.update(&event);
+        cache.update(&event);
 
         tokio::spawn(event_handler::dispatcher(ctx.clone(), event));
     }

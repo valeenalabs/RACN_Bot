@@ -14,7 +14,7 @@ pub mod drama;
 pub mod wordcloud;
 
 #[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "fun", desc = "Fun commands")]
+#[command(name = "fun", desc = "Fun commands", contexts = "guild")]
 #[allow(dead_code)]
 pub enum EntertainmentCommand {
     #[command(name = "drama")]

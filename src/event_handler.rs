@@ -1,15 +1,13 @@
 use crate::util::Util;
-use crate::{commands, Context};
+use crate::{Context, commands};
 use anyhow::Result;
 use std::sync::Arc;
 use tracing::{error, info};
+use twilight_model::application::interaction::{InteractionData, InteractionType};
 use twilight_model::channel::message::EmojiReactionType;
 use twilight_model::gateway::event::Event;
+use twilight_model::gateway::payload::incoming::MessageCreate;
 use twilight_model::gateway::payload::incoming::{InteractionCreate, ReactionAdd, Ready};
-use twilight_model::{
-    gateway::payload::incoming::{MessageCreate},
-};
-use twilight_model::application::interaction::{InteractionData, InteractionType};
 
 pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
@@ -17,7 +15,7 @@ pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
         Event::Ready(ready) => bot_ready(ctx, ready).await?,
         Event::ReactionAdd(reaction) => handle_reaction_add(ctx, reaction).await?,
         Event::MessageCreate(message) => handle_message_create(ctx, message).await?,
-	    Event::InteractionCreate(interaction) => handle_interaction(ctx, interaction).await?,
+        Event::InteractionCreate(interaction) => handle_interaction(ctx, interaction).await?,
         _ => {}
     }
 
@@ -72,13 +70,15 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
     Ok(())
 }
 
-pub async fn handle_interaction(ctx: Arc<Context>, interaction: Box<InteractionCreate>) -> Result<()> {
-	if interaction.kind == InteractionType::ApplicationCommand {
-		let interaction = *interaction;
-		if let Some(InteractionData::ApplicationCommand(cmd_data)) = interaction.data.clone() {
-			commands::dispatcher(ctx, interaction, cmd_data).await?;
-		}
-	}
-	Ok(())
+pub async fn handle_interaction(
+    ctx: Arc<Context>,
+    interaction: Box<InteractionCreate>,
+) -> Result<()> {
+    if interaction.kind == InteractionType::ApplicationCommand {
+        let interaction = *interaction;
+        if let Some(InteractionData::ApplicationCommand(cmd_data)) = interaction.data.clone() {
+            commands::dispatcher(ctx, interaction, cmd_data).await?;
+        }
+    }
+    Ok(())
 }
-

@@ -1,6 +1,5 @@
-{
-  "people": [
-    "Tasky",
+people = [
+	"tasky",
     "nbats",
     "Bol",
     "Lix",
@@ -57,8 +56,9 @@
     "Valeena",
     "WhitestKanye",
     "Monica Lewinsky"
-  ],
-  "servers": [
+  ]
+
+servers = [
     "FMHY",
     "Champagne",
     "Privateersclub",
@@ -73,8 +73,9 @@
     "Rims Linux Wiki",
     "homebrew community",
     "Vencord"
-  ],
-  "bsoftware": [
+  ]
+
+bsoftware = [
     "Microsoft Edge",
     "IGG Games",
     "Avast Antivirus",
@@ -84,8 +85,9 @@
     "BitTorrent",
     "McAfee",
     "TLauncher"
-  ],
-  "phrases": [
+  ]
+
+phrases = [
     "%p's community splits due to %p, much to the dismay of %p.",
     "%p and %p have a packing match.",
     "%p bans %p, causing them to denounce %p.",
@@ -129,10 +131,10 @@
     "%b gets partnership with %s, which enrages %p.",
     "%p gets banned from %s for using Microsoft Edge on Linux.",
     "%p accuses $p of destroying their relationship with %p."
-  ],
-  "replacers": [
-    "%s",
-    "%p",
-    "%b"
-  ]
-}
+]
+
+replacers = [
+	"%s",
+	"%p",
+	"%b"
+]

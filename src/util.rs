@@ -12,20 +12,6 @@ use twilight_util::builder::embed::{
 pub struct Util;
 
 impl Util {
-    /// Util method to delete message easily
-    pub async fn delete_message(
-        ctx: Arc<Context>,
-        channel_id: impl Into<TwilightID<ChannelMarker>>,
-        message_id: impl Into<TwilightID<MessageMarker>>,
-    ) {
-        let channel_id = channel_id.into();
-        let message_id = message_id.into();
-
-        if let Err(e) = ctx.http.delete_message(channel_id, message_id).await {
-            tracing::error!("Error while deleting message {message_id} in {channel_id}!\n{e}")
-        }
-    }
-
     /// Helper method to get an ImageSource from a user avatar
     pub async fn get_avatar_url(ctx: &Arc<Context>, user_id: u64) -> ImageSource {
         let user = ctx
