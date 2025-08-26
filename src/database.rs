@@ -1,4 +1,3 @@
-use crate::url::wiki_urls::WikiUrl;
 use crate::{Context, config::UrlCategory};
 use sqlx::{Error as SqlxError, Execute, QueryBuilder, Row};
 use std::collections::HashSet;
@@ -59,7 +58,6 @@ pub struct DbEntry {
 }
 
 impl DbEntry {
-	
     pub(crate) fn new() -> Self {
         Self::default()
     }
@@ -242,7 +240,7 @@ pub async fn insert(
     Ok(())
 }
 
-pub async fn search_wiki_urls_by_name(
+/*pub async fn search_wiki_urls_by_name(
     ctx: Arc<Context>,
     search_term: &str,
 ) -> Result<HashSet<WikiUrl>, SqlxError> {
@@ -355,4 +353,4 @@ pub async fn delete(
 
     tx.commit().await?;
     Ok(())
-}
+}*/

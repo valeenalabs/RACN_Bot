@@ -1,24 +1,13 @@
 use crate::user::{RoleLevel, User};
 use crate::util::Util;
-use crate::{
-    Context, commands,
-    config::UrlCategory,
-    constants::DEV_ADD_LINKS,
-    constants::{
-        DEV_DEAD_SITES, DEV_LINK_TESTING, DEV_REMOVE_SITES, FMHY_ADD_LINKS, FMHY_DEAD_SITES,
-        FMHY_EARLY_DEV, FMHY_LINK_TESTING, FMHY_NON_ENG, FMHY_NSFW_ADD_LINKS, FMHY_NSFW_REMOVED,
-        FMHY_REMOVE_SITES, FMHY_TO_DO,
-    },
-    url::handle_new_submission,
-};
+use crate::{Context, commands};
 use anyhow::Result;
 use std::mem;
 use std::sync::Arc;
-use tracing::{debug, info, warn};
+use tracing::{debug, error, info, warn};
 use twilight_model::channel::message::EmojiReactionType;
 use twilight_model::gateway::event::Event;
-use twilight_model::gateway::payload::incoming::{ReactionAdd, Ready, ThreadCreate, ThreadUpdate};
-use twilight_model::id::Id;
+use twilight_model::gateway::payload::incoming::{ReactionAdd, Ready};
 use twilight_model::{
     application::interaction::message_component::MessageComponentInteractionData,
     application::interaction::{Interaction, InteractionData, InteractionType},
@@ -26,22 +15,6 @@ use twilight_model::{
     gateway::payload::incoming::{InteractionCreate, MessageCreate},
     http::interaction::{InteractionResponse, InteractionResponseType},
 };
-
-fn is_url_channel(channel_id: u64) -> bool {
-    matches!(channel_id, |DEV_ADD_LINKS| DEV_LINK_TESTING
-        | DEV_REMOVE_SITES
-        | DEV_DEAD_SITES
-        | FMHY_ADD_LINKS
-        | FMHY_LINK_TESTING
-        | FMHY_REMOVE_SITES
-        | FMHY_DEAD_SITES
-        | FMHY_TO_DO
-        | FMHY_NSFW_ADD_LINKS
-        | FMHY_NSFW_REMOVED
-        | FMHY_NON_ENG
-        | FMHY_EARLY_DEV
-        | 1407387313998139485)
-}
 
 pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
@@ -52,8 +25,6 @@ pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
         Event::InteractionCreate(interaction) => {
             handle_interaction_create(ctx, interaction).await?
         }
-        Event::ThreadCreate(thread) => handle_thread_create(ctx, thread).await?,
-        Event::ThreadUpdate(thread) => handle_thread_update(ctx, thread).await?,
         _ => {}
     }
 
@@ -94,134 +65,19 @@ async fn handle_reaction_add(ctx: Arc<Context>, reaction: Box<ReactionAdd>) -> R
 }
 
 pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>) -> Result<()> {
-    debug!(
-        "MessageCreate event received: channel={}, user={} ({}), guild={:?}, content_len={}",
-        message.channel_id.get(),
-        message.author.name,
-        message.author.id.get(),
-        message.guild_id.map(|id| id.get()),
-        message.content.len()
-    );
-
-    // Skip bot messages
-    if message.author.bot {
-        debug!("Ignoring bot message from user: {}", message.author.name);
-        return Ok(());
-    }
-
-    //let mut channel_id = message.channel_id;
-
-    if ctx
-        .http
-        .channel(message.channel_id)
-        .await?
-        .model()
-        .await?
-        .kind
-        .is_thread()
-    {
-        info!("{}", message.channel_id.get())
-    }
-
-    if !is_url_channel(message.channel_id.get()) {
-        return Ok(());
-    }
-
-    let channel_category = UrlCategory::from_channel(message.channel_id.get());
-    debug!(
-        "Channel {} mapped to category: {:?}",
-        message.channel_id.get(),
-        channel_category
-    );
-
-    if channel_category == UrlCategory::None {
-        debug!(
-            "Ignoring message in unsupported channel: {} from user: {}",
-            message.channel_id.get(),
-            message.author.name
-        );
-        return Ok(());
-    }
-
-    debug!(
-        "Processing URL submission in channel {} (category: {:?}) from user: {}",
-        message.channel_id.get(),
-        channel_category,
-        message.author.name
-    );
-
-    debug!(
-        "Message content: {}",
-        if message.content.len() > 200 {
-            format!(
-                "{}... [truncated, total length: {}]",
-                &message.content[..200],
-                message.content.len()
-            )
-        } else {
-            message.content.clone()
+    if message.content.to_lowercase().contains("meow") {
+        if let Err(e) = ctx
+            .http
+            .create_message(message.channel_id)
+            .content("meow!")
+            .reply(message.id)
+            .await
+        {
+            error!("Error sending message: {e}")
         }
-    );
-
-    debug!(
-        "Built MessageData for submission processing: msg_id={}, user_id={}",
-        message.id.get(),
-        message.author.id.get()
-    );
-
-    handle_new_submission(
-        ctx,
-        message.channel_id.get(),
-        message.id.get(),
-        message.content.clone(),
-    )
-    .await?;
-
+    }
     Ok(())
 }
-
-// pub async fn handle_message_update(ctx: Arc<Context>, message: Box<MessageUpdate>) {}
-
-// pub async fn handle_message_delete(ctx: Arc<Context>, message: MessageDelete) {}
-
-pub async fn handle_thread_create(ctx: Arc<Context>, thread: Box<ThreadCreate>) -> Result<()> {
-    // Early return if the thread isn't in an authorized forum or isn't an authorized thread
-    //   if !is_url_channel(thread.parent_id.unwrap().get()) || !is_url_channel(thread.id.get()) {
-    //      return Ok(());
-    //    }
-
-    let messages = ctx.http.channel_messages(thread.id).limit(1).await?;
-    let message_id = messages.model().await?.first().unwrap().id;
-
-    let content = ctx
-        .http
-        .message(thread.id, message_id)
-        .await?
-        .model()
-        .await?
-        .content;
-    handle_new_submission(ctx, thread.id.get(), message_id.get(), content).await?;
-
-    Ok(())
-}
-
-pub async fn handle_thread_update(ctx: Arc<Context>, thread: Box<ThreadUpdate>) -> Result<()> {
-    info!("thread update");
-    let message_id = thread.last_message_id.unwrap().get();
-    let content = ctx
-        .http
-        .message(thread.id, Id::new(message_id))
-        .await?
-        .model()
-        .await?
-        .content;
-
-    handle_new_submission(ctx, thread.id.get(), message_id, content).await?;
-
-    Ok(())
-}
-
-// pub async fn handle_thread_delete(ctx: Arc<Context>, thread: ThreadDelete) {}
 
 /// Handler for the interactions
 pub async fn handle_interaction_create(

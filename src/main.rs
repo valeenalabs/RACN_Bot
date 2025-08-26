@@ -1,9 +1,6 @@
 use crate::commands::rss_commands::RssCommand;
-use crate::constants::{DEV_ADD_LINKS, DEV_REMOVE_SITES};
-use crate::url::{handle_new_submission, wiki_urls::WikiUrlFetcher};
 use crate::{
     commands::entertainment::EntertainmentCommand,
-    commands::wiki::WikiCommand,
     commands::{dev::DevCommand, util::UtilCommand},
     core::rss::{RssConfig, load_rss_config, rss_scheduler},
 };
@@ -12,16 +9,13 @@ use reqwest::Client as ReqwestClient;
 use sqlx::PgPool;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock};
-use std::time::Duration;
 use tokio::sync::RwLock;
-use tokio::time::interval;
-use tracing::{error, info, warn};
+use tracing::{info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as HttpClient;
 use twilight_interactions::command::CreateCommand;
-use twilight_model::channel::message::EmojiReactionType;
 use twilight_model::{
     gateway::{Intents, ShardId},
     id::Id,
@@ -35,7 +29,6 @@ mod constants;
 mod core;
 mod database;
 mod event_handler;
-mod url;
 mod user;
 mod util;
 
@@ -137,8 +130,6 @@ async fn main() -> Result<()> {
 
     info!("Bot starting...");
 
-    tokio::spawn(startup_tasks(Arc::clone(&ctx)));
-
     // Start gateway connection
     let intents = Intents::GUILD_MESSAGES
         | Intents::MESSAGE_CONTENT
@@ -163,61 +154,6 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn startup_tasks(ctx: Arc<Context>) -> Result<()> {
-    // startup_fetch_messages(&ctx).await?;
-
-    // wait 12 hours
-    let mut interval = interval(Duration::from_secs(43200));
-
-    loop {
-        interval.tick().await;
-        if let Err(e) = WikiUrlFetcher::start_fetching(Arc::clone(&ctx)).await {
-            error!("Error while parsing the URLs from the wiki: {e}")
-        }
-    }
-}
-
-async fn startup_fetch_messages(ctx: &Arc<Context>) -> Result<()> {
-    let channel_id = 1390113377300381787;
-
-    let emoji_raised_hand = EmojiReactionType::Unicode {
-        name: "✋".to_string(),
-    };
-    let emoji_ok = EmojiReactionType::Unicode {
-        name: "✅".to_string(),
-    };
-    let emoji_warning = EmojiReactionType::Unicode {
-        name: "⚠️".to_string(),
-    };
-
-    let dev_channels = vec![DEV_ADD_LINKS, DEV_REMOVE_SITES];
-    for channel in dev_channels {
-        let channel_messages = ctx
-            .http
-            .channel_messages(Id::new(channel))
-            .limit(50)
-            .await?;
-        for message in channel_messages.model().await? {
-            let has_status_reaction = message.reactions.iter().any(|r| {
-                r.emoji == emoji_ok || r.emoji == emoji_warning || r.emoji == emoji_raised_hand
-            });
-
-            if !has_status_reaction {
-                let mut timer = interval(Duration::from_secs(2));
-                timer.tick().await;
-
-                handle_new_submission(
-                    Arc::clone(ctx),
-                    channel_id,
-                    message.id.get(),
-                    message.content,
-                )
-                .await?;
-            }
-        }
-    }
-    Ok(())
-}
 /// Register all slash commands with Discord
 async fn register_commands(ctx: Arc<Context>) -> Result<()> {
     let interaction_client = ctx.http.interaction(ctx.app_id);
@@ -227,7 +163,6 @@ async fn register_commands(ctx: Arc<Context>) -> Result<()> {
         DevCommand::create_command().into(),
         UtilCommand::create_command().into(),
         EntertainmentCommand::create_command().into(),
-        WikiCommand::create_command().into(),
         RssCommand::create_command().into(),
     ];
 

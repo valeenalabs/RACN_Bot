@@ -1,6 +1,6 @@
 use crate::{
     Context, commands::dev::DevCommand, commands::entertainment::EntertainmentCommand,
-    commands::rss_commands::RssCommand, commands::util::UtilCommand, commands::wiki::WikiCommand,
+    commands::rss_commands::RssCommand, commands::util::UtilCommand,
 };
 use anyhow::Result;
 use std::sync::Arc;
@@ -16,7 +16,6 @@ pub mod dev;
 pub mod entertainment;
 pub mod rss_commands;
 pub mod util;
-pub mod wiki;
 
 pub trait CommandRunner {
     async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()>;
@@ -40,7 +39,6 @@ pub async fn dispatcher(
         "dev" => DevCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "util" => UtilCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "fun" => EntertainmentCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
-        "wiki" => WikiCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "rss" => RssCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         _ => debug!("Unhandled command: {}", cmd_data.name),
     }
