@@ -1,48 +1,11 @@
 use crate::Context;
-use crate::commands::{CommandHandler, CommandRunner, send_response};
+use crate::commands::{CommandRunner, send_response};
 use crate::config::PiracyDrama;
-use crate::core::entertainment::generate_wordcloud;
-use anyhow::{Context as AnyhowContext, Result};
+use anyhow::Result;
 use std::sync::Arc;
 use tracing::info;
 use twilight_interactions::command::{CommandModel, CommandOption, CreateCommand, CreateOption};
-use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
-use twilight_model::{
-    application::interaction::application_command::CommandData,
-    gateway::payload::incoming::InteractionCreate,
-};
-use twilight_util::builder::InteractionResponseDataBuilder;
-
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "fun", desc = "Fun commands")]
-#[allow(dead_code)]
-pub enum EntertainmentCommand {
-    #[command(name = "drama")]
-    Drama(DramaCommand),
-    #[command(name = "comic")]
-    Comic(ComicCommand),
-    #[command(name = "wordcloud")]
-    WordCloud(WordCloudCommand),
-}
-
-impl CommandHandler for EntertainmentCommand {
-    async fn handle(
-        interaction: InteractionCreate,
-        data: CommandData,
-        ctx: Arc<Context>,
-    ) -> Result<()> {
-        let command = Self::from_interaction(data.into()).with_context(|| {
-            "failed to parse command \
-		data"
-        })?;
-
-        match command {
-            Self::Drama(command) => command.run(interaction, ctx).await,
-            Self::Comic(command) => command.run(interaction, ctx).await,
-            Self::WordCloud(command) => command.run(interaction, ctx).await,
-        }
-    }
-}
+use twilight_model::gateway::payload::incoming::InteractionCreate;
 
 #[derive(Debug, PartialEq, Default, CommandOption, CreateOption)]
 enum DramaType {
@@ -251,54 +214,6 @@ impl CommandRunner for DramaCommand {
             }
         }
 
-        Ok(())
-    }
-}
-
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(name = "comic", desc = "desc")]
-#[allow(dead_code)]
-pub struct ComicCommand;
-
-impl CommandRunner for ComicCommand {
-    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-        let content = "go away, i have nothing for you now";
-        send_response(interaction, ctx, content, false).await
-    }
-}
-
-#[derive(CommandModel, CreateCommand, Debug)]
-#[command(
-    name = "wordcloud",
-    desc = "Generate word cloud from channel's message history"
-)]
-#[allow(dead_code)]
-pub struct WordCloudCommand {
-    /// Number of messages to include (default: 75, max: 200)
-    #[command(min_value = 10, max_value = 200)]
-    messages: Option<i64>,
-}
-
-impl CommandRunner for WordCloudCommand {
-    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-        let channel = interaction.channel.clone().unwrap().id;
-        let message_count = self.messages.unwrap_or(75) as u16;
-
-        let wordcloud = generate_wordcloud(ctx.clone(), channel, message_count).await?;
-
-        let response_data = InteractionResponseDataBuilder::new()
-            .attachments([wordcloud])
-            .build();
-
-        let response = InteractionResponse {
-            kind: InteractionResponseType::ChannelMessageWithSource,
-            data: Some(response_data),
-        };
-
-        ctx.http
-            .interaction(interaction.application_id)
-            .create_response(interaction.id, &interaction.token, &response)
-            .await?;
         Ok(())
     }
 }
