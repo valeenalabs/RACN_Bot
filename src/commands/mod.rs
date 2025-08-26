@@ -10,12 +10,14 @@ use twilight_model::channel::message::{Embed, MessageFlags};
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_util::builder::InteractionResponseDataBuilder;
+use crate::commands::role_commands::ColorCommand;
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
 pub mod dev;
 pub mod entertainment;
 pub mod rss_commands;
 pub mod util;
+pub mod role_commands;
 
 pub trait CommandRunner {
     async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()>;
@@ -40,6 +42,7 @@ pub async fn dispatcher(
         "util" => UtilCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "fun" => EntertainmentCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "rss" => RssCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
+	    "color" => ColorCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         _ => debug!("Unhandled command: {}", cmd_data.name),
     }
 

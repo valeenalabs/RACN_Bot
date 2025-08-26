@@ -1,4 +1,3 @@
-use crate::{constants::*, database::DbEntry};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
 use strum::{AsRefStr, Display, EnumProperty};
@@ -16,42 +15,6 @@ static PIRACY_DRAMA: LazyLock<PiracyDrama> = LazyLock::new(|| {
     serde_json::from_str(drama_str).expect("Failed to parse piracy_drama.json")
 });
 
-#[derive(Deserialize, Serialize, Clone)]
-pub struct UrlCount {
-    url_count: usize,
-}
-
-static URL_COUNT_CACHE: LazyLock<RwLock<UrlCount>> = LazyLock::new(|| {
-    let file = include_str!("../config/fmhy_url_count.toml");
-    let config: UrlCount = toml::from_str(file).expect("Failed to parse fmhy_url_count.toml");
-    RwLock::new(config)
-});
-
-impl UrlCount {
-    const CONFIG_PATH: &'static str = "config/fmhy_url_count.toml";
-
-    pub async fn get_count() -> anyhow::Result<usize> {
-        let cache = URL_COUNT_CACHE.read().await;
-        Ok(cache.url_count)
-    }
-
-    pub async fn update_count(new_count: usize) -> anyhow::Result<()> {
-        // Update cache
-        {
-            let mut cache = URL_COUNT_CACHE.write().await;
-            cache.url_count = new_count;
-        }
-
-        // Write to file
-        let config = UrlCount {
-            url_count: new_count,
-        };
-        let toml_string = toml::to_string_pretty(&config)?;
-        async_fs::write(Self::CONFIG_PATH, toml_string).await?;
-
-        Ok(())
-    }
-}
 
 #[derive(Deserialize, Debug)]
 pub struct PiracyDrama {
@@ -173,42 +136,6 @@ pub enum ChannelType {
     None,
 }
 
-impl UrlCategory {
-    pub fn data(&self) -> &UrlCategoryData {
-        match self {
-            UrlCategory::Wiki => &UI_CONFIG.url_categories.wiki,
-            UrlCategory::Queue => &UI_CONFIG.url_categories.queue,
-            UrlCategory::Removed => &UI_CONFIG.url_categories.removed,
-            UrlCategory::None => panic!("None category has no data"),
-        }
-    }
-
-    pub fn field_title(&self) -> &str {
-        &self.data().field_title
-    }
-
-    pub fn needs_discord_link(&self) -> bool {
-        self.data().needs_discord_link
-    }
-
-    #[allow(unused)]
-    pub fn emoji(&self) -> &str {
-        &self.data().emoji
-    }
-
-    pub fn from_channel(channel_id: u64) -> Self {
-        match channel_id {
-            DEV_ADD_LINKS | DEV_LINK_TESTING | FMHY_ADD_LINKS | FMHY_LINK_TESTING
-            | FMHY_EARLY_DEV | FMHY_NON_ENG | FMHY_NSFW_ADD_LINKS | 1407387313998139485 => {
-                Self::Queue
-            }
-            DEV_REMOVE_SITES | DEV_DEAD_SITES | FMHY_REMOVE_SITES | FMHY_DEAD_SITES
-            | FMHY_NSFW_REMOVED => Self::Removed,
-            _ => Self::None,
-        }
-    }
-}
-
 fn parse_button_style(style: &str) -> ButtonStyle {
     match style {
         "Danger" => ButtonStyle::Danger,
@@ -228,80 +155,4 @@ fn create_button(button_config: &Button) -> Component {
         style: parse_button_style(&button_config.style),
         sku_id: None,
     })
-}
-
-pub fn delete_all_button() -> Component {
-    create_button(&UI_CONFIG.buttons.delete_all)
-}
-
-pub fn get_valid_links_button() -> Component {
-    create_button(&UI_CONFIG.buttons.get_valid_links)
-}
-
-pub trait UrlFormatter {
-    fn format_for_embed(&self, category: &UrlCategory) -> Option<String>;
-}
-
-#[allow(unused)]
-impl UrlFormatter for Vec<String> {
-    fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
-        if self.is_empty() {
-            return None;
-        }
-        Some(
-            self.iter()
-                .map(|url| format!("• {url}"))
-                .collect::<Vec<_>>()
-                .join("\n"),
-        )
-    }
-}
-
-impl UrlFormatter for [String] {
-    fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
-        self.to_vec().format_for_embed(category)
-    }
-}
-
-impl UrlFormatter for Vec<DbEntry> {
-    fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
-        if self.is_empty() {
-            return None;
-        }
-
-        if category.needs_discord_link() {
-            Some(
-                self.iter()
-                    .filter_map(|entry| {
-                        match (entry.channel_id, entry.message_id) {
-                            (Some(channel_id), Some(message_id)) => {
-                                Some(format!(
-                                    "• {} - https://discord.com/channels/{}/{}/{}",
-                                    entry.url, // url is String, not Option<String>
-                                    1378492371989168180u64,
-                                    channel_id,
-                                    message_id
-                                ))
-                            }
-                            _ => None,
-                        }
-                    })
-                    .collect::<Vec<String>>()
-                    .join("\n"),
-            )
-        } else {
-            Some(
-                self.iter()
-                    .map(|entry| format!("• {}", entry.url)) // No need for filter_map
-                    .collect::<Vec<String>>()
-                    .join("\n"),
-            )
-        }
-    }
-}
-
-impl UrlFormatter for [DbEntry] {
-    fn format_for_embed(&self, category: &UrlCategory) -> Option<String> {
-        self.to_vec().format_for_embed(category)
-    }
 }

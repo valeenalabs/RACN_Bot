@@ -14,28 +14,18 @@ pub struct User;
 pub enum RoleLevel {
     #[default]
     None = 0,
-    Privateer = 1,
-    Atlantean = 2,
-    Pirate = 3,
-    FirstMate = 4,
-    ChatMod = 5,
-    Celestial = 6,
-    Captain = 7,
-    Tester = 8,
+	Citizen = 1,
+	Team = 2,
+	Dev = 3,
 }
 
 impl RoleLevel {
     pub fn get_role_id(&self) -> Option<u64> {
         match self {
             RoleLevel::None => None,
-            RoleLevel::Privateer => Some(1166287715524943912),
-            RoleLevel::Atlantean => Some(956006107564879876),
-            RoleLevel::Pirate => Some(956006107564879878),
-            RoleLevel::FirstMate => Some(956006107564879880),
-            RoleLevel::ChatMod => Some(1250583645631156285),
-            RoleLevel::Celestial => Some(1195383987347140658),
-            RoleLevel::Captain => Some(1195383987347140658),
-            RoleLevel::Tester => Some(1395464219679526924),
+			RoleLevel::Citizen => Some(1393735982481801236),
+	        RoleLevel::Team => Some(1390351559233245306),
+	        RoleLevel::Dev => Some(1400604989658759190),
         }
     }
 }
@@ -63,7 +53,7 @@ impl User {
         Ok(highest_role)
     }
 
-    async fn get_roles(
+    pub async fn get_roles(
         ctx: Arc<Context>,
         user_id: u64,
         guild_id: u64,

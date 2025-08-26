@@ -1,12 +1,11 @@
 [package]
-name = "fmby"
+name = "raccoon-bot"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
 anyhow = "1.0.99"
 chrono = "0.4.41"
-pulldown-cmark = "0.13.0"
 reqwest = "0.12.23"
 serde = { version = "1.0.219", features = ["derive"] }
 sqlx = { version = "0.8.6", features = ["runtime-tokio-rustls", "postgres", "chrono", "uuid", "migrate"] }
@@ -19,7 +18,7 @@ twilight-cache-inmemory = "0.16.0"
 twilight-gateway = "0.16.0"
 twilight-http = "0.16.0"
 twilight-interactions = "0.16.2"
-#twilight-mention = "0.16.0"
+twilight-mention = "0.16.0"
 twilight-model = "0.16.0"
 twilight-standby = "0.16.0"
 twilight-util = { version = "0.16.0", features = ["full"] }

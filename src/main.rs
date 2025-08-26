@@ -7,9 +7,7 @@ use crate::{
 use anyhow::Result;
 use reqwest::Client as ReqwestClient;
 use sqlx::PgPool;
-use std::collections::HashMap;
-use std::sync::{Arc, LazyLock};
-use tokio::sync::RwLock;
+use std::sync::{Arc};
 use tracing::{info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
@@ -22,20 +20,15 @@ use twilight_model::{
     id::marker::ApplicationMarker,
 };
 use twilight_standby::Standby;
+use crate::commands::role_commands::ColorCommand;
 
 mod commands;
 mod config;
-mod constants;
 mod core;
-mod database;
 mod event_handler;
 mod user;
 mod util;
 
-type ValidUrlsMap = Arc<RwLock<HashMap<u64, Vec<String>>>>;
-
-pub(crate) static VALID_URLS_MESSAGE: LazyLock<ValidUrlsMap> =
-    LazyLock::new(|| Arc::new(RwLock::new(HashMap::new())));
 
 #[derive(Clone, Debug)]
 pub struct Context {
@@ -46,20 +39,6 @@ pub struct Context {
     pub rss_config: RssConfig,
     pub standby: Arc<Standby>,
     pub cache: Arc<DefaultInMemoryCache>,
-}
-
-impl Context {
-    pub async fn store_valid_urls(&self, message_id: u64, urls: Vec<String>) {
-        VALID_URLS_MESSAGE.write().await.insert(message_id, urls);
-    }
-
-    pub async fn get_valid_urls(&self, message_id: u64) -> Option<Vec<String>> {
-        VALID_URLS_MESSAGE.read().await.get(&message_id).cloned()
-    }
-
-    pub async fn remove_valid_urls(&self, message_id: u64) {
-        VALID_URLS_MESSAGE.write().await.remove(&message_id);
-    }
 }
 
 fn init_logging() {
@@ -164,6 +143,7 @@ async fn register_commands(ctx: Arc<Context>) -> Result<()> {
         UtilCommand::create_command().into(),
         EntertainmentCommand::create_command().into(),
         RssCommand::create_command().into(),
+        ColorCommand::create_command().into(),
     ];
 
     // Register commands globally
