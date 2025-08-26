@@ -14,8 +14,7 @@ use twilight_util::builder::embed::{EmbedBuilder, EmbedFooterBuilder, ImageSourc
 
 use crate::{
     Context,
-    rss::rss_fetcher::RssFetcher,
-    rss::{RssFeedEntry, RssManager},
+    core::rss::{RssFeed, RssFeedEntry, RssManager, rss_fetcher::RssFetcher},
 };
 
 pub struct RssScheduler {
@@ -93,7 +92,7 @@ impl RssScheduler {
     async fn check_single_feed(
         ctx: Arc<Context>,
         rss_manager: RssManager,
-        feed: crate::rss::RssFeed,
+        feed: RssFeed,
     ) -> Result<()> {
         info!("Checking RSS feed: {} ({})", feed.name, feed.url);
 
@@ -174,7 +173,7 @@ impl RssScheduler {
     async fn post_rss_entry_to_discord(
         ctx: Arc<Context>,
         rss_manager: RssManager,
-        feed: &crate::rss::RssFeed,
+        feed: &RssFeed,
         entry: &RssFeedEntry,
     ) -> Result<()> {
         let channel_id = if let Some(thread_id) = feed.thread_id_u64() {

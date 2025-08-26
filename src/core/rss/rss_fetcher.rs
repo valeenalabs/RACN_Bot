@@ -10,7 +10,7 @@ use std::time::Duration;
 use tracing::info;
 use uuid::Uuid;
 
-use crate::rss::{RssConfig, RssFeed, RssFeedEntry};
+use crate::core::rss::{RssConfig, RssFeed, RssFeedEntry};
 
 pub struct RssFetcher {
     client: reqwest::Client,

@@ -5,7 +5,7 @@ use crate::{
     commands::entertainment::EntertainmentCommand,
     commands::wiki::WikiCommand,
     commands::{dev::DevCommand, util::UtilCommand},
-    rss::{RssConfig, load_rss_config, rss_scheduler},
+    core::rss::{RssConfig, load_rss_config, rss_scheduler},
 };
 use anyhow::Result;
 use reqwest::Client as ReqwestClient;
@@ -35,7 +35,6 @@ mod constants;
 mod core;
 mod database;
 mod event_handler;
-mod rss;
 mod url;
 mod user;
 mod util;
