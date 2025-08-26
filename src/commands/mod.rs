@@ -12,6 +12,12 @@ use twilight_model::http::interaction::{InteractionResponse, InteractionResponse
 use twilight_util::builder::InteractionResponseDataBuilder;
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
+pub mod dev;
+pub mod entertainment;
+pub mod rss_commands;
+pub mod util;
+pub mod wiki;
+
 pub trait CommandRunner {
     async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()>;
 }
@@ -92,9 +98,3 @@ async fn send_embed_response(
 
     Ok(())
 }
-
-pub mod dev;
-pub mod entertainment;
-pub mod rss_commands;
-pub mod util;
-pub mod wiki;

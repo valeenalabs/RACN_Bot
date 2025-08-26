@@ -1,11 +1,11 @@
-mod rss_fetcher;
-pub(crate) mod rss_scheduler;
-
-use anyhow::Result;
 /// RSS feed management module.
 ///
 /// This module provides functionality for managing RSS feed subscriptions,
 /// fetching feed content, and posting updates to Discord channels.
+pub mod rss_fetcher;
+pub(crate) mod rss_scheduler;
+
+use anyhow::Result;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -62,7 +62,7 @@ impl Default for RssConfig {
 }
 
 pub fn load_rss_config() -> RssConfig {
-    const RSS_CONFIG_STR: &str = include_str!("../../config/rss.toml");
+    const RSS_CONFIG_STR: &str = include_str!("../../../config/rss.toml");
 
     match toml::from_str(RSS_CONFIG_STR) {
         Ok(config) => {

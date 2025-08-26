@@ -1,4 +1,4 @@
-use crate::rss::{NewRssFeed, RssManager};
+use crate::core::rss::{NewRssFeed, RssManager};
 use crate::{
     Context,
     commands::{CommandHandler, CommandRunner, send_response},
