@@ -1,16 +1,18 @@
 use crate::commands::role_commands::ColorCommand;
 use crate::{
-    Context, commands::dev::DevCommand, commands::entertainment::EntertainmentCommand,
+    Context, commands::dev::DevCommand,
     commands::rss_commands::RssCommand, commands::util::UtilCommand,
 };
 use anyhow::Result;
 use std::sync::Arc;
-use tracing::debug;
+use tracing::{debug, info};
+use twilight_interactions::command::CreateCommand;
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::channel::message::{Embed, MessageFlags};
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_util::builder::InteractionResponseDataBuilder;
+use crate::commands::entertainment::drama::{DramaCommand, PiracyDramaCommand, RoastCommand};
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
 pub mod dev;
@@ -31,6 +33,27 @@ pub trait CommandHandler {
     ) -> Result<()>;
 }
 
+pub async fn register_commands(ctx: Arc<Context>) -> Result<()> {
+	let interaction_client = ctx.http.interaction(ctx.app_id);
+
+	// Get all commands that need to be registered
+	let commands = vec![
+		DevCommand::create_command().into(),
+		UtilCommand::create_command().into(),
+		RssCommand::create_command().into(),
+		ColorCommand::create_command().into(),
+		RoastCommand::create_command().into(),
+		PiracyDramaCommand::create_command().into(),
+		DramaCommand::create_command().into(),
+	];
+
+	// Register commands globally
+	interaction_client.set_global_commands(&commands).await?;
+
+	info!("Registered {} slash commands", commands.len());
+	Ok(())
+}
+
 pub async fn dispatcher(
     ctx: Arc<Context>,
     interaction: InteractionCreate,
@@ -40,20 +63,23 @@ pub async fn dispatcher(
     match cmd_data.name.as_str() {
         "dev" => DevCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "util" => UtilCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
-        "fun" => EntertainmentCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "rss" => RssCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "color" => ColorCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
+	    "roast" => RoastCommand::handle(interaction, Arc::clone(&ctx)).await?,
+	    "piracy" => PiracyDramaCommand::handle(interaction, Arc::clone(&ctx)).await?,
+	    "drama" => DramaCommand::handle(interaction, Arc::clone(&ctx)).await?,
         _ => debug!("Unhandled command: {}", cmd_data.name),
     }
 
     Ok(())
 }
 
+
 async fn send_response(
-    interaction: InteractionCreate,
-    ctx: Arc<Context>,
-    content: &str,
-    ephemeral: bool,
+	interaction: InteractionCreate,
+	ctx: Arc<Context>,
+	content: &str,
+	ephemeral: bool,
 ) -> Result<()> {
     let client = ctx.http.interaction(interaction.application_id);
 

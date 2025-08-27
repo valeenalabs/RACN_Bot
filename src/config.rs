@@ -1,9 +1,8 @@
 use confique::Config;
 use std::sync::LazyLock;
 
-static PIRACY_DRAMA: LazyLock<PiracyDrama> = LazyLock::new(|| {
-	PiracyDrama::from_file("config/drama/piracy_drama.toml").unwrap()
-});
+static PIRACY_DRAMA: LazyLock<PiracyDrama> =
+    LazyLock::new(|| PiracyDrama::from_file("config/drama/piracy_drama.toml").unwrap());
 
 #[derive(Config)]
 pub struct PiracyDrama {
@@ -15,23 +14,23 @@ pub struct PiracyDrama {
 
 impl PiracyDrama {
     pub fn generate_drama() -> String {
-		let phrase = &PIRACY_DRAMA.phrases[fastrand::usize(..PIRACY_DRAMA.phrases.len())];
+        let phrase = &PIRACY_DRAMA.phrases[fastrand::usize(..PIRACY_DRAMA.phrases.len())];
         let mut result = phrase.clone();
 
         // Replace each %s with a different random server
-        while let Some(pos) = result.find("%s") {
+        while let Some(pos) = result.find("{server}") {
             let server = Self::generate_server();
             result.replace_range(pos..pos + 2, server);
         }
 
         // Replace each %p with a different random person
-        while let Some(pos) = result.find("%p") {
+        while let Some(pos) = result.find("{person}") {
             let person = Self::generate_people();
             result.replace_range(pos..pos + 2, person);
         }
 
         // Replace each %b with a different random software
-        while let Some(pos) = result.find("%b") {
+        while let Some(pos) = result.find("{bsoftware}") {
             let software = Self::generate_bsoftware();
             result.replace_range(pos..pos + 2, software);
         }

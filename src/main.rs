@@ -1,12 +1,10 @@
 use crate::commands::role_commands::ColorCommand;
 use crate::commands::rss_commands::RssCommand;
 use crate::{
-    commands::entertainment::EntertainmentCommand,
     commands::{dev::DevCommand, util::UtilCommand},
     core::rss::{RssConfig, load_rss_config, rss_scheduler},
 };
 use anyhow::Result;
-use confique::Config;
 use sqlx::PgPool;
 use std::sync::Arc;
 use tracing::{info, warn};
@@ -14,7 +12,6 @@ use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitEx
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as HttpClient;
-use twilight_interactions::command::CreateCommand;
 use twilight_model::{
     gateway::{Intents, ShardId},
     id::Id,
@@ -24,6 +21,7 @@ use twilight_model::{
 mod commands;
 mod config;
 mod core;
+mod drama_generator;
 mod event_handler;
 mod user;
 mod util;
@@ -70,7 +68,7 @@ async fn main() -> Result<()> {
 
     // Connect to db
     let db_pool = Arc::new(PgPool::connect(&database_location).await?);
-	
+
     // Load RSS configuration once at startup
     let rss_config = load_rss_config();
 
@@ -93,7 +91,7 @@ async fn main() -> Result<()> {
     rss_scheduler::start_rss_scheduler(ctx.clone()).await;
 
     // Register Slash Commands
-    register_commands(Arc::clone(&ctx)).await?;
+    commands::register_commands(Arc::clone(&ctx)).await?;
 
     info!("Bot starting...");
 
@@ -121,22 +119,3 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-/// Register all slash commands with Discord
-async fn register_commands(ctx: Arc<Context>) -> Result<()> {
-    let interaction_client = ctx.http.interaction(ctx.app_id);
-
-    // Get all commands that need to be registered
-    let commands = vec![
-        DevCommand::create_command().into(),
-        UtilCommand::create_command().into(),
-        EntertainmentCommand::create_command().into(),
-        RssCommand::create_command().into(),
-        ColorCommand::create_command().into(),
-    ];
-
-    // Register commands globally
-    interaction_client.set_global_commands(&commands).await?;
-
-    info!("Registered {} slash commands", commands.len());
-    Ok(())
-}

@@ -56,6 +56,7 @@ async fn handle_reaction_add(ctx: Arc<Context>, reaction: Box<ReactionAdd>) -> R
 }
 
 pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>) -> Result<()> {
+	if message.author.bot { return Ok(()) }
     if message.content.to_lowercase().contains("meow") {
         if let Err(e) = ctx
             .http

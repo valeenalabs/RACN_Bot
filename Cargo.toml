@@ -30,3 +30,6 @@ wordcloud-rs = "0.1.17"
 url = "2.5.6"
 confique = { version = "0.3.1", features = ["toml"] }
 twilight-interactions = { version = "0.16.2", features = ["derive"] }
+cached = "0.56.0"
+rand = "0.8.5"
+vesper = "0.13.0"
