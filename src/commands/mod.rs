@@ -2,7 +2,7 @@ use crate::commands::entertainment::wordcloud::WordCloudCommand;
 use crate::commands::rss::RssCommand;
 use crate::{
     Bot, commands::color::ColorCommand, commands::entertainment::drama::DramaCommand,
-    commands::entertainment::piracy::PiracyCommand, commands::entertainment::roast::RoastCommand,
+    commands::entertainment::piracy::PiracyCommand,
 };
 use anyhow::Result;
 use std::sync::Arc;
@@ -31,7 +31,6 @@ pub async fn register_commands(ctx: Arc<Bot>) -> Result<()> {
         ColorCommand::create_command().into(),
         // Entertainment commands
         DramaCommand::create_command().into(),
-        RoastCommand::create_command().into(),
         PiracyCommand::create_command().into(),
         WordCloudCommand::create_command().into(),
         // RSS
