@@ -8,10 +8,11 @@ use twilight_model::gateway::payload::incoming::InteractionCreate;
 pub struct RssListCommand;
 
 impl RssListCommand {
-	pub async fn handle(&self, interaction: InteractionCreate, bot:
-	Arc<Bot>) -> anyhow::Result<()> {
-
-		Ok(())
-	}
+    pub async fn handle(
+        &self,
+        interaction: InteractionCreate,
+        bot: Arc<Bot>,
+    ) -> anyhow::Result<()> {
+        Ok(())
+    }
 }
-

@@ -2,13 +2,7 @@ use crate::Bot;
 use std::sync::Arc;
 use strum::{EnumIter, IntoEnumIterator};
 use twilight_model::id::Id;
-use twilight_model::id::marker::RoleMarker;
-/*
-    This module is a wild idea I have to create my own user structure to better regroup all
-    things related to the user in the code. WIP.
-*/
-
-pub struct User;
+use twilight_model::id::marker::{GuildMarker, RoleMarker, UserMarker};
 #[derive(Default, EnumIter, PartialEq, Eq, PartialOrd, Ord, Clone, Copy)]
 #[non_exhaustive]
 pub enum RoleLevel {
@@ -29,41 +23,44 @@ impl RoleLevel {
     }
 }
 
-impl User {
-    pub async fn get_role_level(
-        bot: Arc<Bot>,
-        user_id: u64,
-        guild_id: u64,
-    ) -> anyhow::Result<RoleLevel> {
-        let user_roles = Self::get_roles(bot, user_id, guild_id).await?;
-        let user_role_ids: Vec<u64> = user_roles.iter().map(|r| r.get()).collect();
+pub async fn get_role_level(
+    bot: Arc<Bot>,
+    user_id: Id<UserMarker>,
+    guild_id: Id<GuildMarker>,
+) -> anyhow::Result<RoleLevel> {
+    let user_roles = get_roles(bot, user_id, guild_id).await?;
+    let user_role_ids: Vec<u64> = user_roles.iter().map(|r| r.get()).collect();
 
-        let highest_role = RoleLevel::iter()
-            .filter(|role| {
-                if let Some(role_id) = role.get_role_id() {
-                    user_role_ids.contains(&role_id)
-                } else {
-                    false
-                }
-            })
-            .max()
-            .unwrap_or(RoleLevel::None);
+    let highest_role = RoleLevel::iter()
+        .filter(|role| {
+            if let Some(role_id) = role.get_role_id() {
+                user_role_ids.contains(&role_id)
+            } else {
+                false
+            }
+        })
+        .max()
+        .unwrap_or(RoleLevel::None);
 
-        Ok(highest_role)
-    }
+    Ok(highest_role)
+}
 
-    pub async fn get_roles(
-        bot: Arc<Bot>,
-        user_id: u64,
-        guild_id: u64,
-    ) -> anyhow::Result<Vec<Id<RoleMarker>>> {
-        let guild_member = bot
-            .http
-            .guild_member(Id::new(guild_id), Id::new(user_id))
-            .await?
-            .model()
-            .await?;
-        let roles = guild_member.roles;
-        Ok(roles)
-    }
+pub async fn get_roles(
+    bot: Arc<Bot>,
+    user_id: Id<UserMarker>,
+    guild_id: Id<GuildMarker>,
+) -> anyhow::Result<Vec<Id<RoleMarker>>> {
+    let guild_member = bot
+        .http
+        .guild_member(guild_id, user_id)
+        .await?
+        .model()
+        .await?;
+    let roles = guild_member.roles;
+    Ok(roles)
+}
+
+pub async fn is_staff(bot: Arc<Bot>, user: Id<UserMarker>, guild: Id<GuildMarker>) -> bool {
+    let role_level = get_role_level(bot, user, guild).await.unwrap();
+    role_level >= RoleLevel::Team
 }

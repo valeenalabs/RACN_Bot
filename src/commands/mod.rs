@@ -1,5 +1,9 @@
-use crate::{commands::color::ColorCommand, commands::entertainment::drama::DramaCommand,
-            commands::entertainment::piracy::PiracyCommand, commands::entertainment::roast::RoastCommand, Bot};
+use crate::commands::entertainment::wordcloud::WordCloudCommand;
+use crate::commands::rss::RssCommand;
+use crate::{
+    Bot, commands::color::ColorCommand, commands::entertainment::drama::DramaCommand,
+    commands::entertainment::piracy::PiracyCommand, commands::entertainment::roast::RoastCommand,
+};
 use anyhow::Result;
 use std::sync::Arc;
 use tracing::{debug, info};
@@ -11,15 +15,13 @@ use twilight_model::{
     http::interaction::{InteractionResponse, InteractionResponseType},
 };
 use twilight_util::builder::InteractionResponseDataBuilder;
-use crate::commands::entertainment::wordcloud::WordCloudCommand;
-use crate::commands::rss::RssCommand;
+use crate::commands::dev::restart::RestartCommand;
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
 mod color;
 mod dev;
 mod entertainment;
 mod rss;
-
 
 /// Registering the commands with Discord
 pub async fn register_commands(ctx: Arc<Bot>) -> Result<()> {
@@ -34,6 +36,8 @@ pub async fn register_commands(ctx: Arc<Bot>) -> Result<()> {
         WordCloudCommand::create_command().into(),
         // RSS
         RssCommand::create_command().into(),
+        // Dev commands
+        RestartCommand::create_command().into(),
     ];
 
     // Register commands globally
@@ -44,26 +48,22 @@ pub async fn register_commands(ctx: Arc<Bot>) -> Result<()> {
 }
 
 /// Command dispatcher
-pub async fn dispatcher(
-    bot: Arc<Bot>,
-    data: CommandData,
-    inter: InteractionCreate,
-) -> Result<()> {
-	match data.name.as_str() {
-		"color" => ColorCommand::handle(data, inter, bot).await?,
-		// Entertainment Commands
-		"drama" => DramaCommand::handle(data, inter, bot).await?,
-		"piracy" => PiracyCommand::handle(data, inter, bot).await?,
-		"roast" => RoastCommand::handle(data, inter, bot).await?,
-		"wordcloud" => WordCloudCommand::handle(data, inter, bot).await?,
-		// Rss Commands
-		"rss" => RssCommand::handle(data, inter, bot).await?,
-		_ => debug!("{} command not registered", data.name),
-	}
+pub async fn dispatcher(bot: Arc<Bot>, data: CommandData, inter: InteractionCreate) -> Result<()> {
+    match data.name.as_str() {
+        "color" => ColorCommand::handle(data, inter, bot).await?,
+        // Entertainment Commands
+        "drama" => DramaCommand::handle(data, inter, bot).await?,
+        "piracy" => PiracyCommand::handle(data, inter, bot).await?,
+        "wordcloud" => WordCloudCommand::handle(data, inter, bot).await?,
+        // Rss Commands
+        "rss" => RssCommand::handle(data, inter, bot).await?,
+	    // Dev Commands
+	    "restart" => RestartCommand::handle(data, inter, bot).await,
+        _ => debug!("{} command not registered", data.name),
+    }
 
     Ok(())
 }
-
 
 /// Utility method to send a response
 async fn send_response(
@@ -89,6 +89,16 @@ async fn send_response(
         .await?;
 
     Ok(())
+}
+
+async fn send_not_authorized_response(bot: Arc<Bot>, inter: InteractionCreate) {
+    let _ = send_response(
+        inter,
+        bot,
+        "You are not authorized to use this command!",
+        true,
+    )
+    .await;
 }
 
 /// Utility method to send a response with an embed

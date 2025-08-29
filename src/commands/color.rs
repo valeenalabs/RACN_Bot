@@ -1,6 +1,7 @@
 // File: src/commands/color.rs
 
-use crate::{Bot, commands::send_response, user::User};
+use crate::user::get_roles;
+use crate::{Bot, commands::send_response};
 use anyhow::{Context as AnyhowContext, Result};
 use std::sync::Arc;
 use strum::EnumIter;
@@ -168,7 +169,7 @@ async fn get_user_color_roles(
     user_id: Id<UserMarker>,
     guild_id: Id<GuildMarker>,
 ) -> Result<Vec<Id<RoleMarker>>> {
-    let user_roles = User::get_roles(Arc::clone(ctx), user_id.get(), guild_id.get()).await?;
+    let user_roles = get_roles(Arc::clone(ctx), user_id, guild_id).await?;
     let color_role_ids = ColorRole::get_all_role_ids();
 
     Ok(user_roles

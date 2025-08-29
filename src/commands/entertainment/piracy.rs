@@ -1,6 +1,8 @@
 use crate::Bot;
-use std::sync::Arc;
+use crate::commands::send_response;
+use crate::core::drama::PiracyDrama;
 use anyhow::Context;
+use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
@@ -15,9 +17,14 @@ impl PiracyCommand {
         interaction: InteractionCreate,
         ctx: Arc<Bot>,
     ) -> anyhow::Result<()> {
-	    let command =
-		    Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
-
+        // Send the response
+        send_response(
+            interaction,
+            ctx,
+            PiracyDrama::generate_drama().as_str(),
+            false,
+        )
+        .await?;
         Ok(())
     }
 }

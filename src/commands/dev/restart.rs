@@ -1,23 +1,30 @@
-use crate::Bot;
+use crate::commands::{send_not_authorized_response, send_response};
+use crate::{user, Bot};
 use std::sync::Arc;
-use anyhow::Context;
 use twilight_interactions::command::{CommandModel, CreateCommand};
-use twilight_model::application::interaction::Interaction;
-use twilight_model::application::interaction::application_command::CommandData;
-use twilight_model::gateway::payload::incoming::InteractionCreate;
+use twilight_model::{
+	application::interaction::application_command::CommandData,
+	gateway::payload::incoming::InteractionCreate
+};
 
 #[derive(CreateCommand, CommandModel)]
 #[command(name = "restart", desc = "Restart the bot")]
 pub struct RestartCommand;
 
 impl RestartCommand {
-    async fn handle(
+    pub async fn handle(
         data: CommandData,
-        interaction: InteractionCreate,
-        ctx: Arc<Bot>,
-    ) -> anyhow::Result<()> {
-	    let command =
-		    Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
-        Ok(())
+        inter: InteractionCreate,
+        bot: Arc<Bot>,
+    ) {
+
+	    if !user::is_staff(bot.clone(), inter.member.clone().unwrap().user.unwrap().id, data
+		    .guild_id.unwrap()).await {
+		    send_not_authorized_response(bot, inter).await;
+		    return;
+	    }
+
+	    let _ = send_response(inter, bot, "Restarting!", true).await;
+	    std::process::exit(0x0100);
     }
 }
