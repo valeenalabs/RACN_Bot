@@ -1,7 +1,9 @@
-use crate::{Context, core::entertainment::generate_wordcloud};
+use crate::{Bot, core::entertainment::generate_wordcloud};
+use anyhow::Context;
 use anyhow::Result;
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
+use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::{
     gateway::payload::incoming::InteractionCreate,
     http::interaction::{InteractionResponse, InteractionResponseType},
@@ -20,9 +22,15 @@ pub struct WordCloudCommand {
 }
 
 impl WordCloudCommand {
-    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
+    pub async fn handle(
+        data: CommandData,
+        interaction: InteractionCreate,
+        ctx: Arc<Bot>,
+    ) -> Result<()> {
+        let command =
+            Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
         let channel = interaction.channel.clone().unwrap().id;
-        let message_count = self.messages.unwrap_or(75) as u16;
+        let message_count = command.messages.unwrap_or(75) as u16;
 
         let wordcloud = generate_wordcloud(ctx.clone(), channel, message_count).await?;
 

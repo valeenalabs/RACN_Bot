@@ -1,64 +1,76 @@
-use crate::commands::color::ColorCommand;
-use crate::{
-    Context,
-};
+use crate::{commands::color::ColorCommand, commands::entertainment::drama::DramaCommand,
+            commands::entertainment::piracy::PiracyCommand, commands::entertainment::roast::RoastCommand, Bot};
 use anyhow::Result;
 use std::sync::Arc;
 use tracing::{debug, info};
 use twilight_interactions::command::CreateCommand;
-use twilight_model::application::interaction::application_command::CommandData;
-use twilight_model::channel::message::{Embed, MessageFlags};
-use twilight_model::gateway::payload::incoming::InteractionCreate;
-use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
+use twilight_model::{
+    application::interaction::application_command::CommandData,
+    channel::message::{Embed, MessageFlags},
+    gateway::payload::incoming::InteractionCreate,
+    http::interaction::{InteractionResponse, InteractionResponseType},
+};
 use twilight_util::builder::InteractionResponseDataBuilder;
-use crate::commands::entertainment::drama::{DramaCommand, PiracyDramaCommand, RoastCommand};
+use crate::commands::entertainment::wordcloud::WordCloudCommand;
+use crate::commands::rss::RssCommand;
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
-pub mod entertainment;
-pub mod color;
+mod color;
+mod dev;
+mod entertainment;
 mod rss;
 
-pub async fn register_commands(ctx: Arc<Context>) -> Result<()> {
-	let interaction_client = ctx.http.interaction(ctx.app_id);
 
-	// Get all commands that need to be registered
-	let commands = vec![
-		ColorCommand::create_command().into(),
-		RoastCommand::create_command().into(),
-		PiracyDramaCommand::create_command().into(),
-		DramaCommand::create_command().into(),
-	];
+/// Registering the commands with Discord
+pub async fn register_commands(ctx: Arc<Bot>) -> Result<()> {
+    let interaction_client = ctx.http.interaction(ctx.app_id);
 
-	// Register commands globally
-	interaction_client.set_global_commands(&commands).await?;
+    let commands = vec![
+        ColorCommand::create_command().into(),
+        // Entertainment commands
+        DramaCommand::create_command().into(),
+        RoastCommand::create_command().into(),
+        PiracyCommand::create_command().into(),
+        WordCloudCommand::create_command().into(),
+        // RSS
+        RssCommand::create_command().into(),
+    ];
 
-	info!("Registered {} slash commands", commands.len());
-	Ok(())
+    // Register commands globally
+    interaction_client.set_global_commands(&commands).await?;
+
+    info!("Registered {} slash commands", commands.len());
+    Ok(())
 }
 
+/// Command dispatcher
 pub async fn dispatcher(
-    ctx: Arc<Context>,
-    interaction: InteractionCreate,
-    cmd_data: Box<CommandData>,
+    bot: Arc<Bot>,
+    data: CommandData,
+    inter: InteractionCreate,
 ) -> Result<()> {
-    // Route to appropriate command handler based on command name
-    match cmd_data.name.as_str() {
-        "color" => ColorCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
-	    "roast" => RoastCommand::handle(interaction, Arc::clone(&ctx)).await?,
-	    "piracy" => PiracyDramaCommand::handle(interaction, Arc::clone(&ctx)).await?,
-	    "drama" => DramaCommand::handle(interaction, Arc::clone(&ctx)).await?,
-        _ => debug!("Unhandled command: {}", cmd_data.name),
-    }
+	match data.name.as_str() {
+		"color" => ColorCommand::handle(data, inter, bot).await?,
+		// Entertainment Commands
+		"drama" => DramaCommand::handle(data, inter, bot).await?,
+		"piracy" => PiracyCommand::handle(data, inter, bot).await?,
+		"roast" => RoastCommand::handle(data, inter, bot).await?,
+		"wordcloud" => WordCloudCommand::handle(data, inter, bot).await?,
+		// Rss Commands
+		"rss" => RssCommand::handle(data, inter, bot).await?,
+		_ => debug!("{} command not registered", data.name),
+	}
 
     Ok(())
 }
 
 
+/// Utility method to send a response
 async fn send_response(
-	interaction: InteractionCreate,
-	ctx: Arc<Context>,
-	content: &str,
-	ephemeral: bool,
+    interaction: InteractionCreate,
+    ctx: Arc<Bot>,
+    content: &str,
+    ephemeral: bool,
 ) -> Result<()> {
     let client = ctx.http.interaction(interaction.application_id);
 
@@ -79,9 +91,10 @@ async fn send_response(
     Ok(())
 }
 
+/// Utility method to send a response with an embed
 async fn send_embed_response(
     interaction: InteractionCreate,
-    ctx: Arc<Context>,
+    ctx: Arc<Bot>,
     embeds: Vec<Embed>,
     ephemeral: bool,
 ) -> Result<()> {

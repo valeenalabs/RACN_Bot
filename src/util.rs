@@ -1,4 +1,4 @@
-use crate::Context;
+use crate::Bot;
 use chrono::Utc;
 use std::sync::Arc;
 use tracing::error;
@@ -13,8 +13,8 @@ pub struct Util;
 
 impl Util {
     /// Helper method to get an ImageSource from a user avatar
-    pub async fn get_avatar_url(ctx: &Arc<Context>, user_id: u64) -> ImageSource {
-        let user = ctx
+    pub async fn get_avatar_url(bot: &Arc<Bot>, user_id: u64) -> ImageSource {
+        let user = bot
             .http
             .user(TwilightID::new(user_id))
             .await
@@ -35,8 +35,8 @@ impl Util {
     }
 
     /// Helper method to get the display name of a user
-    pub async fn get_display_name(ctx: Arc<Context>, user_id: u64) -> String {
-        let user = ctx
+    pub async fn get_display_name(bot: Arc<Bot>, user_id: u64) -> String {
+        let user = bot
             .http
             .user(TwilightID::new(user_id))
             .await
@@ -54,7 +54,7 @@ impl Util {
     /// Sends a direct message containing the message a user reacted to with the
     /// :bookmark: emoji
     pub async fn send_bookmark(
-        ctx: Arc<Context>,
+        bot: Arc<Bot>,
         user_id: u64,
         message_id: u64,
         channel_id: u64,
@@ -62,7 +62,7 @@ impl Util {
         author_id: u64,
     ) -> anyhow::Result<()> {
         // only the message object
-        let message = ctx
+        let message = bot
             .http
             .message(Id::new(channel_id), Id::new(message_id))
             .await?
@@ -81,7 +81,7 @@ impl Util {
             .join("\n");
 
         // Create the private channel (DM channel) to send the user a DM
-        let dm_channel = ctx
+        let dm_channel = bot
             .http
             .create_private_channel(Id::new(user_id))
             .await?
@@ -91,7 +91,7 @@ impl Util {
 
         // Build the author field, containing author name & avatar
         let embed_author = EmbedAuthorBuilder::new(message.author.name)
-            .icon_url(Self::get_avatar_url(&ctx, author_id).await);
+            .icon_url(Self::get_avatar_url(&bot, author_id).await);
 
         // Build the field containing the message link
         let embed_field = EmbedFieldBuilder::new(
@@ -110,7 +110,7 @@ impl Util {
             .build();
 
         // Now send the DM
-        if let Err(e) = ctx
+        if let Err(e) = bot
             .http
             .create_message(dm_channel)
             .content(attachment_text.as_str())

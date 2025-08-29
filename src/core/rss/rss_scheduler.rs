@@ -13,20 +13,20 @@ use twilight_model::util::Timestamp;
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFooterBuilder, ImageSource};
 
 use crate::{
-    Context,
+    Bot,
     core::rss::{RssFeed, RssFeedEntry, RssManager, rss_fetcher::RssFetcher},
 };
 
 pub struct RssScheduler {
-    ctx: Arc<Context>,
+    bot: Arc<Bot>,
     rss_manager: RssManager,
 }
 
 impl RssScheduler {
-    pub fn new(ctx: Arc<Context>) -> Self {
-        let rss_manager = RssManager::new(ctx.db_pool.clone());
+    pub fn new(bot: Arc<Bot>) -> Self {
+        let rss_manager = RssManager::new(bot.db_pool.clone());
 
-        Self { ctx, rss_manager }
+        Self { bot, rss_manager }
     }
 
     /// Start the RSS checking background task
@@ -57,21 +57,21 @@ impl RssScheduler {
 
         // Process feeds concurrently with a limit to avoid overwhelming servers
         let semaphore = Arc::new(tokio::sync::Semaphore::new(
-            self.ctx.rss_config.settings.max_concurrent_checks,
+            self.bot.rss_config.settings.max_concurrent_checks,
         ));
         let mut handles = vec![];
 
         for feed in feeds {
             let feed_clone = feed.clone();
-            let ctx_clone = self.ctx.clone();
-            let rss_manager_clone = RssManager::new(self.ctx.db_pool.clone());
+            let bot_clone = self.bot.clone();
+            let rss_manager_clone = RssManager::new(self.bot.db_pool.clone());
             let semaphore_clone = semaphore.clone();
 
             let handle = tokio::spawn(async move {
                 let _permit = semaphore_clone.acquire().await.unwrap();
 
                 if let Err(e) =
-                    Self::check_single_feed(ctx_clone, rss_manager_clone, feed_clone).await
+                    Self::check_single_feed(bot_clone, rss_manager_clone, feed_clone).await
                 {
                     error!("Error checking RSS feed: {}", e);
                 }
@@ -90,7 +90,7 @@ impl RssScheduler {
 
     /// Check a single RSS feed for new entries
     async fn check_single_feed(
-        ctx: Arc<Context>,
+        bot: Arc<Bot>,
         rss_manager: RssManager,
         feed: RssFeed,
     ) -> Result<()> {
@@ -99,8 +99,8 @@ impl RssScheduler {
         // Update last_checked timestamp immediately to prevent multiple concurrent checks
         rss_manager.update_last_checked(feed.id).await?;
 
-        // Create fetcher with config from context
-        let fetcher = RssFetcher::new(&ctx.rss_config);
+        // Create fetcher with config from Bot
+        let fetcher = RssFetcher::new(&bot.rss_config);
 
         // Fetch and parse the RSS feed
         let entries = match fetcher.fetch_feed(&feed).await {
@@ -122,7 +122,7 @@ impl RssScheduler {
             .await?;
 
         // Determine which entries to post
-        let entries_to_post = if ctx.rss_config.settings.debug_force_post {
+        let entries_to_post = if bot.rss_config.settings.debug_force_post {
             // Debug mode: use all entries, not just new ones
             if entries.is_empty() {
                 info!("No entries found in RSS feed '{}' (debug mode)", feed.name);
@@ -132,12 +132,12 @@ impl RssScheduler {
                 "DEBUG MODE: Posting {} entries from RSS feed '{}' (including potentially old ones)",
                 entries
                     .len()
-                    .min(ctx.rss_config.settings.max_entries_per_check),
+                    .min(bot.rss_config.settings.max_entries_per_check),
                 feed.name
             );
             entries
                 .into_iter()
-                .take(ctx.rss_config.settings.max_entries_per_check)
+                .take(bot.rss_config.settings.max_entries_per_check)
         } else {
             // Normal mode: only post new entries
             if new_entries.is_empty() {
@@ -151,12 +151,12 @@ impl RssScheduler {
             );
             new_entries
                 .into_iter()
-                .take(ctx.rss_config.settings.max_entries_per_check)
+                .take(bot.rss_config.settings.max_entries_per_check)
         };
 
         for entry in entries_to_post {
             if let Err(e) =
-                Self::post_rss_entry_to_discord(ctx.clone(), rss_manager.clone(), &feed, &entry)
+                Self::post_rss_entry_to_discord(bot.clone(), rss_manager.clone(), &feed, &entry)
                     .await
             {
                 error!("Failed to post RSS entry to Discord: {}", e);
@@ -171,7 +171,7 @@ impl RssScheduler {
 
     /// Post a single RSS entry to a Discord channel
     async fn post_rss_entry_to_discord(
-        ctx: Arc<Context>,
+        bot: Arc<Bot>,
         rss_manager: RssManager,
         feed: &RssFeed,
         entry: &RssFeedEntry,
@@ -188,7 +188,7 @@ impl RssScheduler {
 
         let mut embed_builder = EmbedBuilder::new()
             .title(&entry.title)
-            .color(ctx.rss_config.embed.color)
+            .color(bot.rss_config.embed.color)
             .timestamp(
                 Timestamp::parse(&timestamp_str)
                     .unwrap_or_else(|_| Timestamp::from_secs(timestamp.timestamp()).unwrap()),
@@ -201,11 +201,11 @@ impl RssScheduler {
 
         // Add description if available (truncate if too long)
         if let Some(description) = &entry.description {
-            let truncated_desc = if description.len() > ctx.rss_config.embed.max_description_length
+            let truncated_desc = if description.len() > bot.rss_config.embed.max_description_length
             {
                 format!(
                     "{}...",
-                    &description[..ctx.rss_config.embed.max_description_length]
+                    &description[..bot.rss_config.embed.max_description_length]
                 )
             } else {
                 description.clone()
@@ -232,7 +232,7 @@ impl RssScheduler {
         // Send the message to Discord - create embeds vector
         let embeds = vec![embed];
 
-        let message_result = ctx
+        let message_result = bot
             .http
             .create_message(channel_id_typed)
             .embeds(&embeds)
@@ -258,8 +258,8 @@ impl RssScheduler {
 }
 
 /// Start the RSS scheduler in the background
-pub async fn start_rss_scheduler(ctx: Arc<Context>) {
-    let scheduler = RssScheduler::new(ctx);
+pub async fn start_rss_scheduler(bot: Arc<Bot>) {
+    let scheduler = RssScheduler::new(bot);
 
     tokio::spawn(async move {
         scheduler.start().await;

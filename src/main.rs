@@ -1,28 +1,25 @@
-use crate::{
-	core::rss::{rss_scheduler, RssConfig},
-};
+use crate::core::rss::{RssConfig, rss_scheduler};
 use anyhow::Result;
 use sqlx::PgPool;
 use std::sync::Arc;
 use tracing::{info, warn};
-use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
+use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as HttpClient;
 use twilight_model::{
-	gateway::{Intents, ShardId},
-	id::marker::ApplicationMarker,
-	id::Id,
+    gateway::{Intents, ShardId},
+    id::Id,
+    id::marker::ApplicationMarker,
 };
 
 mod commands;
-mod config;
 mod core;
 mod user;
 mod util;
 
 #[derive(Debug, Clone)]
-pub struct Context {
+pub struct Bot {
     pub http: Arc<HttpClient>,
     pub db_pool: Arc<PgPool>,
     pub app_id: Id<ApplicationMarker>,
@@ -74,8 +71,8 @@ async fn main() -> Result<()> {
             .build(),
     );
 
-    // Create context
-    let ctx = Arc::new(Context {
+    // Create Bot
+    let bot = Arc::new(Bot {
         http: http.clone(),
         db_pool,
         app_id,
@@ -83,10 +80,10 @@ async fn main() -> Result<()> {
     });
 
     // Start the RSS scheduler
-    rss_scheduler::start_rss_scheduler(ctx.clone()).await;
+    rss_scheduler::start_rss_scheduler(bot.clone()).await;
 
     // Register Slash Commands
-    commands::register_commands(Arc::clone(&ctx)).await?;
+    commands::register_commands(Arc::clone(&bot)).await?;
 
     info!("Bot starting...");
 
@@ -108,9 +105,8 @@ async fn main() -> Result<()> {
         // Update the cache with the event
         cache.update(&event);
 
-        tokio::spawn(core::event::dispatcher(ctx.clone(), event));
+        tokio::spawn(core::event::dispatcher(bot.clone(), event));
     }
 
     Ok(())
 }
-

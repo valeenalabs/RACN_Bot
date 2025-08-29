@@ -1,4 +1,4 @@
-use crate::Context;
+use crate::Bot;
 use std::sync::Arc;
 use strum::{EnumIter, IntoEnumIterator};
 use twilight_model::id::Id;
@@ -31,11 +31,11 @@ impl RoleLevel {
 
 impl User {
     pub async fn get_role_level(
-        ctx: Arc<Context>,
+        bot: Arc<Bot>,
         user_id: u64,
         guild_id: u64,
     ) -> anyhow::Result<RoleLevel> {
-        let user_roles = Self::get_roles(ctx, user_id, guild_id).await?;
+        let user_roles = Self::get_roles(bot, user_id, guild_id).await?;
         let user_role_ids: Vec<u64> = user_roles.iter().map(|r| r.get()).collect();
 
         let highest_role = RoleLevel::iter()
@@ -53,11 +53,11 @@ impl User {
     }
 
     pub async fn get_roles(
-        ctx: Arc<Context>,
+        bot: Arc<Bot>,
         user_id: u64,
         guild_id: u64,
     ) -> anyhow::Result<Vec<Id<RoleMarker>>> {
-        let guild_member = ctx
+        let guild_member = bot
             .http
             .guild_member(Id::new(guild_id), Id::new(user_id))
             .await?

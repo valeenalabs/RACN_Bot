@@ -1,17 +1,10 @@
-use crate::{
-	Context,
-	commands::{send_response},
-	config::PiracyDrama,
-	core
-};
-use anyhow::Result;
+use crate::{Bot, commands::send_response, core};
+use anyhow::{Context, Result};
 use std::sync::Arc;
-use confique::Config;
 #[allow(unused_imports)]
 use tracing::info;
-use twilight_interactions::command::{
-    CommandModel, CreateCommand
-};
+use twilight_interactions::command::{CommandModel, CreateCommand};
+use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 
 #[derive(CommandModel, CreateCommand)]
@@ -19,49 +12,16 @@ use twilight_model::gateway::payload::incoming::InteractionCreate;
 pub struct DramaCommand;
 
 impl DramaCommand {
-	pub async fn handle(interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-		let drama = core::drama::DramaGenerator::generate_drama();
+    pub async fn handle(
+        data: CommandData,
+        interaction: InteractionCreate,
+        ctx: Arc<Bot>,
+    ) -> Result<()> {
+	    let command =
+		    Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
+        let drama = core::drama::DramaGenerator::generate_drama();
 
-		send_response(interaction, ctx, drama.as_str(), false).await?;
-		Ok(())
-	}
+        send_response(interaction, ctx, drama.as_str(), false).await?;
+        Ok(())
+    }
 }
-
-#[derive(CommandModel, CreateCommand)]
-#[command(name = "piracy", desc = "The good old original piracy drama!")]
-pub struct PiracyDramaCommand;
-
-impl PiracyDramaCommand {
-	pub async fn handle(interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-		send_response(
-			interaction,
-			ctx,
-			PiracyDrama::generate_drama().as_str(),
-			false,
-		).await?;
-
-		Ok(())
-	}
-}
-
-#[derive(CommandModel, CreateCommand)]
-#[command(name = "roast", desc = "Some peanuts freshly roasted")]
-pub struct RoastCommand;
-
-#[derive(Config)]
-struct Roast {
-	phrases: Vec<String>,
-}
-
-impl RoastCommand {
-	pub async fn handle(interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-		let roast = Roast::from_file("config/drama/new_drama.toml")?;
-		let rand = fastrand::usize(..roast.phrases.len());
-
-		send_response(interaction, ctx, roast.phrases[rand].as_str(), false).await?;
-
-		Ok(())
-	}
-}
-
-

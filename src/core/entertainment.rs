@@ -10,7 +10,7 @@ use twilight_model::http::attachment::Attachment;
 use twilight_model::id::{Id, marker::ChannelMarker};
 use wordcloud_rs::*;
 
-use crate::Context;
+use crate::Bot;
 
 // Global regex for tokenization - compiled once for efficiency
 lazy_static! {
@@ -35,24 +35,24 @@ pub fn tokenize(text: String) -> Vec<(Token, f32)> {
 }
 
 async fn get_messages_with_fallback(
-    ctx: Arc<Context>,
+    bot: Arc<Bot>,
     channel_id: Id<ChannelMarker>,
     limit: u16,
 ) -> Result<Vec<Message>> {
     debug!("Fetching messages from HTTP for channel {}", channel_id);
-    let messages = ctx.http.channel_messages(channel_id).limit(limit).await?;
+    let messages = bot.http.channel_messages(channel_id).limit(limit).await?;
     let message_models = messages.model().await?;
 
     Ok(message_models)
 }
 
 pub async fn generate_wordcloud(
-    ctx: Arc<Context>,
+    bot: Arc<Bot>,
     channel_id: Id<ChannelMarker>,
     message_limit: u16,
 ) -> Result<Attachment> {
     let message_models =
-        match get_messages_with_fallback(ctx.clone(), channel_id, message_limit).await {
+        match get_messages_with_fallback(bot.clone(), channel_id, message_limit).await {
             Ok(msgs) => {
                 tracing::debug!("Successfully fetched {} messages", msgs.len());
                 msgs

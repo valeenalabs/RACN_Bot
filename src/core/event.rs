@@ -1,5 +1,5 @@
 use crate::util::Util;
-use crate::{Context, commands};
+use crate::{Bot, commands};
 use anyhow::Result;
 use std::sync::Arc;
 use tracing::{error, info};
@@ -9,13 +9,13 @@ use twilight_model::gateway::event::Event;
 use twilight_model::gateway::payload::incoming::MessageCreate;
 use twilight_model::gateway::payload::incoming::{InteractionCreate, ReactionAdd, Ready};
 
-pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
+pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
     match event {
-        Event::Ready(ready) => bot_ready(ctx, ready).await?,
-        Event::ReactionAdd(reaction) => handle_reaction_add(ctx, reaction).await?,
-        Event::MessageCreate(message) => handle_message_create(ctx, message).await?,
-        Event::InteractionCreate(interaction) => handle_interaction(ctx, interaction).await?,
+        Event::Ready(ready) => bot_ready(bot, ready).await?,
+        Event::ReactionAdd(reaction) => handle_reaction_add(bot, reaction).await?,
+        Event::MessageCreate(message) => handle_message_create(bot, message).await?,
+        Event::InteractionCreate(interaction) => handle_interaction(bot, *interaction).await?,
         _ => {}
     }
 
@@ -23,12 +23,12 @@ pub async fn dispatcher(ctx: Arc<Context>, event: Event) -> Result<()> {
 }
 
 #[allow(unused)]
-async fn bot_ready(ctx: Arc<Context>, ready: Box<Ready>) -> Result<()> {
+async fn bot_ready(bot: Arc<Bot>, ready: Box<Ready>) -> Result<()> {
     info!("Bot is started");
     Ok(())
 }
 
-async fn handle_reaction_add(ctx: Arc<Context>, reaction: Box<ReactionAdd>) -> Result<()> {
+async fn handle_reaction_add(bot: Arc<Bot>, reaction: Box<ReactionAdd>) -> Result<()> {
     let reaction = *reaction;
     //info!("{:?}", reaction.emoji);
     let bookmark = EmojiReactionType::Unicode {
@@ -42,7 +42,7 @@ async fn handle_reaction_add(ctx: Arc<Context>, reaction: Box<ReactionAdd>) -> R
             .unwrap_or_else(|| reaction.channel_id.get());
 
         Util::send_bookmark(
-            ctx,
+            bot,
             reaction.user_id.get(),
             reaction.message_id.get(),
             reaction.channel_id.get(),
@@ -55,10 +55,13 @@ async fn handle_reaction_add(ctx: Arc<Context>, reaction: Box<ReactionAdd>) -> R
     Ok(())
 }
 
-pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate>) -> Result<()> {
-	if message.author.bot { return Ok(()) }
+pub async fn handle_message_create(bot: Arc<Bot>, message: Box<MessageCreate>) -> Result<()> {
+    if message.author.bot {
+        return Ok(());
+    }
+
     if message.content.to_lowercase().contains("meow") {
-        if let Err(e) = ctx
+        if let Err(e) = bot
             .http
             .create_message(message.channel_id)
             .content("meow!")
@@ -68,18 +71,16 @@ pub async fn handle_message_create(ctx: Arc<Context>, message: Box<MessageCreate
             error!("Error sending message: {e}")
         }
     }
+
     Ok(())
 }
 
-pub async fn handle_interaction(
-    ctx: Arc<Context>,
-    interaction: Box<InteractionCreate>,
-) -> Result<()> {
+pub async fn handle_interaction(bot: Arc<Bot>, interaction: InteractionCreate) -> Result<()> {
     if interaction.kind == InteractionType::ApplicationCommand {
-        let interaction = *interaction;
-        if let Some(InteractionData::ApplicationCommand(cmd_data)) = interaction.data.clone() {
-            commands::dispatcher(ctx, interaction, cmd_data).await?;
+        if let Some(InteractionData::ApplicationCommand(data)) = interaction.data.clone() {
+            commands::dispatcher(bot, *data, interaction).await?;
         }
     }
+
     Ok(())
 }
