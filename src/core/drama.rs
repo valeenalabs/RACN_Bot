@@ -3,14 +3,14 @@ use rand::seq::SliceRandom;
 use std::sync::LazyLock;
 use regex::Regex;
 
-static BORING_DRAMA: LazyLock<BoringDrama> = LazyLock::new(||
-	BoringDrama::from_file("config/drama/boring_drama.toml").unwrap());
+static BORING_DRAMA: LazyLock<DramaGenerator> = LazyLock::new(||
+	DramaGenerator::from_file("config/drama/boring_drama.toml").unwrap());
 
 // Macro definition
 macro_rules! define_placeholders {
     ($($category:ident),* $(,)?) => {
         #[derive(Debug, Config)]
-        pub struct BoringDrama {
+        pub struct DramaGenerator {
             // Manually add phrases field for templates
             phrases: Vec<String>,
             // Generated placeholder fields
@@ -48,7 +48,7 @@ macro_rules! define_placeholders {
             }
         }
 
-        impl BoringDrama {
+        impl DramaGenerator {
             fn get_category_items(&self, category: &PlaceholderCategory) -> &Vec<String> {
                 match category {
                     $(PlaceholderCategory::$category => &self.$category,)*
@@ -64,7 +64,7 @@ define_placeholders!(
     department, number, weekend
 );
 
-impl BoringDrama {
+impl DramaGenerator {
 	pub fn generate_drama() -> String {
 		let mut rng = rand::thread_rng();
 		let template = &BORING_DRAMA.phrases.choose(&mut rng);

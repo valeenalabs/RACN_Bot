@@ -1,6 +1,9 @@
-use crate::Context;
-use crate::commands::{send_response};
-use crate::config::PiracyDrama;
+use crate::{
+	Context,
+	commands::{send_response},
+	config::PiracyDrama,
+	core
+};
 use anyhow::Result;
 use std::sync::Arc;
 use confique::Config;
@@ -10,8 +13,6 @@ use twilight_interactions::command::{
     CommandModel, CreateCommand
 };
 use twilight_model::gateway::payload::incoming::InteractionCreate;
-use crate::drama_generator::{BoringDrama};
-
 
 #[derive(CommandModel, CreateCommand)]
 #[command(name = "drama", desc = "Some juicy drama...")]
@@ -19,7 +20,7 @@ pub struct DramaCommand;
 
 impl DramaCommand {
 	pub async fn handle(interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()> {
-		let drama = BoringDrama::generate_drama();
+		let drama = core::drama::DramaGenerator::generate_drama();
 
 		send_response(interaction, ctx, drama.as_str(), false).await?;
 		Ok(())

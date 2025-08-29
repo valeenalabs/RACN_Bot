@@ -1,7 +1,6 @@
-use crate::commands::role_commands::ColorCommand;
+use crate::commands::color::ColorCommand;
 use crate::{
-    Context, commands::dev::DevCommand,
-    commands::rss_commands::RssCommand, commands::util::UtilCommand,
+    Context,
 };
 use anyhow::Result;
 use std::sync::Arc;
@@ -15,32 +14,15 @@ use twilight_util::builder::InteractionResponseDataBuilder;
 use crate::commands::entertainment::drama::{DramaCommand, PiracyDramaCommand, RoastCommand};
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
-pub mod dev;
 pub mod entertainment;
-pub mod role_commands;
-pub mod rss_commands;
-pub mod util;
-
-pub trait CommandRunner {
-    async fn run(&self, interaction: InteractionCreate, ctx: Arc<Context>) -> Result<()>;
-}
-
-pub trait CommandHandler {
-    async fn handle(
-        interaction: InteractionCreate,
-        data: CommandData,
-        ctx: Arc<Context>,
-    ) -> Result<()>;
-}
+pub mod color;
+mod rss;
 
 pub async fn register_commands(ctx: Arc<Context>) -> Result<()> {
 	let interaction_client = ctx.http.interaction(ctx.app_id);
 
 	// Get all commands that need to be registered
 	let commands = vec![
-		DevCommand::create_command().into(),
-		UtilCommand::create_command().into(),
-		RssCommand::create_command().into(),
 		ColorCommand::create_command().into(),
 		RoastCommand::create_command().into(),
 		PiracyDramaCommand::create_command().into(),
@@ -61,9 +43,6 @@ pub async fn dispatcher(
 ) -> Result<()> {
     // Route to appropriate command handler based on command name
     match cmd_data.name.as_str() {
-        "dev" => DevCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
-        "util" => UtilCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
-        "rss" => RssCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
         "color" => ColorCommand::handle(interaction, *cmd_data, Arc::clone(&ctx)).await?,
 	    "roast" => RoastCommand::handle(interaction, Arc::clone(&ctx)).await?,
 	    "piracy" => PiracyDramaCommand::handle(interaction, Arc::clone(&ctx)).await?,

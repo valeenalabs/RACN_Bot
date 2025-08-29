@@ -1,4 +1,4 @@
-use crate::{Context, commands::CommandRunner, core::entertainment::generate_wordcloud};
+use crate::{Context, core::entertainment::generate_wordcloud};
 use anyhow::Result;
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};

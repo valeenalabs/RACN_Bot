@@ -1,28 +1,23 @@
-use crate::commands::role_commands::ColorCommand;
-use crate::commands::rss_commands::RssCommand;
 use crate::{
-    commands::{dev::DevCommand, util::UtilCommand},
-    core::rss::{RssConfig, load_rss_config, rss_scheduler},
+	core::rss::{rss_scheduler, RssConfig},
 };
 use anyhow::Result;
 use sqlx::PgPool;
 use std::sync::Arc;
 use tracing::{info, warn};
-use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as HttpClient;
 use twilight_model::{
-    gateway::{Intents, ShardId},
-    id::Id,
-    id::marker::ApplicationMarker,
+	gateway::{Intents, ShardId},
+	id::marker::ApplicationMarker,
+	id::Id,
 };
 
 mod commands;
 mod config;
 mod core;
-mod drama_generator;
-mod event_handler;
 mod user;
 mod util;
 
@@ -70,7 +65,7 @@ async fn main() -> Result<()> {
     let db_pool = Arc::new(PgPool::connect(&database_location).await?);
 
     // Load RSS configuration once at startup
-    let rss_config = load_rss_config();
+    let rss_config = RssConfig::load_rss_config();
 
     // NOTE: Should be adjusted as needed to support other resource types
     let cache = Arc::new(
@@ -113,7 +108,7 @@ async fn main() -> Result<()> {
         // Update the cache with the event
         cache.update(&event);
 
-        tokio::spawn(event_handler::dispatcher(ctx.clone(), event));
+        tokio::spawn(core::event::dispatcher(ctx.clone(), event));
     }
 
     Ok(())

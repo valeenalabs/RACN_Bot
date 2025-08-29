@@ -61,19 +61,21 @@ impl Default for RssConfig {
     }
 }
 
-pub fn load_rss_config() -> RssConfig {
-    const RSS_CONFIG_STR: &str = include_str!("../../../config/rss.toml");
+impl RssConfig {
+	pub fn load_rss_config() -> RssConfig {
+		const RSS_CONFIG_STR: &str = include_str!("../../../config/rss.toml");
 
-    match toml::from_str(RSS_CONFIG_STR) {
-        Ok(config) => {
-            info!("Loaded RSS configuration from config/rss.toml");
-            config
-        }
-        Err(e) => {
-            warn!("Failed to load RSS config, using defaults: {}", e);
-            RssConfig::default()
-        }
-    }
+		match toml::from_str(RSS_CONFIG_STR) {
+			Ok(config) => {
+				info!("Loaded RSS configuration from config/rss.toml");
+				config
+			}
+			Err(e) => {
+				warn!("Failed to load RSS config, using defaults: {}", e);
+				RssConfig::default()
+			}
+		}
+	}
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]

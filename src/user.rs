@@ -18,7 +18,6 @@ pub enum RoleLevel {
     Team = 2,
     Dev = 3,
 }
-
 impl RoleLevel {
     pub fn get_role_id(&self) -> Option<u64> {
         match self {
