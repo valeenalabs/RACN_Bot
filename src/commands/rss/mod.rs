@@ -2,17 +2,20 @@ use crate::commands::rss::add::RssAddCommand;
 use crate::commands::rss::list::RssListCommand;
 use crate::commands::rss::remove::RssRemoveCommand;
 use crate::commands::{send_not_authorized_response, send_response};
+use crate::core::event::EventData;
 use crate::{Bot, user};
 use anyhow::Context;
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
-use crate::core::event::EventData;
 
 mod add;
 mod list;
 mod remove;
+
+const NO_ARGS_PROVIDED: &str = "No arguments were provided!";
+const NO_FEED_FOUND: &str = "No feed was found!";
 
 #[derive(CreateCommand, CommandModel)]
 #[command(name = "rss", desc = "RSS commands")]
@@ -37,9 +40,9 @@ impl RssCommand {
 		data",
         )?;
         if !user::is_staff(
-	        Arc::clone(&bot),
-	        inter.author_id().unwrap(),
-	        cmd_data.clone().guild_id.unwrap(),
+            Arc::clone(&bot),
+            inter.author_id().unwrap(),
+            cmd_data.clone().guild_id.unwrap(),
         )
         .await
         {
@@ -48,9 +51,9 @@ impl RssCommand {
         }
 
         match command {
-            Self::Add(cmd) => cmd.handle(event_data, inter, bot).await?,
-            Self::Remove(cmd) => cmd.handle(event_data, inter, bot).await?,
-            Self::List(cmd) => cmd.handle(event_data, inter, bot).await?,
+            Self::Add(cmd) => cmd.handle(event_data, inter, bot).await,
+            Self::Remove(cmd) => cmd.handle(event_data, inter, bot).await,
+            Self::List(cmd) => cmd.handle(event_data, inter, bot).await,
         }
         Ok(())
     }

@@ -9,14 +9,9 @@ use twilight_model::gateway::payload::incoming::InteractionCreate;
 pub struct DramaCommand;
 
 impl DramaCommand {
-    pub async fn handle(
-        _data: CommandData,
-        interaction: InteractionCreate,
-        ctx: Arc<Bot>,
-    ) -> anyhow::Result<()> {
+    pub async fn handle(_data: CommandData, interaction: InteractionCreate, ctx: Arc<Bot>) {
         let drama = core::drama::DramaGenerator::generate_drama();
 
-        commands::send_response(interaction, ctx, drama.as_str(), false).await?;
-        Ok(())
+        commands::send_response(interaction, ctx, drama.as_str(), false).await;
     }
 }

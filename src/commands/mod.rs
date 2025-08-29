@@ -1,12 +1,14 @@
+use crate::commands::dev::restart::RestartCommand;
 use crate::commands::entertainment::wordcloud::WordCloudCommand;
 use crate::commands::rss::RssCommand;
+use crate::core::event::EventData;
 use crate::{
     Bot, commands::color::ColorCommand, commands::entertainment::drama::DramaCommand,
     commands::entertainment::piracy::PiracyCommand,
 };
 use anyhow::Result;
 use std::sync::Arc;
-use tracing::{debug, info};
+use tracing::{debug, error, info};
 use twilight_interactions::command::CreateCommand;
 use twilight_model::{
     application::interaction::application_command::CommandData,
@@ -15,8 +17,6 @@ use twilight_model::{
     http::interaction::{InteractionResponse, InteractionResponseType},
 };
 use twilight_util::builder::InteractionResponseDataBuilder;
-use crate::commands::dev::restart::RestartCommand;
-use crate::core::event::EventData;
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
 mod color;
@@ -48,18 +48,22 @@ pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
 }
 
 /// Command dispatcher
-pub async fn dispatcher(bot: Arc<Bot>, cmd_data: CommandData, event_data: EventData, inter:
-InteractionCreate)	-> Result<()> {
+pub async fn dispatcher(
+    bot: Arc<Bot>,
+    cmd_data: CommandData,
+    event_data: EventData,
+    inter: InteractionCreate,
+) -> Result<()> {
     match cmd_data.name.as_str() {
         "color" => ColorCommand::handle(cmd_data, inter, bot).await?,
         // Entertainment Commands
-        "drama" => DramaCommand::handle(cmd_data, inter, bot).await?,
-        "piracy" => PiracyCommand::handle(cmd_data, inter, bot).await?,
+        "drama" => DramaCommand::handle(cmd_data, inter, bot).await,
+        "piracy" => PiracyCommand::handle(cmd_data, inter, bot).await,
         "wordcloud" => WordCloudCommand::handle(cmd_data, inter, bot).await?,
         // Rss Commands
         "rss" => RssCommand::handle(cmd_data, event_data, inter, bot).await?,
-	    // Dev Commands
-	    "restart" => RestartCommand::handle(cmd_data, inter, bot).await,
+        // Dev Commands
+        "restart" => RestartCommand::handle(cmd_data, inter, bot).await,
         _ => debug!("{} command not registered", cmd_data.name),
     }
 
@@ -72,8 +76,8 @@ async fn send_response(
     bot: Arc<Bot>,
     content: &str,
     ephemeral: bool,
-) -> Result<()> {
-    let client = bot.http.interaction(interaction.application_id);
+) {
+    let client = bot.http.interaction(bot.app_id);
 
     let mut cmd_data = InteractionResponseDataBuilder::new().content(content);
     if ephemeral {
@@ -85,15 +89,16 @@ async fn send_response(
         data: Some(cmd_data.build()),
     };
 
-    client
+    if let Err(e) = client
         .create_response(interaction.id, &interaction.token, &response)
-        .await?;
-
-    Ok(())
+        .await
+    {
+        error!("There was an error sending the command response: {e}");
+    }
 }
 
 async fn send_not_authorized_response(bot: Arc<Bot>, inter: InteractionCreate) {
-    let _ = send_response(
+    send_response(
         inter,
         bot,
         "You are not authorized to use this command!",
@@ -108,7 +113,7 @@ async fn send_embed_response(
     ctx: Arc<Bot>,
     embeds: Vec<Embed>,
     ephemeral: bool,
-) -> Result<()> {
+) {
     let client = ctx.http.interaction(interaction.application_id);
 
     let mut cmd_data = InteractionResponseDataBuilder::new().embeds(embeds);
@@ -122,9 +127,10 @@ async fn send_embed_response(
         data: Some(cmd_data.build()),
     };
 
-    client
+    if let Err(e) = client
         .create_response(interaction.id, &interaction.token, &response)
-        .await?;
-
-    Ok(())
+        .await
+    {
+        error!("There was an error creating the command embed response: {e}")
+    }
 }

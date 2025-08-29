@@ -1,8 +1,8 @@
 use crate::Bot;
+use crate::core::event::EventData;
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::gateway::payload::incoming::InteractionCreate;
-use crate::core::event::EventData;
 
 #[derive(CreateCommand, CommandModel)]
 #[command(name = "list", desc = "Get the list of RSS feeds")]
@@ -14,7 +14,6 @@ impl RssListCommand {
         event_data: EventData,
         interaction: InteractionCreate,
         bot: Arc<Bot>,
-    ) -> anyhow::Result<()> {
-        Ok(())
+    ) {
     }
 }

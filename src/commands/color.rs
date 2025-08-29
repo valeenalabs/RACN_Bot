@@ -140,7 +140,7 @@ impl ColorCommand {
             .with_context(|| "Invalid color role selected")?;
         add_role(&bot, guild_id, user_id, new_role_id).await?;
 
-        send_response(interaction, bot, "Here's your color!", true).await?;
+        send_response(interaction, bot, "Here's your color!", true).await;
         Ok(())
     }
 }

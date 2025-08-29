@@ -12,11 +12,7 @@ use twilight_model::gateway::payload::incoming::InteractionCreate;
 pub struct PiracyCommand;
 
 impl PiracyCommand {
-    pub async fn handle(
-        data: CommandData,
-        interaction: InteractionCreate,
-        ctx: Arc<Bot>,
-    ) -> anyhow::Result<()> {
+    pub async fn handle(data: CommandData, interaction: InteractionCreate, ctx: Arc<Bot>) {
         // Send the response
         send_response(
             interaction,
@@ -24,7 +20,6 @@ impl PiracyCommand {
             PiracyDrama::generate_drama().as_str(),
             false,
         )
-        .await?;
-        Ok(())
+        .await;
     }
 }

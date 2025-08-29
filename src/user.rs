@@ -23,7 +23,6 @@ impl RoleLevel {
     }
 }
 
-
 pub async fn get_role_level(
     bot: Arc<Bot>,
     user_id: Id<UserMarker>,

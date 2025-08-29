@@ -143,20 +143,24 @@ pub struct NewRssFeed {
 }
 
 impl NewRssFeed {
- pub fn new(url: String, name: String, channel_id: u64, guild_id: u64, thread_id: Option<u64>,
-            created_by:
-	u64)
-		-> Self {
-		Self {
-			url,
-			name,
-			channel_id,
-			guild_id,
-			thread_id,
-			created_by,
-			check_interval_minutes: None,
-		}
-	}
+    pub fn new(
+        url: String,
+        name: String,
+        channel_id: u64,
+        guild_id: u64,
+        thread_id: Option<u64>,
+        created_by: u64,
+    ) -> Self {
+        Self {
+            url,
+            name,
+            channel_id,
+            guild_id,
+            thread_id,
+            created_by,
+            check_interval_minutes: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]

@@ -12,19 +12,19 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
 
 pub struct EventData {
-	pub user: Id<UserMarker>,
-	pub channel: Id<ChannelMarker>,
-	pub guild: Id<GuildMarker>,
+    pub user: Id<UserMarker>,
+    pub channel: Id<ChannelMarker>,
+    pub guild: Id<GuildMarker>,
 }
 
 impl EventData {
-	pub fn new(user: Id<UserMarker>, channel: Id<ChannelMarker>, guild: Id<GuildMarker>) -> Self {
-		Self {
-			user,
-			channel,
-			guild,
-		}
-	}
+    pub fn new(user: Id<UserMarker>, channel: Id<ChannelMarker>, guild: Id<GuildMarker>) -> Self {
+        Self {
+            user,
+            channel,
+            guild,
+        }
+    }
 }
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
@@ -94,11 +94,11 @@ pub async fn handle_message_create(bot: Arc<Bot>, message: Box<MessageCreate>) -
 }
 
 pub async fn handle_interaction(bot: Arc<Bot>, interaction: InteractionCreate) -> Result<()> {
-	let event_data = EventData::new(
-		interaction.member.clone().unwrap().user.unwrap().id,
-		interaction.channel.clone().unwrap().id,
-		interaction.guild_id.clone().unwrap(),
-	);
+    let event_data = EventData::new(
+        interaction.member.clone().unwrap().user.unwrap().id,
+        interaction.channel.clone().unwrap().id,
+        interaction.guild_id.clone().unwrap(),
+    );
 
     if interaction.kind == InteractionType::ApplicationCommand {
         if let Some(InteractionData::ApplicationCommand(data)) = interaction.data.clone() {
