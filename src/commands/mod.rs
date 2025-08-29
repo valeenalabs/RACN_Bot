@@ -16,6 +16,7 @@ use twilight_model::{
 };
 use twilight_util::builder::InteractionResponseDataBuilder;
 use crate::commands::dev::restart::RestartCommand;
+use crate::core::event::EventData;
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
 mod color;
@@ -24,8 +25,8 @@ mod entertainment;
 mod rss;
 
 /// Registering the commands with Discord
-pub async fn register_commands(ctx: Arc<Bot>) -> Result<()> {
-    let interaction_client = ctx.http.interaction(ctx.app_id);
+pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
+    let interaction_client = bot.http.interaction(bot.app_id);
 
     let commands = vec![
         ColorCommand::create_command().into(),
@@ -47,18 +48,19 @@ pub async fn register_commands(ctx: Arc<Bot>) -> Result<()> {
 }
 
 /// Command dispatcher
-pub async fn dispatcher(bot: Arc<Bot>, data: CommandData, inter: InteractionCreate) -> Result<()> {
-    match data.name.as_str() {
-        "color" => ColorCommand::handle(data, inter, bot).await?,
+pub async fn dispatcher(bot: Arc<Bot>, cmd_data: CommandData, event_data: EventData, inter:
+InteractionCreate)	-> Result<()> {
+    match cmd_data.name.as_str() {
+        "color" => ColorCommand::handle(cmd_data, inter, bot).await?,
         // Entertainment Commands
-        "drama" => DramaCommand::handle(data, inter, bot).await?,
-        "piracy" => PiracyCommand::handle(data, inter, bot).await?,
-        "wordcloud" => WordCloudCommand::handle(data, inter, bot).await?,
+        "drama" => DramaCommand::handle(cmd_data, inter, bot).await?,
+        "piracy" => PiracyCommand::handle(cmd_data, inter, bot).await?,
+        "wordcloud" => WordCloudCommand::handle(cmd_data, inter, bot).await?,
         // Rss Commands
-        "rss" => RssCommand::handle(data, inter, bot).await?,
+        "rss" => RssCommand::handle(cmd_data, event_data, inter, bot).await?,
 	    // Dev Commands
-	    "restart" => RestartCommand::handle(data, inter, bot).await,
-        _ => debug!("{} command not registered", data.name),
+	    "restart" => RestartCommand::handle(cmd_data, inter, bot).await,
+        _ => debug!("{} command not registered", cmd_data.name),
     }
 
     Ok(())
@@ -67,20 +69,20 @@ pub async fn dispatcher(bot: Arc<Bot>, data: CommandData, inter: InteractionCrea
 /// Utility method to send a response
 async fn send_response(
     interaction: InteractionCreate,
-    ctx: Arc<Bot>,
+    bot: Arc<Bot>,
     content: &str,
     ephemeral: bool,
 ) -> Result<()> {
-    let client = ctx.http.interaction(interaction.application_id);
+    let client = bot.http.interaction(interaction.application_id);
 
-    let mut data = InteractionResponseDataBuilder::new().content(content);
+    let mut cmd_data = InteractionResponseDataBuilder::new().content(content);
     if ephemeral {
-        data = data.flags(MessageFlags::EPHEMERAL);
+        cmd_data = cmd_data.flags(MessageFlags::EPHEMERAL);
     }
 
     let response = InteractionResponse {
         kind: InteractionResponseType::ChannelMessageWithSource,
-        data: Some(data.build()),
+        data: Some(cmd_data.build()),
     };
 
     client
@@ -109,15 +111,15 @@ async fn send_embed_response(
 ) -> Result<()> {
     let client = ctx.http.interaction(interaction.application_id);
 
-    let mut data = InteractionResponseDataBuilder::new().embeds(embeds);
+    let mut cmd_data = InteractionResponseDataBuilder::new().embeds(embeds);
 
     if ephemeral {
-        data = data.flags(MessageFlags::EPHEMERAL);
+        cmd_data = cmd_data.flags(MessageFlags::EPHEMERAL);
     }
 
     let response = InteractionResponse {
         kind: InteractionResponseType::ChannelMessageWithSource,
-        data: Some(data.build()),
+        data: Some(cmd_data.build()),
     };
 
     client

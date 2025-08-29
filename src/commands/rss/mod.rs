@@ -8,6 +8,7 @@ use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
+use crate::core::event::EventData;
 
 mod add;
 mod list;
@@ -26,18 +27,19 @@ pub enum RssCommand {
 
 impl RssCommand {
     pub async fn handle(
-        data: CommandData,
+        cmd_data: CommandData,
+        event_data: EventData,
         inter: InteractionCreate,
         bot: Arc<Bot>,
     ) -> anyhow::Result<()> {
-        let command = Self::from_interaction(data.clone().into()).context(
+        let command = Self::from_interaction(cmd_data.clone().into()).context(
             "failed to parse command \
 		data",
         )?;
         if !user::is_staff(
-            Arc::clone(&bot),
-            inter.author_id().unwrap(),
-            data.clone().guild_id.unwrap(),
+	        Arc::clone(&bot),
+	        inter.author_id().unwrap(),
+	        cmd_data.clone().guild_id.unwrap(),
         )
         .await
         {
@@ -46,9 +48,9 @@ impl RssCommand {
         }
 
         match command {
-            Self::Add(cmd) => cmd.handle(inter, bot).await?,
-            Self::Remove(cmd) => cmd.handle(inter, bot).await?,
-            Self::List(cmd) => cmd.handle(inter, bot).await?,
+            Self::Add(cmd) => cmd.handle(event_data, inter, bot).await?,
+            Self::Remove(cmd) => cmd.handle(event_data, inter, bot).await?,
+            Self::List(cmd) => cmd.handle(event_data, inter, bot).await?,
         }
         Ok(())
     }

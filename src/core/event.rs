@@ -8,6 +8,24 @@ use twilight_model::channel::message::EmojiReactionType;
 use twilight_model::gateway::event::Event;
 use twilight_model::gateway::payload::incoming::MessageCreate;
 use twilight_model::gateway::payload::incoming::{InteractionCreate, ReactionAdd, Ready};
+use twilight_model::id::Id;
+use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
+
+pub struct EventData {
+	pub user: Id<UserMarker>,
+	pub channel: Id<ChannelMarker>,
+	pub guild: Id<GuildMarker>,
+}
+
+impl EventData {
+	pub fn new(user: Id<UserMarker>, channel: Id<ChannelMarker>, guild: Id<GuildMarker>) -> Self {
+		Self {
+			user,
+			channel,
+			guild,
+		}
+	}
+}
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
@@ -76,9 +94,15 @@ pub async fn handle_message_create(bot: Arc<Bot>, message: Box<MessageCreate>) -
 }
 
 pub async fn handle_interaction(bot: Arc<Bot>, interaction: InteractionCreate) -> Result<()> {
+	let event_data = EventData::new(
+		interaction.member.clone().unwrap().user.unwrap().id,
+		interaction.channel.clone().unwrap().id,
+		interaction.guild_id.clone().unwrap(),
+	);
+
     if interaction.kind == InteractionType::ApplicationCommand {
         if let Some(InteractionData::ApplicationCommand(data)) = interaction.data.clone() {
-            commands::dispatcher(bot, *data, interaction).await?;
+            commands::dispatcher(bot, *data, event_data, interaction).await?;
         }
     }
 
