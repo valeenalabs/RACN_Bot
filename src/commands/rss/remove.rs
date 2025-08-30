@@ -1,8 +1,7 @@
 use crate::commands::{send_embed_response, send_response};
 use crate::core::event::EventData;
 use crate::core::rss::{RssFeed, RssManager};
-use crate::{Bot, commands};
-use std::ops::Deref;
+use crate::{Bot};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::channel::message::Embed;
@@ -13,12 +12,11 @@ use uuid::Uuid;
 #[derive(CreateCommand, CommandModel)]
 #[command(
     name = "remove",
-    desc = "Remove an RSS feed. Provide either the name of the uuid"
-)]
+    desc = "Remove an RSS feed. Provide either the name or the uuid")]
 pub struct RssRemoveCommand {
-    /// Name of the feed
+    #[command(desc =  "(optional) Name of the feed")]
     name: Option<String>,
-    /// UUid of the feed
+    #[command(desc = "(optional) UUID of the feed")]
     uuid: Option<String>,
 }
 
@@ -42,6 +40,7 @@ impl RssRemoveCommand {
             let embed = self.create_embed_response(feeds).await;
             send_embed_response(interaction, bot, vec![embed], false).await;
         } else {
+	        let _ = RssManager::new(bot.db_pool.clone()).remove_feed(feeds[0].id).await;
             send_response(interaction, bot, "Feed was successfully removed!", true).await;
         }
     }

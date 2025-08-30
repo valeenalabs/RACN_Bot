@@ -42,10 +42,11 @@ impl RssCommand {
         if !user::is_staff(
             Arc::clone(&bot),
             inter.author_id().unwrap(),
-            cmd_data.clone().guild_id.unwrap(),
+            event_data.guild,
         )
         .await
         {
+	        tracing::info!("user not staff");
             send_not_authorized_response(bot, inter).await;
             return Ok(());
         }

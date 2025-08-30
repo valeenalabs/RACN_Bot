@@ -116,15 +116,15 @@ async fn send_embed_response(
 ) {
     let client = ctx.http.interaction(interaction.application_id);
 
-    let mut cmd_data = InteractionResponseDataBuilder::new().embeds(embeds);
+    let mut data = InteractionResponseDataBuilder::new().embeds(embeds);
 
     if ephemeral {
-        cmd_data = cmd_data.flags(MessageFlags::EPHEMERAL);
+        data = data.flags(MessageFlags::EPHEMERAL);
     }
 
     let response = InteractionResponse {
         kind: InteractionResponseType::ChannelMessageWithSource,
-        data: Some(cmd_data.build()),
+        data: Some(data.build()),
     };
 
     if let Err(e) = client
