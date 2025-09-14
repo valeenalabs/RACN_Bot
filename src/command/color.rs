@@ -1,7 +1,8 @@
-// File: src/commands/color.rs
+// File: src/interaction/color.rs
 
+use crate::core::event::InteractionExt;
 use crate::user::get_roles;
-use crate::{Bot, commands::send_response};
+use crate::{Bot, command};
 use anyhow::{Context as AnyhowContext, Result};
 use std::sync::Arc;
 use strum::EnumIter;
@@ -125,8 +126,8 @@ impl ColorCommand {
         let command =
             Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
 
-        let (user_id, guild_id) = extract_ids(&interaction)?;
-
+        let user_id = interaction.user_id()?;
+        let guild_id = interaction.guild_id()?;
         // Remove existing color roles
         let current_color_roles = get_user_color_roles(&bot, user_id, guild_id).await?;
         if !current_color_roles.is_empty() {
@@ -140,28 +141,9 @@ impl ColorCommand {
             .with_context(|| "Invalid color role selected")?;
         add_role(&bot, guild_id, user_id, new_role_id).await?;
 
-        send_response(interaction, bot, "Here's your color!", true).await;
+        command::send_response(interaction, bot, "Here's your color!", true).await;
         Ok(())
     }
-}
-
-// ============================================================================
-// Helper Functions
-// ============================================================================
-
-fn extract_ids(interaction: &InteractionCreate) -> Result<(Id<UserMarker>, Id<GuildMarker>)> {
-    let user_id = interaction
-        .member
-        .as_ref()
-        .and_then(|m| m.user.as_ref())
-        .map(|u| u.id)
-        .with_context(|| "Missing user information")?;
-
-    let guild_id = interaction
-        .guild_id
-        .with_context(|| "Command must be used in a guild")?;
-
-    Ok((user_id, guild_id))
 }
 
 async fn get_user_color_roles(

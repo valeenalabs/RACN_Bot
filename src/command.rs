@@ -1,11 +1,6 @@
-use crate::commands::dev::restart::RestartCommand;
-use crate::commands::entertainment::wordcloud::WordCloudCommand;
-use crate::commands::rss::RssCommand;
 use crate::core::event::EventData;
-use crate::{
-    Bot, commands::color::ColorCommand, commands::entertainment::drama::DramaCommand,
-    commands::entertainment::piracy::PiracyCommand,
-};
+
+use crate::Bot;
 use anyhow::Result;
 use std::sync::Arc;
 use tracing::{debug, error, info};
@@ -20,51 +15,55 @@ use twilight_util::builder::InteractionResponseDataBuilder;
 // Twilight Interactions Docs: https://docs.rs/twilight-interactions/latest/twilight_interactions/
 
 mod color;
-mod dev;
 mod entertainment;
+mod guild;
+mod restart;
 mod rss;
 
-/// Registering the commands with Discord
+/// Registering the interaction with Discord
 pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
     let interaction_client = bot.http.interaction(bot.app_id);
 
     let commands = vec![
-        ColorCommand::create_command().into(),
-        // Entertainment commands
-        DramaCommand::create_command().into(),
-        PiracyCommand::create_command().into(),
-        WordCloudCommand::create_command().into(),
+        color::ColorCommand::create_command().into(),
+        // Entertainment interaction
+        entertainment::DramaCommand::create_command().into(),
+        entertainment::PiracyCommand::create_command().into(),
+        entertainment::WordCloudCommand::create_command().into(),
         // RSS
-        RssCommand::create_command().into(),
-        // Dev commands
-        RestartCommand::create_command().into(),
+        rss::RssCommand::create_command().into(),
+        // Dev interaction
+        restart::RestartCommand::create_command().into(),
+        guild::GuildCommand::create_command().into(),
     ];
 
-    // Register commands globally
+    // Register interaction globally
     interaction_client.set_global_commands(&commands).await?;
 
-    info!("Registered {} slash commands", commands.len());
+    info!("Registered {} slash interaction", commands.len());
     Ok(())
 }
 
 /// Command dispatcher
 pub async fn dispatcher(
     bot: Arc<Bot>,
-    cmd_data: CommandData,
+    command: CommandData,
     event_data: EventData,
-    inter: InteractionCreate,
+    interaction: InteractionCreate,
 ) -> Result<()> {
-    match cmd_data.name.as_str() {
-        "color" => ColorCommand::handle(cmd_data, inter, bot).await?,
+    match command.name.as_str() {
+        "color" => color::ColorCommand::handle(command, interaction, bot).await?,
         // Entertainment Commands
-        "drama" => DramaCommand::handle(cmd_data, inter, bot).await,
-        "piracy" => PiracyCommand::handle(cmd_data, inter, bot).await,
-        "wordcloud" => WordCloudCommand::handle(cmd_data, inter, bot).await?,
+        "drama" => entertainment::DramaCommand::handle(command, interaction, bot).await,
+        "piracy" => entertainment::PiracyCommand::handle(command, interaction, bot).await,
+        "wordcloud" => entertainment::WordCloudCommand::handle(command, interaction, bot).await?,
         // Rss Commands
-        "rss" => RssCommand::handle(cmd_data, event_data, inter, bot).await?,
+        "rss" => rss::RssCommand::handle(command, interaction, bot).await?,
         // Dev Commands
-        "restart" => RestartCommand::handle(cmd_data, inter, bot).await,
-        _ => debug!("{} command not registered", cmd_data.name),
+        "restart" => restart::RestartCommand::handle(command, interaction, bot).await?,
+        // Guild Command
+        "guild" => guild::GuildCommand::handle(command, event_data, interaction, bot).await?,
+        _ => debug!("{} command not registered", command.name),
     }
 
     Ok(())

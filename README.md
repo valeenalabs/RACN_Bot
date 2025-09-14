@@ -24,9 +24,13 @@ Welcome to Racoonbot!
 	- [ ] /rss remove
 	- [ ] /rss edit
 	- [ ] /rss list
+		- [ ] overall list
+		- [ ] by channel
+	- [ ] suggestion
 	- [ ] article summary (kagi api?)
 - [ ] Levels
 - [ ] Currency
+- [ ] Shop
 - [ ] Counter
 - [ ] Send comics
 - [ ] Send memes

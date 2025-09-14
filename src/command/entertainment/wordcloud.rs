@@ -10,18 +10,7 @@ use twilight_model::{
 };
 use twilight_util::builder::InteractionResponseDataBuilder;
 
-#[derive(CommandModel, CreateCommand)]
-#[command(
-    name = "wordcloud",
-    desc = "Generate word cloud from channel's message history"
-)]
-pub struct WordCloudCommand {
-    /// Number of messages to include (default: 75, max: 200)
-    #[command(min_value = 10, max_value = 200)]
-    messages: Option<i64>,
-}
-
-impl WordCloudCommand {
+impl super::WordCloudCommand {
     pub async fn handle(
         data: CommandData,
         interaction: InteractionCreate,

@@ -13,7 +13,7 @@ use twilight_model::{
     id::marker::ApplicationMarker,
 };
 
-mod commands;
+mod command;
 mod core;
 mod user;
 mod util;
@@ -55,7 +55,7 @@ async fn main() -> Result<()> {
     // Init Twilight HTTP client
     let http = Arc::new(HttpClient::new(discord_token.clone()));
 
-    // Get app info for slash commands
+    // Get app info for slash interaction
     let app_id = http.current_user_application().await?.model().await?.id;
 
     // Connect to db
@@ -83,7 +83,7 @@ async fn main() -> Result<()> {
     rss_scheduler::start_rss_scheduler(bot.clone()).await;
 
     // Register Slash Commands
-    commands::register_commands(Arc::clone(&bot)).await?;
+    command::register_commands(Arc::clone(&bot)).await?;
 
     info!("Bot starting...");
 
