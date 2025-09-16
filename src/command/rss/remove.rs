@@ -1,14 +1,13 @@
 use crate::{
     Bot, command,
     core::rss::{RssFeed, RssManager},
-    
+    helper::interaction::InteractionExt,
 };
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{channel::message::Embed, gateway::payload::incoming::InteractionCreate};
 use twilight_util::builder::embed::EmbedBuilder;
 use uuid::Uuid;
-use crate::core::event::InteractionExt;
 
 #[derive(CreateCommand, CommandModel)]
 #[command(
@@ -28,9 +27,8 @@ impl RssRemoveCommand {
         interaction: InteractionCreate,
         bot: Arc<Bot>,
     ) -> anyhow::Result<()> {
-	    
-	    let guild_id = interaction.guild_id()?;
-	    
+        let guild_id = interaction.guild_id()?;
+
         if self.name.is_none() && self.uuid.is_none() {
             command::send_response(interaction, bot, super::NO_ARGS_PROVIDED, true).await;
             return Ok(());
@@ -40,17 +38,17 @@ impl RssRemoveCommand {
 
         if feeds.is_empty() {
             command::send_response(interaction, bot.clone(), super::NO_FEED_FOUND, true).await;
-	        Ok(())
+            Ok(())
         } else if feeds.len() > 1 {
             let embed = self.create_embed_response(feeds).await;
             command::send_embed_response(interaction, bot, vec![embed], false).await;
-	        Ok(())
+            Ok(())
         } else {
             RssManager::new(bot.db_pool.clone())
                 .remove_feed(feeds[0].id)
                 .await?;
             command::send_response(interaction, bot, "Feed was successfully removed!", true).await;
-	        Ok(())
+            Ok(())
         }
     }
 

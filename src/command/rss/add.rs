@@ -1,7 +1,7 @@
 use crate::{
     Bot, command,
-    core::event::InteractionExt,
     core::rss::{NewRssFeed, RssManager},
+    helper::interaction::InteractionExt,
     user,
 };
 use anyhow::bail;

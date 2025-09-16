@@ -1,8 +1,4 @@
-use crate::{
-    Bot, command,
-    core::event::{EventData, InteractionExt},
-    user,
-};
+use crate::{Bot, command, helper::interaction::InteractionExt, user};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{

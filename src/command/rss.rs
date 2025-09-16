@@ -1,7 +1,6 @@
-use crate::core::event::InteractionExt;
 use crate::{
     Bot, command, command::rss::add::RssAddCommand, command::rss::list::RssListCommand,
-    command::rss::remove::RssRemoveCommand, core::event::EventData, user,
+    command::rss::remove::RssRemoveCommand, helper::interaction::InteractionExt, user,
 };
 use anyhow::Context;
 use std::sync::Arc;

@@ -2,7 +2,7 @@ use crate::{Bot, core::entertainment::generate_wordcloud};
 use anyhow::Context;
 use anyhow::Result;
 use std::sync::Arc;
-use twilight_interactions::command::{CommandModel, CreateCommand};
+use twilight_interactions::command::CommandModel;
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::{
     gateway::payload::incoming::InteractionCreate,

@@ -1,8 +1,4 @@
-use crate::{
-	util::Util,
-	Bot,
-	command
-};
+use crate::{Bot, command, util::Util};
 use anyhow::{Context, Result, bail};
 use std::sync::Arc;
 use tracing::{error, info};
@@ -15,67 +11,6 @@ use twilight_model::{
     id::Id,
     id::marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker},
 };
-
-/// Helper trait to easily extract information from Interaction
-pub trait InteractionExt {
-    fn user_id(&self) -> Result<Id<UserMarker>>;
-    fn guild_id(&self) -> Result<Id<GuildMarker>>;
-    fn channel_id(&self) -> Result<Id<ChannelMarker>>;
-    fn message_id(&self) -> Result<Id<MessageMarker>>;
-}
-
-impl InteractionExt for InteractionCreate {
-    // Returns the user id or returns an error if there isn't
-    fn user_id(&self) -> Result<Id<UserMarker>> {
-        if let Some(member) = &self.member {
-            Ok(member.user.as_ref().unwrap().id)
-        } else if let Some(user) = &self.user {
-            Ok(user.id)
-        } else {
-            bail!("No user was found, cannot extract ID!")
-        }
-    }
-
-    // Returns the guild id or returns an error if there isn't
-    fn guild_id(&self) -> Result<Id<GuildMarker>> {
-        if let Some(guild) = self.guild_id {
-            Ok(guild)
-        } else {
-            bail!("No guild was found, cannot extract ID!")
-        }
-    }
-
-    // Returns the channel or returns an error if there isn't
-    fn channel_id(&self) -> Result<Id<ChannelMarker>> {
-        self.channel
-            .as_ref()
-            .map(|channel| channel.id)
-            .context("No channel was found, cannot extract ID!")
-    }
-
-    // Returns the message id or returns an error if there isn't
-    fn message_id(&self) -> Result<Id<MessageMarker>> {
-        self.message
-            .as_ref()
-            .map(|msg| msg.id)
-            .context("No message was found, cannot extract id!")
-    }
-}
-pub struct EventData {
-    pub user: Id<UserMarker>,
-    pub channel: Id<ChannelMarker>,
-    pub guild: Id<GuildMarker>,
-}
-
-impl EventData {
-    pub fn new(user: Id<UserMarker>, channel: Id<ChannelMarker>, guild: Id<GuildMarker>) -> Self {
-        Self {
-            user,
-            channel,
-            guild,
-        }
-    }
-}
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
@@ -144,15 +79,9 @@ pub async fn handle_message_create(bot: Arc<Bot>, message: Box<MessageCreate>) -
 }
 
 pub async fn handle_interaction(bot: Arc<Bot>, interaction: InteractionCreate) -> Result<()> {
-    let event_data = EventData::new(
-        interaction.member.clone().unwrap().user.unwrap().id,
-        interaction.channel.clone().unwrap().id,
-        interaction.guild_id.clone().unwrap(),
-    );
-
     if interaction.kind == InteractionType::ApplicationCommand {
         if let Some(InteractionData::ApplicationCommand(data)) = interaction.data.clone() {
-            command::dispatcher(bot, *data, event_data, interaction).await?;
+            command::dispatcher(bot, *data, interaction).await?;
         }
     }
 

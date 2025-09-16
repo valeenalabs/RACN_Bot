@@ -1,9 +1,8 @@
-use crate::{Bot, command, core::event::EventData, core::rss::RssManager};
+use crate::{Bot, command, core::rss::RssManager, helper::interaction::InteractionExt};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 use twilight_util::builder::embed::EmbedBuilder;
-use crate::core::event::InteractionExt;
 
 #[derive(CreateCommand, CommandModel)]
 #[command(name = "list", desc = "Get the list of RSS feeds")]

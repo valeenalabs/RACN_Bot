@@ -4,7 +4,6 @@ use sqlx::PgPool;
 use std::sync::Arc;
 use tracing::{info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
-use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as HttpClient;
 use twilight_model::{
@@ -15,15 +14,18 @@ use twilight_model::{
 
 mod command;
 mod core;
+mod helper;
 mod user;
 mod util;
+mod cache;
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Bot {
     pub http: Arc<HttpClient>,
     pub db_pool: Arc<PgPool>,
     pub app_id: Id<ApplicationMarker>,
     pub rss_config: RssConfig,
+	pub cache: Arc<cache::CustomInMemoryCache>,
 }
 
 fn init_logging() {
@@ -64,19 +66,16 @@ async fn main() -> Result<()> {
     // Load RSS configuration once at startup
     let rss_config = RssConfig::load_rss_config();
 
-    // NOTE: Should be adjusted as needed to support other resource types
-    let cache = Arc::new(
-        DefaultInMemoryCache::builder()
-            .resource_types(ResourceType::MESSAGE)
-            .build(),
-    );
+	let cache = Arc::new(cache::CustomInMemoryCache::new());
 
-    // Create Bot
+
+	// Create Bot
     let bot = Arc::new(Bot {
         http: http.clone(),
         db_pool,
         app_id,
         rss_config,
+		cache: cache.clone(),
     });
 
     // Start the RSS scheduler
@@ -93,6 +92,7 @@ async fn main() -> Result<()> {
         | Intents::GUILDS
         | Intents::GUILD_MESSAGE_REACTIONS;
     let mut shard = Shard::new(ShardId::ONE, discord_token, intents);
+
 
     // Event Loop
     while let Some(item) = shard.next_event(EventTypeFlags::all()).await {

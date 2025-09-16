@@ -1,4 +1,3 @@
-use crate::core::event::EventData;
 
 use crate::Bot;
 use anyhow::Result;
@@ -16,7 +15,6 @@ use twilight_util::builder::InteractionResponseDataBuilder;
 
 mod color;
 mod entertainment;
-mod guild;
 mod restart;
 mod rss;
 
@@ -34,7 +32,6 @@ pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
         rss::RssCommand::create_command().into(),
         // Dev interaction
         restart::RestartCommand::create_command().into(),
-        guild::GuildCommand::create_command().into(),
     ];
 
     // Register interaction globally
@@ -48,7 +45,6 @@ pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
 pub async fn dispatcher(
     bot: Arc<Bot>,
     command: CommandData,
-    event_data: EventData,
     interaction: InteractionCreate,
 ) -> Result<()> {
     match command.name.as_str() {
@@ -62,7 +58,6 @@ pub async fn dispatcher(
         // Dev Commands
         "restart" => restart::RestartCommand::handle(command, interaction, bot).await?,
         // Guild Command
-        "guild" => guild::GuildCommand::handle(command, event_data, interaction, bot).await?,
         _ => debug!("{} command not registered", command.name),
     }
 

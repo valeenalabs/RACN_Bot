@@ -1,8 +1,6 @@
 // File: src/interaction/color.rs
 
-use crate::core::event::InteractionExt;
-use crate::user::get_roles;
-use crate::{Bot, command};
+use crate::{Bot, command, helper::interaction::InteractionExt, user::get_roles};
 use anyhow::{Context as AnyhowContext, Result};
 use std::sync::Arc;
 use strum::EnumIter;
