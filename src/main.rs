@@ -12,12 +12,12 @@ use twilight_model::{
     id::marker::ApplicationMarker,
 };
 
+mod cache;
 mod command;
 mod core;
 mod helper;
 mod user;
 mod util;
-mod cache;
 
 #[derive(Debug)]
 pub struct Bot {
@@ -25,7 +25,7 @@ pub struct Bot {
     pub db_pool: Arc<PgPool>,
     pub app_id: Id<ApplicationMarker>,
     pub rss_config: RssConfig,
-	pub cache: Arc<cache::CustomInMemoryCache>,
+    pub cache: Arc<cache::CustomInMemoryCache>,
 }
 
 fn init_logging() {
@@ -64,22 +64,21 @@ async fn main() -> Result<()> {
     let db_pool = Arc::new(PgPool::connect(&database_location).await?);
 
     // Load RSS configuration once at startup
-    let rss_config = RssConfig::load_rss_config();
+   let rss_config = RssConfig::load_rss_config();
 
-	let cache = Arc::new(cache::CustomInMemoryCache::new());
+    let cache = Arc::new(cache::CustomInMemoryCache::new());
 
-
-	// Create Bot
+    // Create Bot
     let bot = Arc::new(Bot {
         http: http.clone(),
         db_pool,
         app_id,
         rss_config,
-		cache: cache.clone(),
+        cache: cache.clone(),
     });
 
     // Start the RSS scheduler
-    rss_scheduler::start_rss_scheduler(bot.clone()).await;
+	rss_scheduler::start_rss_scheduler(bot.clone()).await;
 
     // Register Slash Commands
     command::register_commands(Arc::clone(&bot)).await?;
@@ -92,7 +91,6 @@ async fn main() -> Result<()> {
         | Intents::GUILDS
         | Intents::GUILD_MESSAGE_REACTIONS;
     let mut shard = Shard::new(ShardId::ONE, discord_token, intents);
-
 
     // Event Loop
     while let Some(item) = shard.next_event(EventTypeFlags::all()).await {

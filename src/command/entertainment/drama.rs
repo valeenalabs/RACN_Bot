@@ -4,7 +4,11 @@ use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
 
-impl super::DramaCommand {
+#[derive(CommandModel, CreateCommand)]
+#[command(name = "drama", desc = "Some juicy drama...")]
+pub struct Command;
+
+impl Command {
     pub async fn handle(_data: CommandData, interaction: InteractionCreate, ctx: Arc<Bot>) {
         let drama = core::drama::DramaGenerator::generate_drama();
 

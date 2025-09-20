@@ -1,60 +1,60 @@
 use twilight_cache_inmemory::CacheableGuild;
 use twilight_model::{
-	id::Id,
-	guild::Guild,
-	id::marker::{GuildMarker, UserMarker},
-	gateway::payload::incoming::GuildUpdate,
+    gateway::payload::incoming::GuildUpdate,
+    guild::Guild,
+    id::Id,
+    id::marker::{GuildMarker, UserMarker},
 };
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MinimalCachedGuild {
-	pub id: Id<GuildMarker>,
-	pub owner_id: Id<UserMarker>,
-	pub member_count: Option<u64>,
+    pub id: Id<GuildMarker>,
+    pub owner_id: Id<UserMarker>,
+    pub member_count: Option<u64>,
 }
 
 impl From<Guild> for MinimalCachedGuild {
-	fn from(guild: Guild) -> Self {
-		Self {
-			id: guild.id,
-			owner_id: guild.owner_id,
-			member_count: guild.member_count
-		}
-	}
+    fn from(guild: Guild) -> Self {
+        Self {
+            id: guild.id,
+            owner_id: guild.owner_id,
+            member_count: guild.member_count,
+        }
+    }
 }
 
 impl PartialEq<Guild> for MinimalCachedGuild {
-	fn eq(&self, other: &Guild) -> bool {
-		self.id == other.id
-		&& self.owner_id == other.owner_id
-		&& self.member_count == other.member_count
-	}
+    fn eq(&self, other: &Guild) -> bool {
+        self.id == other.id
+            && self.owner_id == other.owner_id
+            && self.member_count == other.member_count
+    }
 }
 
 impl CacheableGuild for MinimalCachedGuild {
-	fn id(&self) -> Id<GuildMarker> {
-		self.id
-	}
+    fn id(&self) -> Id<GuildMarker> {
+        self.id
+    }
 
-	fn set_unavailable(&mut self, _unavailable: Option<bool>) {
+    fn set_unavailable(&mut self, _unavailable: Option<bool>) {
         unimplemented!()
     }
 
-	fn update_with_guild_update(&mut self, guild_update: &GuildUpdate) {
+    fn update_with_guild_update(&mut self, guild_update: &GuildUpdate) {
         self.id = guild_update.id;
-		self.owner_id = guild_update.owner_id;
-		self.member_count = guild_update.member_count;
+        self.owner_id = guild_update.owner_id;
+        self.member_count = guild_update.member_count;
     }
 
-	fn increase_member_count(&mut self, amount: u64) {
+    fn increase_member_count(&mut self, amount: u64) {
         if let Some(count) = self.member_count.as_mut() {
-	        *count += amount;
+            *count += amount;
         }
     }
 
-	fn decrease_member_count(&mut self, amount: u64) {
+    fn decrease_member_count(&mut self, amount: u64) {
         if let Some(count) = self.member_count.as_mut() {
-	        *count -= amount;
+            *count -= amount;
         }
     }
 }

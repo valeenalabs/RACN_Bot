@@ -5,19 +5,19 @@ use twilight_model::id::marker::EmojiMarker;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MinimalCachedEmoji {
-	pub id: Id<EmojiMarker>
+    pub id: Id<EmojiMarker>,
 }
 
 impl From<Emoji> for MinimalCachedEmoji {
-	fn from(value: Emoji) -> Self {
-		Self {id: value.id }
-	}
+    fn from(value: Emoji) -> Self {
+        Self { id: value.id }
+    }
 }
 
 impl PartialEq<Emoji> for MinimalCachedEmoji {
-	fn eq(&self, other: &Emoji) -> bool {
-		self.id == other.id
-	}
+    fn eq(&self, other: &Emoji) -> bool {
+        self.id == other.id
+    }
 }
 
 impl CacheableEmoji for MinimalCachedEmoji {}

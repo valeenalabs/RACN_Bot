@@ -20,22 +20,21 @@ pub mod voice_state;
 #[derive(Copy, Clone, Debug)]
 pub struct CustomCacheModels;
 
-
 impl CacheableModels for CustomCacheModels {
-	type Channel = channel::MinimalCachedChannel;
-	type CurrentUser = current_user::MinimalCachedCurrentUser;
-	type Emoji = emoji::MinimalCachedEmoji;
-	type Guild = guild::MinimalCachedGuild;
-	type GuildIntegration = guild_integration::MinimalCachedGuildIntegration;
-	type GuildScheduledEvent = guild_scheduled_event::MinimalGuildScheduledEvent;
-	type Member = member::MinimalCachedMember;
-	type Message = message::MinimalCachedMessage;
-	type Presence = presence::MinimalCachedPresence;
-	type Role = role::MinimalCachedRole;
-	type StageInstance = stage_instance::MinimalCachedStageInstance;
-	type Sticker = sticker::MinimalCachedSticker;
-	type User = user::MinimalCachedUser;
-	type VoiceState = voice_state::MinimalCachedVoiceState;
+    type Channel = channel::MinimalCachedChannel;
+    type CurrentUser = current_user::MinimalCachedCurrentUser;
+    type Emoji = emoji::MinimalCachedEmoji;
+    type Guild = guild::MinimalCachedGuild;
+    type GuildIntegration = guild_integration::MinimalCachedGuildIntegration;
+    type GuildScheduledEvent = guild_scheduled_event::MinimalGuildScheduledEvent;
+    type Member = member::MinimalCachedMember;
+    type Message = message::MinimalCachedMessage;
+    type Presence = presence::MinimalCachedPresence;
+    type Role = role::MinimalCachedRole;
+    type StageInstance = stage_instance::MinimalCachedStageInstance;
+    type Sticker = sticker::MinimalCachedSticker;
+    type User = user::MinimalCachedUser;
+    type VoiceState = voice_state::MinimalCachedVoiceState;
 }
 
 pub type CustomInMemoryCache = InMemoryCache<CustomCacheModels>;

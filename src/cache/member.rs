@@ -5,11 +5,10 @@ use twilight_model::{
 	guild::{Member, PartialMember},
 	id::{
 		marker::{RoleMarker, UserMarker},
-		Id
+		Id,
 	},
-	util::{ImageHash, Timestamp}
+	util::{ImageHash, Timestamp},
 };
-
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MinimalCachedMember {
@@ -19,59 +18,78 @@ pub struct MinimalCachedMember {
 }
 
 impl From<Member> for MinimalCachedMember {
-	fn from(value: Member) -> Self {
-		todo!()
+	fn from(member: Member) -> Self {
+		Self {
+			user_id: member.user.id,
+			roles: member.roles,
+			avatar: member.avatar,
+		}
+	}
+}
+
+impl From<(Id<UserMarker>, PartialMember)> for MinimalCachedMember {
+	fn from((user_id, member): (Id<UserMarker>, PartialMember)) -> Self {
+		Self {
+			user_id,
+			roles: member.roles,
+			avatar: member.avatar,
+		}
+	}
+}
+
+impl From<ComputedInteractionMember> for MinimalCachedMember {
+	fn from(member: ComputedInteractionMember) -> Self {
+		Self {
+			user_id: member.user_id,
+			roles: member.interaction_member.roles,
+			avatar: member.avatar,
+		}
 	}
 }
 
 impl PartialEq<Member> for MinimalCachedMember {
-	fn eq(&self, other: &twilight_model::guild::Member) -> bool {
-		todo!()
+	fn eq(&self, other: &Member) -> bool {
+		self.user_id == other.user.id && self.roles == other.roles && self.avatar == other.avatar
 	}
 }
 
 impl PartialEq<PartialMember> for MinimalCachedMember {
 	fn eq(&self, other: &PartialMember) -> bool {
-		todo!()
+		other
+			.user
+			.as_ref()
+			.is_some_and(|user| user.id == self.user_id)
+			&& self.roles == other.roles
+			&& self.avatar == other.avatar
 	}
 }
 
 impl PartialEq<InteractionMember> for MinimalCachedMember {
 	fn eq(&self, other: &InteractionMember) -> bool {
-		todo!()
-	}
-}
-
-impl From<ComputedInteractionMember> for MinimalCachedMember {
-	fn from(value: ComputedInteractionMember) -> Self {
-		todo!()
-	}
-}
-
-impl From<(Id<UserMarker>, PartialMember)> for MinimalCachedMember {
-	fn from(value: (Id<UserMarker>, PartialMember)) -> Self {
-		todo!()
+		self.roles == other.roles && self.avatar == other.avatar
 	}
 }
 
 impl CacheableMember for MinimalCachedMember {
 	fn roles(&self) -> &[Id<RoleMarker>] {
-		todo!()
+		&self.roles
 	}
 
 	fn avatar(&self) -> Option<ImageHash> {
-		todo!()
+		self.avatar
 	}
 
 	fn deaf(&self) -> Option<bool> {
-		todo!()
+		None
 	}
 
 	fn mute(&self) -> Option<bool> {
-		todo!()
+		None
 	}
 
 	fn update_with_member_update(&mut self, member_update: &MemberUpdate) {
-		todo!()
+		self.user_id = member_update.user.id;
+		self.roles.clone_from(&member_update.roles);
+		self.avatar = member_update.avatar;
 	}
 }

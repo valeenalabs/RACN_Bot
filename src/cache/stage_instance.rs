@@ -1,24 +1,24 @@
 use twilight_cache_inmemory::CacheableStageInstance;
 use twilight_model::{
-	channel::StageInstance,
-	id::{marker::StageMarker, Id},
+    channel::StageInstance,
+    id::{Id, marker::StageMarker},
 };
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MinimalCachedStageInstance {
-	pub id: Id<StageMarker>,
+    pub id: Id<StageMarker>,
 }
 
 impl From<StageInstance> for MinimalCachedStageInstance {
-	fn from(stage: StageInstance) -> Self {
-		Self { id: stage.id }
-	}
+    fn from(stage: StageInstance) -> Self {
+        Self { id: stage.id }
+    }
 }
 
 impl PartialEq<StageInstance> for MinimalCachedStageInstance {
-	fn eq(&self, other: &StageInstance) -> bool {
-		self.id == other.id
-	}
+    fn eq(&self, other: &StageInstance) -> bool {
+        self.id == other.id
+    }
 }
 
 impl CacheableStageInstance for MinimalCachedStageInstance {}

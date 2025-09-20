@@ -1,6 +1,8 @@
-
-use crate::Bot;
-use anyhow::Result;
+use crate::{
+    Bot,
+    command::entertainment::{drama, piracy, spank, wordcloud},
+};
+use anyhow::{Context, Result, bail};
 use std::sync::Arc;
 use tracing::{debug, error, info};
 use twilight_interactions::command::CreateCommand;
@@ -25,13 +27,14 @@ pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
     let commands = vec![
         color::ColorCommand::create_command().into(),
         // Entertainment interaction
-        entertainment::DramaCommand::create_command().into(),
-        entertainment::PiracyCommand::create_command().into(),
-        entertainment::WordCloudCommand::create_command().into(),
+        drama::Command::create_command().into(),
+        piracy::Command::create_command().into(),
+        wordcloud::Command::create_command().into(),
         // RSS
         rss::RssCommand::create_command().into(),
         // Dev interaction
         restart::RestartCommand::create_command().into(),
+        spank::Command::create_command().into(),
     ];
 
     // Register interaction globally
@@ -50,13 +53,14 @@ pub async fn dispatcher(
     match command.name.as_str() {
         "color" => color::ColorCommand::handle(command, interaction, bot).await?,
         // Entertainment Commands
-        "drama" => entertainment::DramaCommand::handle(command, interaction, bot).await,
-        "piracy" => entertainment::PiracyCommand::handle(command, interaction, bot).await,
-        "wordcloud" => entertainment::WordCloudCommand::handle(command, interaction, bot).await?,
+        "drama" => drama::Command::handle(command, interaction, bot).await,
+        "piracy" => piracy::Command::handle(command, interaction, bot).await,
+        "wordcloud" => wordcloud::Command::handle(command, interaction, bot).await?,
         // Rss Commands
         "rss" => rss::RssCommand::handle(command, interaction, bot).await?,
         // Dev Commands
         "restart" => restart::RestartCommand::handle(command, interaction, bot).await?,
+        "spank" => spank::Command::handle(command, interaction, bot).await?,
         // Guild Command
         _ => debug!("{} command not registered", command.name),
     }
