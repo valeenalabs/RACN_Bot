@@ -4,15 +4,17 @@ use crate::{
     helper::interaction::InteractionExt,
     user,
 };
-use anyhow::bail;
+use anyhow::{Result, bail};
 use reqwest::Url;
 use std::sync::Arc;
+use tokio::sync::BarrierWaitResult;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{
     gateway::payload::incoming::InteractionCreate, id::Id, id::marker::ChannelMarker,
 };
+use crate::helper::interaction::Response;
 
-#[derive(CommandModel, CreateCommand, Debug)]
+#[derive(CommandModel, CreateCommand)]
 #[command(name = "add", desc = "Add an RSS feed to the bot")]
 #[allow(dead_code)]
 pub struct RssAddCommand {
@@ -29,7 +31,7 @@ impl RssAddCommand {
         &self,
         interaction: InteractionCreate,
         bot: Arc<Bot>,
-    ) -> anyhow::Result<()> {
+    ) -> Result<()> {
         let user_id = interaction.user_id()?;
         let guild_id = interaction.guild_id()?;
 
@@ -40,8 +42,12 @@ impl RssAddCommand {
 
         let url = &self.url;
         if !is_url_valid(url) {
-            command::send_response(interaction, bot, "Feed URL is not valid!", true).await;
-            return Ok(());
+	        interaction
+		        .response()
+		        .content(String::from("ERROR: Feed URL is not valid!"))
+		        .send(bot)
+		        .await;
+	        return Ok(())
         }
 
         let channel_id: u64 = if let Some(channel) = self.channel {

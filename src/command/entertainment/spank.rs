@@ -36,7 +36,7 @@ impl Command {
 }
 
 fn spank_themselves_message(user_id: Id<UserMarker>) -> String {
-    format!("{user_id} spanks themselves! -# ... yeah, that's odd, I know!")
+    format!("<@{user_id}> spanks themselves! ... yeah, that's odd, I know!")
 }
 
 fn spank_target_message(user_id: Id<UserMarker>, target: Id<UserMarker>) -> String {

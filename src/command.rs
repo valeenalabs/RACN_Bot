@@ -31,7 +31,7 @@ pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
         piracy::Command::create_command().into(),
         wordcloud::Command::create_command().into(),
         // RSS
-        rss::RssCommand::create_command().into(),
+        rss::Command::create_command().into(),
         // Dev interaction
         restart::RestartCommand::create_command().into(),
         spank::Command::create_command().into(),
@@ -57,7 +57,7 @@ pub async fn dispatcher(
         "piracy" => piracy::Command::handle(command, interaction, bot).await?,
         "wordcloud" => wordcloud::Command::handle(command, interaction, bot).await?,
         // Rss Commands
-        "rss" => rss::RssCommand::handle(command, interaction, bot).await?,
+        "rss" => rss::Command::handle(command, interaction, bot).await?,
         // Dev Commands
         "restart" => restart::RestartCommand::handle(command, interaction, bot).await?,
         "spank" => spank::Command::handle(command, interaction, bot).await?,

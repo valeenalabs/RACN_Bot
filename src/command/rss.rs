@@ -19,7 +19,7 @@ const NO_FEED_FOUND: &str = "No feed was found!";
 
 #[derive(CreateCommand, CommandModel)]
 #[command(name = "rss", desc = "RSS interaction")]
-pub enum RssCommand {
+pub enum Command {
     #[command(name = "add")]
     Add(RssAddCommand),
     #[command(name = "remove")]
@@ -28,7 +28,7 @@ pub enum RssCommand {
     List(RssListCommand),
 }
 
-impl RssCommand {
+impl Command {
     pub async fn handle(
         command_data: CommandData,
         interaction: InteractionCreate,
