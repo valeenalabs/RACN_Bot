@@ -1,3 +1,4 @@
+use crate::helper::interaction::Response;
 use crate::{
     Bot, command,
     core::rss::{NewRssFeed, RssManager},
@@ -7,12 +8,10 @@ use crate::{
 use anyhow::{Result, bail};
 use reqwest::Url;
 use std::sync::Arc;
-use tokio::sync::BarrierWaitResult;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{
     gateway::payload::incoming::InteractionCreate, id::Id, id::marker::ChannelMarker,
 };
-use crate::helper::interaction::Response;
 
 #[derive(CommandModel, CreateCommand)]
 #[command(name = "add", desc = "Add an RSS feed to the bot")]
@@ -27,11 +26,7 @@ pub struct RssAddCommand {
 }
 
 impl RssAddCommand {
-    pub async fn handle(
-        &self,
-        interaction: InteractionCreate,
-        bot: Arc<Bot>,
-    ) -> Result<()> {
+    pub async fn handle(&self, interaction: InteractionCreate, bot: Arc<Bot>) -> Result<()> {
         let user_id = interaction.user_id()?;
         let guild_id = interaction.guild_id()?;
 
@@ -42,18 +37,18 @@ impl RssAddCommand {
 
         let url = &self.url;
         if !is_url_valid(url) {
-	        interaction
-		        .response()
-		        .content(String::from("ERROR: Feed URL is not valid!"))
-		        .send(bot)
-		        .await;
-	        return Ok(())
+            interaction
+                .response()
+                .content(String::from("ERROR: Feed URL is not valid!"))
+                .send(bot)
+                .await;
+            return Ok(());
         }
 
         let channel_id: u64 = if let Some(channel) = self.channel {
             channel.get()
         } else {
-            1410302171374813255
+            interaction.channel_id()?.get()
         };
 
         let rss_feed = NewRssFeed::new(
@@ -65,21 +60,29 @@ impl RssAddCommand {
             user_id.get(),
         );
 
-        if let Err(e) = RssManager::new(bot.db_pool.clone())
+        match RssManager::new(bot.db_pool.clone())
             .add_feed(rss_feed, &bot.rss_config.clone())
             .await
         {
-            command::send_response(
-                interaction,
-                bot,
-                "I encountered an error while adding the rss feed!",
-                false,
-            )
-            .await;
-            bail!("Error while adding rss feed: {e}")
-        } else {
-            command::send_response(interaction, bot, "RSS feed added!", false).await;
-            Ok(())
+            Ok(_) => {
+                let _: () = interaction
+                    .response()
+                    .content(format!("The feed {} was added!", self.name))
+                    .send(bot)
+                    .await;
+                Ok(())
+            }
+            Err(e) => {
+                interaction
+                    .response()
+                    .content(format!(
+                        "There was an error creating your feed: \
+		        {e}"
+                    ))
+                    .send(bot)
+                    .await;
+                bail!("There was an error while creating a rss feed: {e}")
+            }
         }
     }
 }

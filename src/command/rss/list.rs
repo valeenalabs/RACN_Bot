@@ -1,3 +1,4 @@
+use crate::helper::interaction::Response;
 use crate::{Bot, command, core::rss::RssManager, helper::interaction::InteractionExt};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
@@ -34,7 +35,8 @@ impl RssListCommand {
             .description(feeds)
             .build();
 
-        command::send_embed_response(interaction, bot.clone(), vec![embed], false).await;
-        Ok(())
+        let response = interaction.response().embeds([embed]).send(bot).await;
+
+        Ok(response)
     }
 }

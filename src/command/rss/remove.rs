@@ -8,6 +8,7 @@ use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{channel::message::Embed, gateway::payload::incoming::InteractionCreate};
 use twilight_util::builder::embed::EmbedBuilder;
 use uuid::Uuid;
+use crate::helper::interaction::Response;
 
 #[derive(CreateCommand, CommandModel)]
 #[command(
@@ -29,26 +30,50 @@ impl RssRemoveCommand {
     ) -> anyhow::Result<()> {
         let guild_id = interaction.guild_id()?;
 
+	    // If no arguments were provided
         if self.name.is_none() && self.uuid.is_none() {
-            command::send_response(interaction, bot, super::NO_ARGS_PROVIDED, true).await;
-            return Ok(());
+	        let response = interaction
+		        .response()
+		        .content(super::NO_ARGS_PROVIDED.to_string())
+		        .send(bot)
+		        .await;
+            return Ok(response);
         }
 
+	    // Will try to find the relevant feeds
         let feeds = self.find_valid_feeds(&bot, guild_id.get()).await;
 
+	    // If no feeds were found, send an error esponse
         if feeds.is_empty() {
-            command::send_response(interaction, bot.clone(), super::NO_FEED_FOUND, true).await;
-            Ok(())
+	        let response = interaction
+		        .response()
+		        .content(super::NO_FEED_FOUND.to_string())
+		        .send(bot)
+		        .await;
+            Ok(response)
+
+        // If more than one feeds were found
         } else if feeds.len() > 1 {
             let embed = self.create_embed_response(feeds).await;
-            command::send_embed_response(interaction, bot, vec![embed], false).await;
-            Ok(())
+	        let response = interaction
+		        .response()
+		        .embeds([embed])
+		        .send(bot)
+		        .await;
+            Ok(response)
+
+        // If the operation was successful
         } else {
             RssManager::new(bot.db_pool.clone())
                 .remove_feed(feeds[0].id)
                 .await?;
-            command::send_response(interaction, bot, "Feed was successfully removed!", true).await;
-            Ok(())
+	        let response = interaction
+		        .response()
+		        .content(String::from("The feed was successfully removed!"))
+		        .send(bot)
+		        .await;
+
+            Ok(response)
         }
     }
 
