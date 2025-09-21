@@ -1,5 +1,5 @@
-use crate::helper::interaction::Response;
-use crate::{Bot, command, core::rss::RssManager, helper::interaction::InteractionExt};
+use crate::util::interaction_ext::Response;
+use crate::{Bot, command, rss::RssManager, util::interaction_ext::InteractionExt};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::gateway::payload::incoming::InteractionCreate;

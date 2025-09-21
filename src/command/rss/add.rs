@@ -1,9 +1,9 @@
-use crate::helper::interaction::Response;
+use crate::util::interaction_ext::Response;
 use crate::{
     Bot, command,
-    core::rss::{NewRssFeed, RssManager},
-    helper::interaction::InteractionExt,
+    rss::{NewRssFeed, RssManager},
     user,
+    util::interaction_ext::InteractionExt,
 };
 use anyhow::{Result, bail};
 use reqwest::Url;

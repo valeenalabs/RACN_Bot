@@ -14,7 +14,7 @@ use twilight_util::builder::embed::{EmbedBuilder, EmbedFooterBuilder, ImageSourc
 
 use crate::{
     Bot,
-    core::rss::{RssFeed, RssFeedEntry, RssManager, rss_fetcher::RssFetcher},
+    rss::{RssFeed, RssFeedEntry, RssManager, rss_fetcher::RssFetcher},
 };
 
 pub struct RssScheduler {

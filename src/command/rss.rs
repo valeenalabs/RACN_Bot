@@ -1,6 +1,6 @@
 use crate::{
     Bot, command, command::rss::add::RssAddCommand, command::rss::list::RssListCommand,
-    command::rss::remove::RssRemoveCommand, helper::interaction::InteractionExt, user,
+    command::rss::remove::RssRemoveCommand, user, util::interaction_ext::InteractionExt,
 };
 use anyhow::Context;
 use std::sync::Arc;

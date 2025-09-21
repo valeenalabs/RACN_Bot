@@ -1,5 +1,5 @@
-use crate::helper::interaction::Response;
-use crate::{Bot, command, core::drama::PiracyDrama};
+use crate::util::interaction_ext::Response;
+use crate::{Bot, command, drama::PiracyDrama};
 use anyhow::Context;
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};

@@ -1,6 +1,6 @@
 use crate::{
-    Bot, core::entertainment::generate_wordcloud, helper::interaction::InteractionExt,
-    helper::interaction::Response,
+    Bot, entertainment::generate_wordcloud, util::interaction_ext::InteractionExt,
+    util::interaction_ext::Response,
 };
 use anyhow::{Context, Result};
 use std::sync::Arc;

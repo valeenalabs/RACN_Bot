@@ -9,6 +9,7 @@ pub struct MinimalCachedRole {
     pub id: Id<RoleMarker>,
     pub permissions: Permissions,
     pub position: i64,
+	pub name: String,
 }
 
 impl From<Role> for MinimalCachedRole {
@@ -17,6 +18,7 @@ impl From<Role> for MinimalCachedRole {
             id: role.id,
             permissions: role.permissions,
             position: role.position,
+	        name: role.name,
         }
     }
 }

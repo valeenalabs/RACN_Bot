@@ -1,10 +1,13 @@
 // File: src/interaction/color.rs
 
-use crate::{Bot, command, helper::interaction::InteractionExt, user::get_roles};
+use crate::{
+    Bot, GuildMember, GuildOperations, UserOperations, command,
+    util::interaction_ext::InteractionExt,
+};
 use anyhow::{Context as AnyhowContext, Result};
 use std::sync::Arc;
-use strum::EnumIter;
-use tracing::{error, info};
+use strum::{EnumIter, EnumProperty};
+use tracing::info;
 use twilight_interactions::command::{
     CommandModel, CommandOption, CreateCommand, CreateOption, DescLocalizations, NameLocalizations,
 };
@@ -23,95 +26,47 @@ use twilight_util::snowflake::Snowflake;
 
 #[derive(CommandOption, CreateOption, Debug, EnumIter, PartialEq)]
 pub enum ColorRole {
-    #[option(name = "Red", value = "red")]
+    #[option(name = "Red", value = 1408546253314326609)]
     Red,
-    #[option(name = "Yellow", value = "yellow")]
+    #[option(name = "Yellow", value = 1408549086537322606)]
     Yellow,
-    #[option(name = "Green", value = "green")]
+    #[option(name = "Green", value = 1408549153503580161)]
     Green,
-    #[option(name = "Pink", value = "pink")]
+    #[option(name = "Pink", value = 1408549189134323935)]
     Pink,
-    #[option(name = "Blue", value = "blue")]
+    #[option(name = "Blue", value = 1408549321737109585)]
     Blue,
-    #[option(name = "Black", value = "black")]
+    #[option(name = "Black", value = 1408554368655032403)]
     Black,
-    #[option(name = "White", value = "white")]
+    #[option(name = "White", value = 1408554602114056294)]
     White,
-    #[option(name = "Lime", value = "lime")]
+    #[option(name = "Lime", value = 1408554676751962122)]
     Lime,
-    #[option(name = "Cyan", value = "cyan")]
+    #[option(name = "Cyan", value = 1408554769932357762)]
     Cyan,
-    #[option(name = "Magenta", value = "magenta")]
+    #[option(name = "Magenta", value = 1408554850115125381)]
     Magenta,
-    #[option(name = "Navy", value = "navy")]
+    #[option(name = "Navy", value = 1408555035058770070)]
     Navy,
-    #[option(name = "Teal", value = "teal")]
+    #[option(name = "Teal", value = 1408554942616309861)]
     Teal,
-    #[option(name = "Brown", value = "brown")]
+    #[option(name = "Brown", value = 1408867128060284948)]
     Brown,
-    #[option(name = "Purple Catppuccin", value = "purple_catppuccin")]
+    #[option(name = "Purple Catppuccin", value = 1409257672926302322)]
     PurpleCatppuccin,
 }
 
-impl ColorRole {
-    const ROLE_MAPPINGS: &'static [(ColorRole, u64)] = &[
-        (ColorRole::Red, 1408546253314326609),
-        (ColorRole::Yellow, 1408549086537322606),
-        (ColorRole::Green, 1408549153503580161),
-        (ColorRole::Pink, 1408549189134323935),
-        (ColorRole::Blue, 1408549321737109585),
-        (ColorRole::Black, 1408554368655032403),
-        (ColorRole::White, 1408554602114056294),
-        (ColorRole::Lime, 1408554676751962122),
-        (ColorRole::Cyan, 1408554769932357762),
-        (ColorRole::Magenta, 1408554850115125381),
-        (ColorRole::Navy, 1408555035058770070),
-        (ColorRole::Teal, 1408554942616309861),
-        (ColorRole::Brown, 1408867128060284948),
-        (ColorRole::PurpleCatppuccin, 1409257672926302322),
-    ];
-
-    pub fn get_role_id(&self) -> Option<u64> {
-        Self::ROLE_MAPPINGS
-            .iter()
-            .find(|(role, _)| role == self)
-            .map(|(_, id)| *id)
-    }
-
-    pub fn get_all_role_ids() -> Vec<u64> {
-        Self::ROLE_MAPPINGS.iter().map(|(_, id)| *id).collect()
-    }
-}
-
-// ============================================================================
-// Command Definition
-// ============================================================================
-
 #[derive(CommandModel, CreateCommand, Debug)]
-#[command(
-    name = "color",
-    name_localizations = "color_command_name",
-    desc_localizations = "color_command_desc"
-)]
+#[command(name = "color", desc = "Grab a color! See #check-me-mf for info")]
 pub struct ColorCommand {
     /// Color to get
     color: ColorRole,
 }
 
-pub fn color_command_name() -> NameLocalizations {
-    NameLocalizations::new([("fr", "couleur")])
-}
-
-pub fn color_command_desc() -> DescLocalizations {
-    DescLocalizations::new(
-        "Grab a shiny color!",
-        [("fr", "Pour s'attribuer une jolie couleur")],
-    )
-}
-
 // ============================================================================
 // Command Handler
-// ============================================================================
+// =============================================
+// 		    }===============================
 
 impl ColorCommand {
     pub async fn handle(
@@ -126,65 +81,21 @@ impl ColorCommand {
 
         let user_id = interaction.user_id()?;
         let guild_id = interaction.guild_id()?;
-        // Remove existing color roles
-        let current_color_roles = get_user_color_roles(&bot, user_id, guild_id).await?;
-        if !current_color_roles.is_empty() {
-            remove_roles(&bot, guild_id, user_id, current_color_roles).await?;
-        }
+	    let bot_guild = bot.clone().guild(guild_id).user(user_id);
 
-        // Add new color role
-        let new_role_id = command
-            .color
-            .get_role_id()
-            .with_context(|| "Invalid color role selected")?;
-        add_role(&bot, guild_id, user_id, new_role_id).await?;
+	    let user_roles = bot_guild.clone().get_roles_id().await?;
 
-        command::send_response(interaction, bot, "Here's your color!", true).await;
-        Ok(())
+	    for role in user_roles {
+		    let cache_role = bot.cache.role(role).unwrap();
+		    let role_name = &cache_role.name;
+
+		    if role_name.contains("color") {
+				bot_guild.clone().remove_role(role).await?;
+		    }
+	    }
+
+	    bot_guild.clone().add_role(Id::<RoleMarker>::new(command.color.value() as u64)).await?;
+
+	    Ok(())
     }
-}
-
-async fn get_user_color_roles(
-    ctx: &Arc<Bot>,
-    user_id: Id<UserMarker>,
-    guild_id: Id<GuildMarker>,
-) -> Result<Vec<Id<RoleMarker>>> {
-    let user_roles = get_roles(Arc::clone(ctx), user_id, guild_id).await?;
-    let color_role_ids = ColorRole::get_all_role_ids();
-
-    Ok(user_roles
-        .into_iter()
-        .filter(|role| color_role_ids.contains(&role.id()))
-        .collect())
-}
-
-async fn remove_roles(
-    ctx: &Arc<Bot>,
-    guild_id: Id<GuildMarker>,
-    user_id: Id<UserMarker>,
-    roles: Vec<Id<RoleMarker>>,
-) -> Result<()> {
-    for role in roles {
-        if let Err(e) = ctx
-            .http
-            .remove_guild_member_role(guild_id, user_id, role)
-            .await
-        {
-            error!("Failed to remove role {}: {}", role, e);
-        }
-    }
-    Ok(())
-}
-
-async fn add_role(
-    ctx: &Arc<Bot>,
-    guild_id: Id<GuildMarker>,
-    user_id: Id<UserMarker>,
-    role_id: u64,
-) -> Result<()> {
-    ctx.http
-        .add_guild_member_role(guild_id, user_id, Id::new(role_id))
-        .await
-        .with_context(|| format!("Failed to add role {}", role_id))?;
-    Ok(())
 }

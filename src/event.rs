@@ -1,15 +1,15 @@
-use crate::{Bot, command, util::Util};
-use anyhow::{Context, Result, bail};
+use crate::{Bot, bookmark, command};
+use anyhow::Result;
 use std::sync::Arc;
 use tracing::{error, info};
 use twilight_model::{
     application::interaction::{InteractionData, InteractionType},
     channel::message::EmojiReactionType,
-    gateway::event::Event,
-    gateway::payload::incoming::MessageCreate,
-    gateway::payload::incoming::{InteractionCreate, ReactionAdd, Ready},
-    id::Id,
-    id::marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker},
+    gateway::{
+        event::Event,
+        payload::incoming::MessageCreate,
+        payload::incoming::{InteractionCreate, ReactionAdd, Ready},
+    },
 };
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
@@ -44,7 +44,7 @@ async fn handle_reaction_add(bot: Arc<Bot>, reaction: Box<ReactionAdd>) -> Resul
             .map(|id| id.get())
             .unwrap_or_else(|| reaction.channel_id.get());
 
-        Util::send_bookmark(
+        bookmark::send_bookmark(
             bot,
             reaction.user_id.get(),
             reaction.message_id.get(),

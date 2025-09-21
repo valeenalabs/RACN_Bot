@@ -1,4 +1,3 @@
-use std::ops::Deref;
 use twilight_cache_inmemory::CacheableModels;
 use twilight_cache_inmemory::InMemoryCache;
 

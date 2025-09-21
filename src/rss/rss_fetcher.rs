@@ -1,3 +1,4 @@
+use crate::rss::{RssConfig, RssFeed, RssFeedEntry};
 use anyhow::{Result, anyhow};
 /// RSS feed fetching and parsing functionality.
 ///
@@ -9,8 +10,6 @@ use regex;
 use std::time::Duration;
 use tracing::info;
 use uuid::Uuid;
-
-use crate::core::rss::{RssConfig, RssFeed, RssFeedEntry};
 
 pub struct RssFetcher {
     client: reqwest::Client,

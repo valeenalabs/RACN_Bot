@@ -3,8 +3,16 @@ name = "raccoon-bot"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "raccoonbot-bin"
+path = "src/main.rs"
+
+[lib]
+name = "raccoonbot"
+path = "src/lib.rs"
+
+
 [dependencies]
-worker = "0.6.1"
 anyhow = "1.0.99"
 chrono = "0.4.41"
 reqwest = "0.12.23"
@@ -24,11 +32,13 @@ dotenvy = "0.15.7"
 regex = "1.11.1"
 uuid = { version = "1.0", features = ["v4", "serde"] }
 feed-rs = "2.3.1"
-fastrand = "2.3.0"
-lazy_static = "1.5.0"
-wordcloud-rs = "0.1.17"
-confique = { version = "0.3.1", features = ["toml"] }
 twilight-interactions = { version = "0.16.2", features = ["derive"] }
-cached = "0.56.0"
+confique = { version = "0.3.1", features = ["toml"]}
 rand = "0.8.5"
-url = "2.5.7"
+fastrand = "2.3.0"
+wordcloud-rs = "0.1.17"
+lazy_static = "1.5.0"
+derive_more = { version = "2.0.1", features = ["full"] }
+derive_builder = "0.20.2"
+twilight-standby = "0.16.0"
+derive-new = "0.7.0"

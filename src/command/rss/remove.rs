@@ -1,14 +1,14 @@
 use crate::{
-    Bot, command,
-    core::rss::{RssFeed, RssManager},
-    helper::interaction::InteractionExt,
+    Bot,
+    rss::{RssFeed, RssManager},
+    util::interaction_ext::InteractionExt,
+    util::interaction_ext::Response,
 };
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{channel::message::Embed, gateway::payload::incoming::InteractionCreate};
 use twilight_util::builder::embed::EmbedBuilder;
 use uuid::Uuid;
-use crate::helper::interaction::Response;
 
 #[derive(CreateCommand, CommandModel)]
 #[command(
@@ -30,36 +30,32 @@ impl RssRemoveCommand {
     ) -> anyhow::Result<()> {
         let guild_id = interaction.guild_id()?;
 
-	    // If no arguments were provided
+        // If no arguments were provided
         if self.name.is_none() && self.uuid.is_none() {
-	        let response = interaction
-		        .response()
-		        .content(super::NO_ARGS_PROVIDED.to_string())
-		        .send(bot)
-		        .await;
+            let response = interaction
+                .response()
+                .content(super::NO_ARGS_PROVIDED.to_string())
+                .send(bot)
+                .await;
             return Ok(response);
         }
 
-	    // Will try to find the relevant feeds
+        // Will try to find the relevant feeds
         let feeds = self.find_valid_feeds(&bot, guild_id.get()).await;
 
-	    // If no feeds were found, send an error esponse
+        // If no feeds were found, send an error esponse
         if feeds.is_empty() {
-	        let response = interaction
-		        .response()
-		        .content(super::NO_FEED_FOUND.to_string())
-		        .send(bot)
-		        .await;
+            let response = interaction
+                .response()
+                .content(super::NO_FEED_FOUND.to_string())
+                .send(bot)
+                .await;
             Ok(response)
 
         // If more than one feeds were found
         } else if feeds.len() > 1 {
             let embed = self.create_embed_response(feeds).await;
-	        let response = interaction
-		        .response()
-		        .embeds([embed])
-		        .send(bot)
-		        .await;
+            let response = interaction.response().embeds([embed]).send(bot).await;
             Ok(response)
 
         // If the operation was successful
@@ -67,11 +63,11 @@ impl RssRemoveCommand {
             RssManager::new(bot.db_pool.clone())
                 .remove_feed(feeds[0].id)
                 .await?;
-	        let response = interaction
-		        .response()
-		        .content(String::from("The feed was successfully removed!"))
-		        .send(bot)
-		        .await;
+            let response = interaction
+                .response()
+                .content(String::from("The feed was successfully removed!"))
+                .send(bot)
+                .await;
 
             Ok(response)
         }

@@ -9,7 +9,6 @@ use anyhow::Result;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use std::sync::Arc;
 use tracing::{info, warn};
 use uuid::Uuid;
 
@@ -63,7 +62,7 @@ impl Default for RssConfig {
 
 impl RssConfig {
     pub fn load_rss_config() -> RssConfig {
-        const RSS_CONFIG_STR: &str = include_str!("../../../config/rss.toml");
+        const RSS_CONFIG_STR: &str = include_str!("../config/rss.toml");
 
         match toml::from_str(RSS_CONFIG_STR) {
             Ok(config) => {
@@ -173,11 +172,11 @@ pub struct RssUpdateResult {
 /// RSS feed manager handles database operations and feed fetching
 #[derive(Clone)]
 pub struct RssManager {
-    db_pool: Arc<PgPool>,
+    db_pool: PgPool,
 }
 
 impl RssManager {
-    pub fn new(db_pool: Arc<PgPool>) -> Self {
+    pub fn new(db_pool: PgPool) -> Self {
         Self { db_pool }
     }
 
@@ -218,7 +217,7 @@ impl RssManager {
             now,
             interval
         )
-			.fetch_one(&*self.db_pool)
+			.fetch_one(&self.db_pool)
 			.await?;
 
         Ok(feed)
@@ -227,7 +226,7 @@ impl RssManager {
     /// Remove an RSS feed subscription
     pub async fn remove_feed(&self, feed_id: Uuid) -> Result<bool> {
         let result = sqlx::query!("DELETE FROM rss_feeds WHERE id = $1", feed_id)
-            .execute(&*self.db_pool)
+            .execute(&self.db_pool)
             .await?;
 
         Ok(result.rows_affected() > 0)
@@ -254,7 +253,7 @@ impl RssManager {
             "#,
             guild_id as i64
         )
-        .fetch_all(&*self.db_pool)
+        .fetch_all(&self.db_pool)
         .await?;
 
         Ok(feeds)
@@ -280,7 +279,7 @@ impl RssManager {
             "#,
             feed_id
         )
-        .fetch_optional(&*self.db_pool)
+        .fetch_optional(&self.db_pool)
         .await?;
 
         Ok(feed)
@@ -343,7 +342,7 @@ impl RssManager {
             current_feed.check_interval_minutes,
             current_feed.is_active
         )
-			.fetch_optional(&*self.db_pool)
+			.fetch_optional(&self.db_pool)
 			.await?;
 
         Ok(updated_feed)
@@ -367,10 +366,10 @@ impl RssManager {
             FROM rss_feeds
             WHERE is_active = true
             AND last_checked < NOW() - (check_interval_minutes * INTERVAL '1 minute')
-            ORDER BY last_checked ASC
+            ORDER BY last_checked
             "#
         )
-        .fetch_all(&*self.db_pool)
+        .fetch_all(&self.db_pool)
         .await?;
 
         Ok(feeds)
@@ -382,7 +381,7 @@ impl RssManager {
             "UPDATE rss_feeds SET last_checked = NOW() WHERE id = $1",
             feed_id
         )
-        .execute(&*self.db_pool)
+        .execute(&self.db_pool)
         .await?;
 
         Ok(())
@@ -420,7 +419,7 @@ impl RssManager {
                 entry.published_at,
                 entry.created_at
             )
-				.fetch_optional(&*self.db_pool)
+				.fetch_optional(&self.db_pool)
 				.await?;
 
             // If the query returned a row, it means it was a new insertion
@@ -439,7 +438,7 @@ impl RssManager {
             message_id as i64,
             entry_id
         )
-        .execute(&*self.db_pool)
+        .execute(&self.db_pool)
         .await?;
 
         Ok(())

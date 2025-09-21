@@ -1,32 +1,11 @@
-use crate::core::rss::{RssConfig, rss_scheduler};
-use anyhow::Result;
+use anyhow::{Result, bail};
+use raccoonbot::{Bot, command, event};
 use sqlx::PgPool;
-use std::sync::Arc;
 use tracing::{info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as HttpClient;
-use twilight_model::{
-    gateway::{Intents, ShardId},
-    id::Id,
-    id::marker::ApplicationMarker,
-};
-
-mod cache;
-mod command;
-mod core;
-mod helper;
-mod user;
-mod util;
-
-#[derive(Debug)]
-pub struct Bot {
-    pub http: Arc<HttpClient>,
-    pub db_pool: Arc<PgPool>,
-    pub app_id: Id<ApplicationMarker>,
-    pub rss_config: RssConfig,
-    pub cache: Arc<cache::CustomInMemoryCache>,
-}
+use twilight_model::gateway::{Intents, ShardId};
 
 fn init_logging() {
     // Create a filter that silences wordcloud-rs
@@ -42,46 +21,44 @@ fn init_logging() {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    //unsafe { std::env::set_var("RUST_LOG", "info,wordcloud-rs=off"); }
     init_logging();
 
-    let discord_token = dotenvy::var("DISCORD_TOKEN").expect(
-        "DISCORD_TOKEN env variable not \
-	found!",
-    );
-    let database_location = dotenvy::var("DATABASE_URL").expect(
-        "DATABASE_URL \
-	environment variable not found!",
-    );
+    // Try to load the env file
+    if let Err(e) = dotenvy::dotenv() {
+        bail!("There was an error loading the env file. Is it present?\n{e}")
+    }
+
+    // Try to fetch the Discord Token
+    let discord_token = match dotenvy::var("DISCORD_TOKEN") {
+        Ok(token) => token,
+        Err(e) => bail!(
+            "There was an error fetching the Discord Token from the env file. Is it \
+	    present?\n{e}"
+        ),
+    };
+
+    let database_location = match dotenvy::var("DATABASE_URL") {
+        Ok(db) => db,
+        Err(e) => bail!(
+            "There was an error fetching the database URL from the env file. Is it \
+	    present?\n{e}"
+        ),
+    };
 
     // Init Twilight HTTP client
-    let http = Arc::new(HttpClient::new(discord_token.clone()));
-
-    // Get app info for slash interaction
-    let app_id = http.current_user_application().await?.model().await?.id;
+    let http = HttpClient::new(discord_token.clone());
 
     // Connect to db
-    let db_pool = Arc::new(PgPool::connect(&database_location).await?);
-
-    // Load RSS configuration once at startup
-    let rss_config = RssConfig::load_rss_config();
-
-    let cache = Arc::new(cache::CustomInMemoryCache::new());
+    let db_pool = PgPool::connect(&database_location).await?;
 
     // Create Bot
-    let bot = Arc::new(Bot {
-        http: http.clone(),
-        db_pool,
-        app_id,
-        rss_config,
-        cache: cache.clone(),
-    });
+    let bot = Bot::new(http, db_pool).await?;
 
     // Start the RSS scheduler
-    rss_scheduler::start_rss_scheduler(bot.clone()).await;
+    bot.clone().start_rss_scheduler().await;
 
     // Register Slash Commands
-    command::register_commands(Arc::clone(&bot)).await?;
+    command::register_commands(bot.clone()).await?;
 
     info!("Bot starting...");
 
@@ -100,10 +77,14 @@ async fn main() -> Result<()> {
             continue;
         };
 
-        // Update the cache with the event
-        cache.update(&event);
+        // Have standby process the event, which will fulfill any futures
+        // that are waiting for an event.
+        bot.standby.process(&event);
 
-        tokio::spawn(core::event::dispatcher(bot.clone(), event));
+        // Update the cache with the event
+        bot.cache.update(&event);
+
+        tokio::spawn(event::dispatcher(bot.clone(), event));
     }
 
     Ok(())
