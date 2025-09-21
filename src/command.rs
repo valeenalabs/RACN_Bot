@@ -53,7 +53,7 @@ pub async fn dispatcher(
     match command.name.as_str() {
         "color" => color::ColorCommand::handle(command, interaction, bot).await?,
         // Entertainment Commands
-        "drama" => drama::Command::handle(command, interaction, bot).await,
+        "drama" => drama::Command::handle(command, interaction, bot).await?,
         "piracy" => piracy::Command::handle(command, interaction, bot).await?,
         "wordcloud" => wordcloud::Command::handle(command, interaction, bot).await?,
         // Rss Commands
