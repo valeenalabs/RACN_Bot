@@ -1,8 +1,7 @@
 use crate::util::interaction_ext::Response;
 use crate::{
-    Bot, command,
+    Bot,
     rss::{NewRssFeed, RssManager},
-    user,
     util::interaction_ext::InteractionExt,
 };
 use anyhow::{Result, bail};
@@ -12,12 +11,14 @@ use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{
     gateway::payload::incoming::InteractionCreate, id::Id, id::marker::ChannelMarker,
 };
+use validator::{Validate, ValidateUrl};
 
-#[derive(CommandModel, CreateCommand)]
+#[derive(CommandModel, CreateCommand, Validate)]
 #[command(name = "add", desc = "Add an RSS feed to the bot")]
 #[allow(dead_code)]
 pub struct RssAddCommand {
     /// Url of the RSS feed
+    #[validate(url)]
     url: String,
     /// Name of the RSS feed
     name: String,
@@ -30,15 +31,10 @@ impl RssAddCommand {
         let user_id = interaction.user_id()?;
         let guild_id = interaction.guild_id()?;
 
-        let url = &self.url;
-        if !is_url_valid(url) {
-            interaction
-                .response()
-                .content(String::from("ERROR: Feed URL is not valid!"))
-                .send(bot)
-                .await;
-            return Ok(());
-        }
+        let url = match self.url.validate_url() {
+            true => &self.url,
+            false => todo!(),
+        };
 
         let channel_id: u64 = if let Some(channel) = self.channel {
             channel.get()
@@ -60,28 +56,21 @@ impl RssAddCommand {
             .await
         {
             Ok(_) => {
-                let _: () = interaction
+                let response = interaction
                     .response()
                     .content(format!("The feed {} was added!", self.name))
                     .send(bot)
                     .await;
-                Ok(())
+                Ok(response)
             }
             Err(e) => {
                 interaction
                     .response()
-                    .content(format!(
-                        "There was an error creating your feed: \
-		        {e}"
-                    ))
+                    .content(format!("There was an error creating your feed: {e}"))
                     .send(bot)
                     .await;
                 bail!("There was an error while creating a rss feed: {e}")
             }
         }
     }
-}
-
-fn is_url_valid(url: &str) -> bool {
-    Url::parse(url).is_ok()
 }

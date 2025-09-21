@@ -3,6 +3,7 @@ use anyhow::{Context, Result, bail};
 use std::sync::Arc;
 use tracing::error;
 use twilight_model::http::attachment::Attachment;
+use twilight_model::http::interaction::InteractionResponseType::DeferredUpdateMessage;
 use twilight_model::{
     channel::message::Embed,
     channel::message::MessageFlags,
@@ -87,6 +88,23 @@ impl ResponseBuilder {
             attachments: None,
             ephemeral: false,
             interaction,
+        }
+    }
+
+    pub async fn defer(self, bot: Arc<Bot>) -> Result<()> {
+        let response = InteractionResponse {
+            kind: InteractionResponseType::DeferredChannelMessageWithSource,
+            data: None,
+        };
+
+        match bot
+            .http
+            .interaction(bot.app_id)
+            .create_response(self.interaction.id, &self.interaction.token, &response)
+            .await
+        {
+            Ok(_) => Ok(()),
+            Err(e) => bail!("There was an error while sending the defer interaction response: {e}"),
         }
     }
 

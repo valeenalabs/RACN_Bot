@@ -39,9 +39,9 @@ impl Command {
 		data",
         )?;
 
-	    if interaction.user_id()?.get() != 231475499644223489 {
-		    return Ok(())
-	    }
+        if interaction.user_id()?.get() != 231475499644223489 {
+            return Ok(());
+        }
 
         match command {
             Self::Add(cmd) => cmd.handle(interaction, bot).await?,
