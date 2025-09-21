@@ -83,8 +83,7 @@ pub trait GuildOperations {
 
 pub trait UserOperations {
     async fn get_roles_id(self) -> Result<Vec<Id<RoleMarker>>>;
-    async fn get_roles(self) -> Result<Vec<Id<RoleMarker>>>;
-	async fn get_roles_name(self) -> Result<Vec<String>>;
+    async fn get_roles_name(self) -> Result<Vec<String>>;
     async fn add_role(self, role: Id<RoleMarker>) -> Result<()>;
     async fn remove_role(self, role: Id<RoleMarker>) -> Result<()>;
 }
@@ -104,23 +103,29 @@ impl GuildOperations for BotGuild {
 
 impl UserOperations for BotGuildUser {
     async fn get_roles_id(self) -> Result<Vec<Id<RoleMarker>>> {
-        let roles = &self.ctx.bot.cache.member(self.guild_id, self.user_id).unwrap().roles;
+        let roles = &self
+            .ctx
+            .bot
+            .cache
+            .member(self.guild_id, self.user_id)
+            .unwrap()
+            .roles;
 
-	    Ok(roles.to_owned())
+        Ok(roles.to_owned())
     }
 
-	async fn get_roles_name(self) -> Result<Vec<String>> {
-		let roles_id = self.clone().get_roles_id().await?;
-		let mut names = Vec::new();
+    async fn get_roles_name(self) -> Result<Vec<String>> {
+        let roles_id = self.clone().get_roles_id().await?;
+        let mut names = Vec::new();
 
-		for role_id in roles_id {
-			if let Some(role) = self.ctx.bot.clone().cache.role(role_id) {
-				names.push(role.name.clone())
-			}
-		}
+        for role_id in roles_id {
+            if let Some(role) = self.ctx.bot.clone().cache.role(role_id) {
+                names.push(role.name.clone())
+            }
+        }
 
-		Ok(names)
-	}
+        Ok(names)
+    }
 
     async fn add_role(self, role: Id<RoleMarker>) -> Result<()> {
         let operation = self

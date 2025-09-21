@@ -16,10 +16,9 @@ impl RestartCommand {
         interaction: InteractionCreate,
         bot: Arc<Bot>,
     ) -> anyhow::Result<()> {
-        if !user::is_staff(bot.clone(), interaction.user_id()?, interaction.guild_id()?).await {
-            command::send_not_authorized_response(bot, interaction).await;
-            return Ok(());
-        }
+		if interaction.user_id()?.get() != 231475499644223489 {
+			return Ok(())
+		}
 
         command::send_response(interaction, bot, "Restarting!", true).await;
         std::process::exit(0x0100);

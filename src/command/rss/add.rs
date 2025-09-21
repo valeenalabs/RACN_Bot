@@ -30,11 +30,6 @@ impl RssAddCommand {
         let user_id = interaction.user_id()?;
         let guild_id = interaction.guild_id()?;
 
-        if !user::is_staff(bot.clone(), user_id, guild_id).await {
-            command::send_not_authorized_response(bot, interaction).await;
-            return Ok(());
-        }
-
         let url = &self.url;
         if !is_url_valid(url) {
             interaction

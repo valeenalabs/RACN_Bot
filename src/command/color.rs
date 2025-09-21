@@ -1,28 +1,18 @@
 // File: src/interaction/color.rs
 
 use crate::{
-    Bot, GuildMember, GuildOperations, UserOperations, command,
-    util::interaction_ext::InteractionExt,
+    Bot, GuildMember, GuildOperations, UserOperations, util::interaction_ext::InteractionExt,
 };
 use anyhow::{Context as AnyhowContext, Result};
 use std::sync::Arc;
-use strum::{EnumIter, EnumProperty};
+use strum::EnumIter;
 use tracing::info;
-use twilight_interactions::command::{
-    CommandModel, CommandOption, CreateCommand, CreateOption, DescLocalizations, NameLocalizations,
-};
+use twilight_interactions::command::{CommandModel, CommandOption, CreateCommand, CreateOption};
 use twilight_model::{
     application::interaction::application_command::CommandData,
     gateway::payload::incoming::InteractionCreate,
-    id::{
-        Id,
-        marker::{GuildMarker, RoleMarker, UserMarker},
-    },
+    id::{Id, marker::RoleMarker},
 };
-use twilight_util::snowflake::Snowflake;
-// ============================================================================
-// Color Role Configuration
-// ============================================================================
 
 #[derive(CommandOption, CreateOption, Debug, EnumIter, PartialEq)]
 pub enum ColorRole {
@@ -81,21 +71,24 @@ impl ColorCommand {
 
         let user_id = interaction.user_id()?;
         let guild_id = interaction.guild_id()?;
-	    let bot_guild = bot.clone().guild(guild_id).user(user_id);
+        let bot_guild = bot.clone().guild(guild_id).user(user_id);
 
-	    let user_roles = bot_guild.clone().get_roles_id().await?;
+        let user_roles = bot_guild.clone().get_roles_id().await?;
 
-	    for role in user_roles {
-		    let cache_role = bot.cache.role(role).unwrap();
-		    let role_name = &cache_role.name;
+        for role in user_roles {
+            let cache_role = bot.cache.role(role).unwrap();
+            let role_name = &cache_role.name;
 
-		    if role_name.contains("color") {
-				bot_guild.clone().remove_role(role).await?;
-		    }
-	    }
+            if role_name.contains("color") {
+                bot_guild.clone().remove_role(role).await?;
+            }
+        }
 
-	    bot_guild.clone().add_role(Id::<RoleMarker>::new(command.color.value() as u64)).await?;
+        bot_guild
+            .clone()
+            .add_role(Id::<RoleMarker>::new(command.color.value() as u64))
+            .await?;
 
-	    Ok(())
+        Ok(())
     }
 }
