@@ -1,3 +1,4 @@
+use crate::helper::interaction::Response;
 use crate::{Bot, command, core::drama::PiracyDrama};
 use anyhow::Context;
 use std::sync::Arc;
@@ -10,14 +11,14 @@ use twilight_model::gateway::payload::incoming::InteractionCreate;
 pub struct Command;
 
 impl Command {
-    pub async fn handle(data: CommandData, interaction: InteractionCreate, ctx: Arc<Bot>) {
-        // Send the response
-        command::send_response(
-            interaction,
-            ctx,
-            PiracyDrama::generate_drama().as_str(),
-            false,
-        )
-        .await;
+    pub async fn handle(
+        data: CommandData,
+        interaction: InteractionCreate,
+        bot: Arc<Bot>,
+    ) -> anyhow::Result<()> {
+        let drama = PiracyDrama::generate_drama();
+
+        let response = interaction.response().content(drama).send(bot).await;
+        Ok(response)
     }
 }

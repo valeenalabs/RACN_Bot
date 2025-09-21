@@ -64,7 +64,7 @@ async fn main() -> Result<()> {
     let db_pool = Arc::new(PgPool::connect(&database_location).await?);
 
     // Load RSS configuration once at startup
-   let rss_config = RssConfig::load_rss_config();
+    let rss_config = RssConfig::load_rss_config();
 
     let cache = Arc::new(cache::CustomInMemoryCache::new());
 
@@ -78,7 +78,7 @@ async fn main() -> Result<()> {
     });
 
     // Start the RSS scheduler
-	rss_scheduler::start_rss_scheduler(bot.clone()).await;
+    rss_scheduler::start_rss_scheduler(bot.clone()).await;
 
     // Register Slash Commands
     command::register_commands(Arc::clone(&bot)).await?;

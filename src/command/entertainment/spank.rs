@@ -1,7 +1,6 @@
 use crate::helper::interaction::Response;
 use crate::{Bot, helper::interaction::InteractionExt};
 use anyhow::{Context, Result};
-use regex::Replacer;
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{
