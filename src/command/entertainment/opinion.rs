@@ -56,7 +56,8 @@ impl Handle for Command {
 	    let choice = fastrand::choice
 		    (OPINIONS.clone()).unwrap();
 
-	    let response= interaction.clone().response().content(choice).send(bot).await;
+	    let answer = format!("to the question {}, i'd say {choice}", data.subject);
+	    let response= interaction.clone().response().content(answer).send(bot).await;
 	    Ok(response)
     }
 }
