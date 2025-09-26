@@ -15,6 +15,7 @@ pub struct MinimalCachedMember {
     pub user_id: Id<UserMarker>,
     pub roles: Vec<Id<RoleMarker>>,
     pub avatar: Option<ImageHash>,
+    pub nick: Option<String>,
 }
 
 impl From<Member> for MinimalCachedMember {
@@ -23,6 +24,7 @@ impl From<Member> for MinimalCachedMember {
             user_id: member.user.id,
             roles: member.roles,
             avatar: member.avatar,
+            nick: member.nick,
         }
     }
 }
@@ -33,6 +35,7 @@ impl From<(Id<UserMarker>, PartialMember)> for MinimalCachedMember {
             user_id,
             roles: member.roles,
             avatar: member.avatar,
+            nick: member.nick,
         }
     }
 }
@@ -41,8 +44,9 @@ impl From<ComputedInteractionMember> for MinimalCachedMember {
     fn from(member: ComputedInteractionMember) -> Self {
         Self {
             user_id: member.user_id,
-            roles: member.interaction_member.roles,
+            roles: member.interaction_member.roles.clone(),
             avatar: member.avatar,
+            nick: member.nick.clone(),
         }
     }
 }

@@ -35,7 +35,7 @@ async fn bot_ready(bot: Arc<Bot>, ready: Box<Ready>) -> Result<()> {
     bot.http
         .create_message(Id::new(1421127118980645034))
         .content(
-            "<@231475499644223489> Bot is \
+            "Bot is \
 	up!",
         )
         .await;
@@ -149,7 +149,7 @@ pub async fn handle_interaction(bot: Arc<Bot>, interaction: InteractionCreate) -
         InteractionType::MessageComponent => {
             #[allow(clippy::collapsible_if)]
             if let Some(InteractionData::MessageComponent(data)) = interaction.data.clone() {
-                if data.custom_id.starts_with("game") {
+                if data.custom_id.starts_with("GAME") {
                     game::game_component_interacted(bot, interaction, *data).await;
                 }
             }

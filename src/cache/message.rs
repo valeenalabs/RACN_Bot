@@ -1,6 +1,6 @@
 use twilight_cache_inmemory::CacheableMessage;
 use twilight_model::application::interaction::InteractionMetadata;
-use twilight_model::channel::message::{Component, MessageFlags};
+use twilight_model::channel::message::{Component, Embed, MessageFlags};
 use twilight_model::channel::{Attachment, Channel};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::marker::{ChannelMarker, UserMarker};
@@ -25,6 +25,7 @@ pub struct MinimalCachedMessage {
     pub flags: Option<MessageFlags>,
     //pub interaction_metadata: InteractionMetadata,
     pub member: Option<PartialMember>,
+    pub embed: Option<Vec<Embed>>,
 }
 
 impl From<Message> for MinimalCachedMessage {
@@ -42,6 +43,7 @@ impl From<Message> for MinimalCachedMessage {
             edited_timestamp: Some(message.timestamp),
             flags: message.flags,
             member: message.member,
+            embed: Option::from(message.embeds),
         }
     }
 }

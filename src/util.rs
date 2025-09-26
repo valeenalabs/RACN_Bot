@@ -164,6 +164,54 @@ impl ResponseBuilder {
         self
     }
 
+    pub async fn update(self, bot: &Arc<Bot>) {
+        // Returns an error if there is no content or embed
+        if self.content.is_none() && self.embeds.is_none() {
+            return error!("No content or embed was provided!");
+        }
+
+        // We create an empty InteractionResponseDataBuilder
+        let mut data = InteractionResponseDataBuilder::new();
+
+        // If the message has text content, add it to the response
+        if self.content.is_some() {
+            data = data.content(self.content.unwrap())
+        }
+
+        // If the message has an embed, add it to the response
+        if self.embeds.is_some() {
+            data = data.embeds(self.embeds.unwrap())
+        }
+
+        if self.attachments.is_some() {
+            data = data.attachments(self.attachments.unwrap())
+        }
+
+        if self.components.is_some() {
+            data = data.components(self.components.unwrap())
+        }
+
+        if self.ephemeral {
+            data = data.flags(MessageFlags::EPHEMERAL)
+        }
+
+        // We create an InteractionResponse with the data we made previously
+        let response = InteractionResponse {
+            kind: InteractionResponseType::UpdateMessage,
+            data: Some(data.build()),
+        };
+
+        // Send the interaction response
+        if let Err(e) = bot
+            .http
+            .interaction(bot.app_id)
+            .create_response(self.interaction.id, &self.interaction.token, &response)
+            .await
+        {
+            error!("Unable to create the interaction response: {e}")
+        }
+    }
+
     /// Used to create and send the interaction response
     /// Content or embed is required
     pub async fn send(self, bot: &Arc<Bot>) {

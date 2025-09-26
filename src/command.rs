@@ -1,3 +1,4 @@
+use crate::command::entertainment::{choice, opinion};
 use crate::{
     Bot,
     command::entertainment::{drama, piracy, play, spank},
@@ -35,6 +36,8 @@ pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
         drama::Command::create_command().into(),
         piracy::Command::create_command().into(),
         play::Command::create_command().into(),
+        choice::Command::create_command().into(),
+        opinion::Command::create_command().into(),
         // RSS
         // Dev interaction
         restart::RestartCommand::create_command().into(),
@@ -58,6 +61,8 @@ pub async fn dispatcher(
         "drama" => drama::Command::handle(command, &interaction, &bot).await?,
         "piracy" => piracy::Command::handle(command, &interaction, &bot).await?,
         "play" => play::Command::handle(command, &interaction, &bot).await?,
+        "choice" => choice::Command::handle(command, &interaction, &bot).await?,
+	    "opinion" => choice::Command::handle(command, &interaction, &bot).await?,
         // Dev Commands
         "restart" => restart::RestartCommand::handle(command, &interaction, &bot).await?,
         "spank" => spank::Command::handle(command, &interaction, &bot).await?,
