@@ -1,6 +1,6 @@
 use crate::{
     Bot,
-    command::entertainment::{drama, piracy, play, spank, wordcloud},
+    command::entertainment::{drama, piracy, play, spank},
 };
 use anyhow::{Context, Result, bail};
 use std::sync::Arc;
@@ -18,7 +18,6 @@ use twilight_util::builder::InteractionResponseDataBuilder;
 mod color;
 mod entertainment;
 mod restart;
-mod rss;
 
 pub trait Handle {
     async fn handle(
@@ -35,10 +34,8 @@ pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
         // Entertainment interaction
         drama::Command::create_command().into(),
         piracy::Command::create_command().into(),
-        wordcloud::Command::create_command().into(),
         play::Command::create_command().into(),
         // RSS
-        rss::Command::create_command().into(),
         // Dev interaction
         restart::RestartCommand::create_command().into(),
         spank::Command::create_command().into(),
@@ -60,10 +57,7 @@ pub async fn dispatcher(
         // Entertainment Commands
         "drama" => drama::Command::handle(command, &interaction, &bot).await?,
         "piracy" => piracy::Command::handle(command, &interaction, &bot).await?,
-        "wordcloud" => wordcloud::Command::handle(command, &interaction, &bot).await?,
         "play" => play::Command::handle(command, &interaction, &bot).await?,
-        // Rss Commands
-        "_rss" => rss::Command::handle(command, &interaction, &bot).await?,
         // Dev Commands
         "restart" => restart::RestartCommand::handle(command, &interaction, &bot).await?,
         "spank" => spank::Command::handle(command, &interaction, &bot).await?,

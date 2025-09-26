@@ -32,7 +32,13 @@ pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
 #[allow(unused)]
 async fn bot_ready(bot: Arc<Bot>, ready: Box<Ready>) -> Result<()> {
     info!("Bot is started");
-    crate::rss::rss_scheduler::start_rss_scheduler(bot.clone()).await;
+    bot.http
+        .create_message(Id::new(1421127118980645034))
+        .content(
+            "<@231475499644223489> Bot is \
+	up!",
+        )
+        .await;
 
     Ok(())
 }
@@ -113,7 +119,7 @@ async fn bot_mentioned(bot: &Arc<Bot>, message: &MinimalCachedMessage) -> Result
         .content(&msg)
         .await?;
 
-	Ok(())
+    Ok(())
 }
 
 pub async fn handle_message_create(bot: Arc<Bot>, message: Box<MessageCreate>) -> Result<()> {
@@ -125,9 +131,9 @@ pub async fn handle_message_create(bot: Arc<Bot>, message: Box<MessageCreate>) -
     // Shadow the message variable with the data from the cache
     let message = bot.cache.message(message.id).unwrap();
     if message.content.starts_with("<@1390147658525573220>") {
-	    bot_mentioned(&bot, &message).await?
+        bot_mentioned(&bot, &message).await?
     } else if message.content.to_lowercase().contains("meow") {
-	    meow(&bot, &message).await?;
+        meow(&bot, &message).await?;
     };
 
     Ok(())
@@ -141,11 +147,10 @@ pub async fn handle_interaction(bot: Arc<Bot>, interaction: InteractionCreate) -
             }
         }
         InteractionType::MessageComponent => {
+            #[allow(clippy::collapsible_if)]
             if let Some(InteractionData::MessageComponent(data)) = interaction.data.clone() {
-                #[allow(clippy::single_match)]
-                match data.custom_id.as_str() {
-                    "play" => game::play_btn(interaction, &bot).await?,
-                    _ => {}
+                if data.custom_id.starts_with("game") {
+                    game::game_component_interacted(bot, interaction, *data).await;
                 }
             }
         }

@@ -1,6 +1,5 @@
 use anyhow::{Result, bail};
 use raccoonbot_lib::{Bot, command, event};
-use sqlx::PgPool;
 use tracing::{info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
@@ -37,7 +36,7 @@ async fn main() -> Result<()> {
         ),
     };
 
-    let database_location = match dotenvy::var("DATABASE_URL") {
+    let _database_location = match dotenvy::var("DATABASE_URL") {
         Ok(db) => db,
         Err(e) => bail!(
             "There was an error fetching the database URL from the env file. Is it \
@@ -49,10 +48,11 @@ async fn main() -> Result<()> {
     let http = HttpClient::new(discord_token.clone());
 
     // Connect to db
-    let db_pool = PgPool::connect(&database_location).await?;
+    // let db_pool = PgConnection::establish(&database_location).unwrap_or_else(|_| panic!("Error \
+    // connecting to {database_location}"));
 
     // Create Bot
-    let bot = Bot::new(http, db_pool).await?;
+    let bot = Bot::new(http).await?;
 
     // Register Slash Commands
     command::register_commands(bot.clone()).await?;
