@@ -1,8 +1,8 @@
 use crate::{
     Bot,
     rss::{RssFeed, RssManager},
-    util::interaction_ext::InteractionExt,
-    util::interaction_ext::Response,
+    util::InteractionExt,
+    util::Response,
 };
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
@@ -25,29 +25,31 @@ pub struct RssRemoveCommand {
 impl RssRemoveCommand {
     pub async fn handle(
         &self,
-        interaction: InteractionCreate,
-        bot: Arc<Bot>,
+        interaction: &InteractionCreate,
+        bot: &Arc<Bot>,
     ) -> anyhow::Result<()> {
         let guild_id = interaction.guild_id()?;
 
         // If no arguments were provided
         if self.name.is_none() && self.uuid.is_none() {
             let response = interaction
+                .clone()
                 .response()
-                .content(super::NO_ARGS_PROVIDED.to_string())
+                .content(super::NO_ARGS_PROVIDED)
                 .send(bot)
                 .await;
             return Ok(response);
         }
 
         // Will try to find the relevant feeds
-        let feeds = self.find_valid_feeds(&bot, guild_id.get()).await;
+        let feeds = self.find_valid_feeds(bot, guild_id.get()).await;
 
         // If no feeds were found, send an error esponse
         if feeds.is_empty() {
             let response = interaction
+                .clone()
                 .response()
-                .content(super::NO_FEED_FOUND.to_string())
+                .content(super::NO_FEED_FOUND)
                 .send(bot)
                 .await;
             Ok(response)
@@ -55,7 +57,12 @@ impl RssRemoveCommand {
         // If more than one feeds were found
         } else if feeds.len() > 1 {
             let embed = self.create_embed_response(feeds).await;
-            let response = interaction.response().embeds([embed]).send(bot).await;
+            let response = interaction
+                .clone()
+                .response()
+                .embeds([embed])
+                .send(bot)
+                .await;
             Ok(response)
 
         // If the operation was successful
@@ -64,8 +71,9 @@ impl RssRemoveCommand {
                 .remove_feed(feeds[0].id)
                 .await?;
             let response = interaction
+                .clone()
                 .response()
-                .content(String::from("The feed was successfully removed!"))
+                .content("The feed was successfully removed!")
                 .send(bot)
                 .await;
 
@@ -75,7 +83,7 @@ impl RssRemoveCommand {
 
     async fn find_valid_feeds(&self, bot: &Arc<Bot>, guild_id: u64) -> Vec<RssFeed> {
         let feed_list = RssManager::new(bot.db_pool.clone())
-            .list_feeds(guild_id)
+            .list_guild_feeds(guild_id)
             .await
             .unwrap();
 

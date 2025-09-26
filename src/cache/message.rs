@@ -1,4 +1,11 @@
 use twilight_cache_inmemory::CacheableMessage;
+use twilight_model::application::interaction::InteractionMetadata;
+use twilight_model::channel::message::{Component, MessageFlags};
+use twilight_model::channel::{Attachment, Channel};
+use twilight_model::guild::PartialMember;
+use twilight_model::id::marker::{ChannelMarker, UserMarker};
+use twilight_model::user::User;
+use twilight_model::util::Timestamp;
 use twilight_model::{
     channel::{Message, message::Reaction},
     id::{Id, marker::MessageMarker},
@@ -8,13 +15,33 @@ use twilight_model::{
 pub struct MinimalCachedMessage {
     pub id: Id<MessageMarker>,
     pub content: String,
+    pub attachments: Vec<Attachment>,
+    pub author: User,
+    pub author_id: Id<UserMarker>,
+    pub channel_id: Id<ChannelMarker>,
+    //pub channel: Channel,
+    pub components: Vec<Component>,
+    pub edited_timestamp: Option<Timestamp>,
+    pub flags: Option<MessageFlags>,
+    //pub interaction_metadata: InteractionMetadata,
+    pub member: Option<PartialMember>,
 }
 
 impl From<Message> for MinimalCachedMessage {
     fn from(message: Message) -> Self {
+        let author = message.author;
+        let author_id = author.id;
         Self {
             id: message.id,
             content: message.content,
+            attachments: message.attachments,
+            author,
+            author_id,
+            channel_id: message.channel_id,
+            components: message.components,
+            edited_timestamp: Some(message.timestamp),
+            flags: message.flags,
+            member: message.member,
         }
     }
 }

@@ -4,11 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [[bin]]
-name = "raccoonbot-bin"
+name = "raccoonbot"
 path = "src/main.rs"
 
 [lib]
-name = "raccoonbot"
+name = "raccoonbot_lib"
 path = "src/lib.rs"
 
 

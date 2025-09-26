@@ -1,4 +1,4 @@
-use crate::util::interaction_ext::Response;
+use crate::util::Response;
 use crate::{Bot, command, drama::PiracyDrama};
 use anyhow::Context;
 use std::sync::Arc;
@@ -13,12 +13,17 @@ pub struct Command;
 impl Command {
     pub async fn handle(
         data: CommandData,
-        interaction: InteractionCreate,
-        bot: Arc<Bot>,
+        interaction: &InteractionCreate,
+        bot: &Arc<Bot>,
     ) -> anyhow::Result<()> {
         let drama = PiracyDrama::generate_drama();
 
-        let response = interaction.response().content(drama).send(bot).await;
+        let response = interaction
+            .clone()
+            .response()
+            .content(drama)
+            .send(&bot)
+            .await;
         Ok(response)
     }
 }

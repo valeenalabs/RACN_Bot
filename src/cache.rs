@@ -20,7 +20,7 @@ pub mod voice_state;
 pub struct CustomCacheModels;
 
 impl CacheableModels for CustomCacheModels {
-    type Channel = channel::MinimalCachedChannel;
+    type Channel = channel::CachedChannel;
     type CurrentUser = current_user::MinimalCachedCurrentUser;
     type Emoji = emoji::MinimalCachedEmoji;
     type Guild = guild::MinimalCachedGuild;

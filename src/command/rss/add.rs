@@ -1,15 +1,18 @@
-use crate::util::interaction_ext::Response;
+use crate::command::Handle;
+use crate::util::Response;
 use crate::{
     Bot,
     rss::{NewRssFeed, RssManager},
-    util::interaction_ext::InteractionExt,
+    util::InteractionExt,
 };
 use anyhow::{Result, bail};
 use reqwest::Url;
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{
-    gateway::payload::incoming::InteractionCreate, id::Id, id::marker::ChannelMarker,
+    gateway::payload::incoming::InteractionCreate,
+    id::Id,
+    id::marker::ChannelMarker,
 };
 use validator::{Validate, ValidateUrl};
 
@@ -27,7 +30,7 @@ pub struct RssAddCommand {
 }
 
 impl RssAddCommand {
-    pub async fn handle(&self, interaction: InteractionCreate, bot: Arc<Bot>) -> Result<()> {
+    pub async fn handle(&self, interaction: &InteractionCreate, bot: &Arc<Bot>) -> Result<()> {
         let user_id = interaction.user_id()?;
         let guild_id = interaction.guild_id()?;
 
@@ -56,20 +59,22 @@ impl RssAddCommand {
             .await
         {
             Ok(_) => {
-                let response = interaction
+                let response = &interaction
+                    .clone()
                     .response()
                     .content(format!("The feed {} was added!", self.name))
                     .send(bot)
                     .await;
-                Ok(response)
+                Ok(*response)
             }
             Err(e) => {
-                interaction
+                &interaction
+                    .clone()
                     .response()
                     .content(format!("There was an error creating your feed: {e}"))
                     .send(bot)
                     .await;
-                bail!("There was an error while creating a rss feed: {e}")
+                bail!("There was an error while creating a _rss feed: {e}")
             }
         }
     }

@@ -1,4 +1,6 @@
-use crate::{Bot, command, user, util::interaction_ext::InteractionExt};
+use crate::command::Handle;
+use crate::util::Response;
+use crate::{Bot, command, user, util::InteractionExt};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{
@@ -10,17 +12,23 @@ use twilight_model::{
 #[command(name = "restart", desc = "Restart the bot")]
 pub struct RestartCommand;
 
-impl RestartCommand {
-    pub async fn handle(
-        command_data: CommandData,
-        interaction: InteractionCreate,
-        bot: Arc<Bot>,
+impl Handle for RestartCommand {
+    async fn handle(
+        _command_data: CommandData,
+        interaction: &InteractionCreate,
+        bot: &Arc<Bot>,
     ) -> anyhow::Result<()> {
         if interaction.user_id()?.get() != 231475499644223489 {
             return Ok(());
         }
 
-        command::send_response(interaction, bot, "Restarting!", true).await;
+        interaction
+            .clone()
+            .response()
+            .content("Restarting!")
+            .ephemeral()
+            .send(&bot)
+            .await;
         std::process::exit(0x0100);
     }
 }

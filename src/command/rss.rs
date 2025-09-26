@@ -1,6 +1,12 @@
+use crate::command::Handle;
 use crate::{
-    Bot, command, command::rss::add::RssAddCommand, command::rss::list::RssListCommand,
-    command::rss::remove::RssRemoveCommand, user, util::interaction_ext::InteractionExt,
+    Bot,
+    command,
+    command::rss::add::RssAddCommand,
+    command::rss::list::RssListCommand,
+    command::rss::remove::RssRemoveCommand,
+    user,
+    util::InteractionExt,
 };
 use anyhow::Context;
 use std::sync::Arc;
@@ -18,7 +24,7 @@ const NO_ARGS_PROVIDED: &str = "No arguments were provided!";
 const NO_FEED_FOUND: &str = "No feed was found!";
 
 #[derive(CreateCommand, CommandModel)]
-#[command(name = "rss", desc = "RSS interaction")]
+#[command(name = "_rss", desc = "RSS interaction")]
 pub enum Command {
     #[command(name = "add")]
     Add(RssAddCommand),
@@ -28,11 +34,11 @@ pub enum Command {
     List(RssListCommand),
 }
 
-impl Command {
-    pub async fn handle(
+impl Handle for Command {
+    async fn handle(
         command_data: CommandData,
-        interaction: InteractionCreate,
-        bot: Arc<Bot>,
+        interaction: &InteractionCreate,
+        bot: &Arc<Bot>,
     ) -> anyhow::Result<()> {
         let command = Self::from_interaction(command_data.clone().into()).context(
             "failed to parse command \

@@ -64,7 +64,7 @@ impl RssConfig {
     pub fn load_rss_config() -> RssConfig {
         const RSS_CONFIG_STR: &str = include_str!("../config/rss.toml");
 
-        match toml::from_str(RSS_CONFIG_STR) {
+        /* match toml::from_str(RSS_CONFIG_STR) {
             Ok(config) => {
                 info!("Loaded RSS configuration from config/rss.toml");
                 config
@@ -73,7 +73,8 @@ impl RssConfig {
                 warn!("Failed to load RSS config, using defaults: {}", e);
                 RssConfig::default()
             }
-        }
+        }*/
+        RssConfig::default()
     }
 }
 
@@ -170,7 +171,7 @@ pub struct RssUpdateResult {
 }
 
 /// RSS feed manager handles database operations and feed fetching
-#[derive(Clone)]
+#[derive(Debug, Clone)]
 pub struct RssManager {
     db_pool: PgPool,
 }
@@ -233,7 +234,8 @@ impl RssManager {
     }
 
     /// List all RSS feeds for a guild
-    pub async fn list_feeds(&self, guild_id: u64) -> Result<Vec<RssFeed>> {
+    pub async fn list_guild_feeds(&self, guild_id: impl Into<u64>) -> Result<Vec<RssFeed>> {
+        let guild_id = guild_id.into();
         let feeds = sqlx::query_as!(
             RssFeed,
             r#"
@@ -252,6 +254,35 @@ impl RssManager {
             ORDER BY created_at DESC
             "#,
             guild_id as i64
+        )
+        .fetch_all(&self.db_pool)
+        .await?;
+
+        Ok(feeds)
+    }
+
+    /// List all RSS feeds for a channel
+    pub async fn list_channel_feeds(&self, channel_id: impl Into<u64>) -> Result<Vec<RssFeed>> {
+        let channel_id = channel_id.into();
+
+        let feeds = sqlx::query_as!(
+            RssFeed,
+            r#"
+			SELECT
+			    id, url, name,
+			    channel_id,
+			    guild_id,
+			    thread_id,
+			    created_by,
+			    created_at as "created_at!",
+			    is_active as "is_active!",
+			    last_checked as "last_checked!",
+			    check_interval_minutes as "check_interval_minutes!"
+			FROM rss_feeds
+		    WHERE channel_id = $1
+			ORDER BY created_at DESC
+			"#,
+            channel_id as i64
         )
         .fetch_all(&self.db_pool)
         .await?;
@@ -289,28 +320,27 @@ impl RssManager {
     pub async fn update_feed(
         &self,
         feed_id: Uuid,
-        name: Option<String>,
-        channel_id: Option<u64>,
-        thread_id: Option<Option<u64>>,
-        check_interval_minutes: Option<i32>,
+        name: impl Into<Option<String>>,
+        channel_id: impl Into<Option<u64>>,
+        thread_id: impl Into<Option<Option<u64>>>,
+        check_interval_minutes: impl Into<Option<i32>>,
         is_active: Option<bool>,
     ) -> Result<Option<RssFeed>> {
         // Get the current feed first
         let Some(mut current_feed) = self.get_feed(feed_id).await? else {
             return Ok(None);
         };
-
         // Apply updates to current values
-        if let Some(n) = name {
+        if let Some(n) = name.into() {
             current_feed.name = n;
         }
-        if let Some(cid) = channel_id {
+        if let Some(cid) = channel_id.into() {
             current_feed.channel_id = cid as i64;
         }
-        if let Some(tid) = thread_id {
+        if let Some(tid) = thread_id.into() {
             current_feed.thread_id = tid.map(|id| id as i64);
         }
-        if let Some(interval) = check_interval_minutes {
+        if let Some(interval) = check_interval_minutes.into() {
             current_feed.check_interval_minutes = interval;
         }
         if let Some(active) = is_active {

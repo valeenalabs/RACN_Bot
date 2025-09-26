@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use raccoonbot::{Bot, command, event};
+use raccoonbot_lib::{Bot, command, event};
 use sqlx::PgPool;
 use tracing::{info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
@@ -53,9 +53,6 @@ async fn main() -> Result<()> {
 
     // Create Bot
     let bot = Bot::new(http, db_pool).await?;
-
-    // Start the RSS scheduler
-    bot.clone().start_rss_scheduler().await;
 
     // Register Slash Commands
     command::register_commands(bot.clone()).await?;

@@ -1,6 +1,6 @@
 use crate::{
     Bot,
-    command::entertainment::{drama, piracy, spank, wordcloud},
+    command::entertainment::{drama, piracy, play, spank, wordcloud},
 };
 use anyhow::{Context, Result, bail};
 use std::sync::Arc;
@@ -20,26 +20,31 @@ mod entertainment;
 mod restart;
 mod rss;
 
+pub trait Handle {
+    async fn handle(
+        command: CommandData,
+        interaction: &InteractionCreate,
+        bot: &Arc<Bot>,
+    ) -> Result<()>;
+}
 /// Registering the interaction with Discord
 pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
     let interaction_client = bot.http.interaction(bot.app_id);
-
     let commands = vec![
-        color::ColorCommand::create_command().into(),
+        //color::ColorCommand::create_command().into(),
         // Entertainment interaction
         drama::Command::create_command().into(),
         piracy::Command::create_command().into(),
         wordcloud::Command::create_command().into(),
+        play::Command::create_command().into(),
         // RSS
         rss::Command::create_command().into(),
         // Dev interaction
         restart::RestartCommand::create_command().into(),
         spank::Command::create_command().into(),
     ];
-
     // Register interaction globally
     interaction_client.set_global_commands(&commands).await?;
-
     info!("Registered {} slash interaction", commands.len());
     Ok(())
 }
@@ -51,20 +56,20 @@ pub async fn dispatcher(
     interaction: InteractionCreate,
 ) -> Result<()> {
     match command.name.as_str() {
-        "color" => color::ColorCommand::handle(command, interaction, bot).await?,
+        "color" => color::ColorCommand::handle(command, &interaction, &bot).await?,
         // Entertainment Commands
-        "drama" => drama::Command::handle(command, interaction, bot).await?,
-        "piracy" => piracy::Command::handle(command, interaction, bot).await?,
-        "wordcloud" => wordcloud::Command::handle(command, interaction, bot).await?,
+        "drama" => drama::Command::handle(command, &interaction, &bot).await?,
+        "piracy" => piracy::Command::handle(command, &interaction, &bot).await?,
+        "wordcloud" => wordcloud::Command::handle(command, &interaction, &bot).await?,
+        "play" => play::Command::handle(command, &interaction, &bot).await?,
         // Rss Commands
-        "rss" => rss::Command::handle(command, interaction, bot).await?,
+        "_rss" => rss::Command::handle(command, &interaction, &bot).await?,
         // Dev Commands
-        "restart" => restart::RestartCommand::handle(command, interaction, bot).await?,
-        "spank" => spank::Command::handle(command, interaction, bot).await?,
+        "restart" => restart::RestartCommand::handle(command, &interaction, &bot).await?,
+        "spank" => spank::Command::handle(command, &interaction, &bot).await?,
         // Guild Command
         _ => debug!("{} command not registered", command.name),
     }
-
     Ok(())
 }
 

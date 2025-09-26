@@ -1,4 +1,4 @@
-use crate::{Bot, drama, util::interaction_ext::Response};
+use crate::{Bot, drama, util::Response};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
@@ -11,12 +11,17 @@ pub struct Command;
 impl Command {
     pub async fn handle(
         _data: CommandData,
-        interaction: InteractionCreate,
-        bot: Arc<Bot>,
+        interaction: &InteractionCreate,
+        bot: &Arc<Bot>,
     ) -> anyhow::Result<()> {
         let drama = drama::DramaGenerator::generate_drama();
 
-        let response = interaction.response().content(drama).send(bot).await;
+        let response = interaction
+            .clone()
+            .response()
+            .content(drama)
+            .send(bot)
+            .await;
 
         Ok(response)
     }

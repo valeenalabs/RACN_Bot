@@ -12,11 +12,6 @@ pub struct MinimalCachedRole {
     pub position: i64,
     pub name: String,
     pub color: u32,
-    pub managed: bool,
-    pub mentionable: bool,
-    pub flags: RoleFlags,
-    pub tags: Option<RoleTags>,
-    pub unicode_emoji: Option<String>,
 }
 
 impl From<Role> for MinimalCachedRole {
@@ -27,11 +22,6 @@ impl From<Role> for MinimalCachedRole {
             position: role.position,
             name: role.name,
             color: role.color,
-            managed: role.managed,
-            mentionable: role.mentionable,
-            flags: role.flags,
-            tags: role.tags,
-            unicode_emoji: role.unicode_emoji,
         }
     }
 }

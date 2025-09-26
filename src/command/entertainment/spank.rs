@@ -1,11 +1,15 @@
-use crate::util::interaction_ext::Response;
-use crate::{Bot, util::interaction_ext::InteractionExt};
+use crate::{
+    Bot,
+    util::{InteractionExt, Response},
+};
 use anyhow::{Context, Result};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{
     application::interaction::application_command::CommandData,
-    gateway::payload::incoming::InteractionCreate, id::Id, id::marker::UserMarker,
+    gateway::payload::incoming::InteractionCreate,
+    id::Id,
+    id::marker::UserMarker,
 };
 
 #[derive(CreateCommand, CommandModel)]
@@ -18,8 +22,8 @@ pub struct Command {
 impl Command {
     pub async fn handle(
         data: CommandData,
-        interaction: InteractionCreate,
-        bot: Arc<Bot>,
+        interaction: &InteractionCreate,
+        bot: &Arc<Bot>,
     ) -> Result<()> {
         let command =
             Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
@@ -30,7 +34,12 @@ impl Command {
             Some(t) => spank_target_message(user_id, command.target.unwrap()),
         };
 
-        let response = interaction.response().content(message).send(bot).await;
+        let response = interaction
+            .clone()
+            .response()
+            .content(message)
+            .send(&bot)
+            .await;
         Ok(response)
     }
 }

@@ -1,6 +1,8 @@
+use crate::command::Handle;
 use crate::{
-    Bot, entertainment::generate_wordcloud, util::interaction_ext::InteractionExt,
-    util::interaction_ext::Response,
+    Bot,
+    entertainment::generate_wordcloud,
+    util::{InteractionExt, Response},
 };
 use anyhow::{Context, Result};
 use std::sync::Arc;
@@ -17,15 +19,15 @@ use twilight_model::{
 )]
 pub struct Command {
     /// Number of messages to include (default: 75, max: 200)
-    #[command(min_value = 10, max_value = 200)]
+    #[command(min_value = 75, max_value = 200)]
     messages: Option<i64>,
 }
 
-impl Command {
-    pub async fn handle(
+impl Handle for Command {
+    async fn handle(
         data: CommandData,
-        interaction: InteractionCreate,
-        bot: Arc<Bot>,
+        interaction: &InteractionCreate,
+        bot: &Arc<Bot>,
     ) -> Result<()> {
         let command =
             Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
@@ -35,9 +37,10 @@ impl Command {
         let wordcloud = generate_wordcloud(bot.clone(), channel, message_count).await?;
 
         let response = interaction
+            .clone()
             .response()
             .attachments([wordcloud])
-            .send(bot)
+            .send(&bot)
             .await;
         Ok(response)
     }

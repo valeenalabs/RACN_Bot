@@ -2,7 +2,8 @@
 
 while true
     echo "Starting Raccoonbot..."
-    cargo run
+    cargo build
+    cargo run --bin raccoonbot
 
     set exit_code $status
     if test $exit_code -eq 0

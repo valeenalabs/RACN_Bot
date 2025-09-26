@@ -12,7 +12,7 @@ use twilight_model::{
 };
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct MinimalCachedChannel {
+pub struct CachedChannel {
     /// ID of the application that created the channel
     pub application_id: Option<Id<ApplicationMarker>>,
     pub applied_tags: Option<Vec<Id<TagMarker>>>,
@@ -20,7 +20,7 @@ pub struct MinimalCachedChannel {
     /// Bitrate (in bits) setting of audio channels
     pub bitrate: Option<u32>,
     /// For text channels, this is the ID of the last message sent in the channel.
-    // For forum channels, this is the ID of the last created thread in the forum.
+    /// For forum channels, this is the ID of the last created thread in the forum.
     pub last_message_id: Option<Id<GenericMarker>>,
     /// Member that created the channel
     pub member: Option<ThreadMember>,
@@ -30,7 +30,7 @@ pub struct MinimalCachedChannel {
     pub parent_id: Option<Id<ChannelMarker>>,
 }
 
-impl From<Channel> for MinimalCachedChannel {
+impl From<Channel> for CachedChannel {
     fn from(channel: Channel) -> Self {
         Self {
             application_id: channel.application_id,
@@ -47,16 +47,14 @@ impl From<Channel> for MinimalCachedChannel {
     }
 }
 
-impl PartialEq<Channel> for MinimalCachedChannel {
+impl PartialEq<Channel> for CachedChannel {
     fn eq(&self, other: &Channel) -> bool {
-        self.id == other.id
-            && self.guild_id == other.guild_id
-            && self.kind == other.kind
-            && self.parent_id == other.parent_id
+        self.id == other.id && self.guild_id == other.guild_id && self.kind == other.kind
+        //  && self.parent_id == other.parent_id
     }
 }
 
-impl CacheableChannel for MinimalCachedChannel {
+impl CacheableChannel for CachedChannel {
     fn guild_id(&self) -> Option<Id<GuildMarker>> {
         self.guild_id
     }
