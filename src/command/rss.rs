@@ -24,7 +24,7 @@ const NO_ARGS_PROVIDED: &str = "No arguments were provided!";
 const NO_FEED_FOUND: &str = "No feed was found!";
 
 #[derive(CreateCommand, CommandModel)]
-#[command(name = "_rss", desc = "RSS interaction")]
+#[command(name = "rss", desc = "RSS interaction")]
 pub enum Command {
     #[command(name = "add")]
     Add(RssAddCommand),
