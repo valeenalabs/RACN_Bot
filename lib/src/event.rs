@@ -1,9 +1,8 @@
 use crate::cache::message::MinimalCachedMessage;
-use crate::{Bot, bookmark, command, game};
+use crate::{Bot, bookmark, command};
 use anyhow::Result;
 use std::sync::Arc;
-use tracing::{error, info};
-use twilight_cache_inmemory::CacheableMessage;
+use tracing::{info};
 use twilight_model::id::Id;
 use twilight_model::{
     application::interaction::{InteractionData, InteractionType},

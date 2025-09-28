@@ -31,14 +31,14 @@ impl Command {
         let user_id = interaction.user_id().await?;
         let message = match command.target {
             None => spank_themselves_message(user_id),
-            Some(t) => spank_target_message(user_id, command.target.unwrap()),
+            Some(_t) => spank_target_message(user_id, command.target.unwrap()),
         };
 
         let response = interaction
             .clone()
             .response()
             .content(message)
-            .send(&bot)
+            .send(bot)
             .await;
         Ok(response)
     }

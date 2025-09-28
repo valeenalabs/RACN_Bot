@@ -1,7 +1,6 @@
 use twilight_cache_inmemory::CacheableMessage;
-use twilight_model::application::interaction::InteractionMetadata;
 use twilight_model::channel::message::{Component, Embed, MessageFlags};
-use twilight_model::channel::{Attachment, Channel};
+use twilight_model::channel::{Attachment};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::marker::{ChannelMarker, UserMarker};
 use twilight_model::user::User;

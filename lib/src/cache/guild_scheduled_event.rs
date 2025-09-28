@@ -9,6 +9,7 @@ use twilight_model::{
     },
 };
 
+#[allow(unused)]
 pub struct MinimalGuildScheduledEvent {
     guild_id: Id<GuildMarker>,
     id: Id<ScheduledEventMarker>,
@@ -32,7 +33,7 @@ impl PartialEq<GuildScheduledEvent> for MinimalGuildScheduledEvent {
 }
 
 impl PartialEq<Self> for MinimalGuildScheduledEvent {
-    fn eq(&self, other: &Self) -> bool {
+    fn eq(&self, _other: &Self) -> bool {
         todo!()
     }
 }
@@ -44,11 +45,12 @@ impl Clone for MinimalGuildScheduledEvent {
 }
 
 impl Debug for MinimalGuildScheduledEvent {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, _f: &mut Formatter<'_>) -> std::fmt::Result {
         todo!()
     }
 }
 
+#[allow(unused)]
 impl CacheableGuildScheduledEvent for MinimalGuildScheduledEvent {
     fn add_user(
         &mut self,

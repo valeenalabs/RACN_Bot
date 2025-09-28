@@ -87,10 +87,3 @@ async fn main() -> Result<()> {
 
     Ok(())
 }
-
-#[hot_lib_reloader::hot_module(dylib = "raccoonbot")]
-mod raccoonbot_hot_lib {
-    hot_functions_from_file!("lib/src/game.rs");
-
-    pub use raccoonbot::game::{Enemy, Game, Player};
-}

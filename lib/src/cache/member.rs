@@ -7,7 +7,7 @@ use twilight_model::{
         Id,
         marker::{RoleMarker, UserMarker},
     },
-    util::{ImageHash, Timestamp},
+    util::ImageHash,
 };
 
 #[derive(Clone, Debug, PartialEq)]

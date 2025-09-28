@@ -1,14 +1,13 @@
 use crate::cache::CustomInMemoryCache;
-use anyhow::{Context, Error, Result, anyhow, bail};
+use anyhow::Result;
 use confique::Config;
 use std::sync::Arc;
-use strum::{AsRefStr, EnumProperty};
+use strum::AsRefStr;
 #[allow(unused_imports)]
 use tracing::{error, info};
 use twilight_http::Client;
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ApplicationMarker, GuildMarker, RoleMarker, UserMarker};
-use twilight_model::user;
+use twilight_model::id::marker::ApplicationMarker;
 use twilight_standby::Standby;
 
 pub mod bookmark;
@@ -25,9 +24,6 @@ type EntMsg = EntertainmentMessage;
 struct EntertainmentMessage {
     opinion: Vec<String>,
     spank: Vec<String>,
-    new_drama: Vec<String>,
-    office_drama: Vec<String>,
-    piracy_drama: Vec<String>,
 }
 
 pub type EntMsgTy = EntertainmentMessageType;
@@ -37,9 +33,6 @@ pub enum EntertainmentMessageType {
     #[strum(serialize = "entertainment.toml")]
     Opinion,
     Spank,
-    PiracyDrama,
-    OfficeDrama,
-    NewDrama,
 }
 
 #[derive(Clone)]
@@ -75,9 +68,6 @@ impl Bot {
         let messages = &mut match ty {
             EntMsgTy::Opinion => EntMsg::from_file("entertainment.toml").unwrap().opinion,
             EntMsgTy::Spank => EntMsg::from_file("entertainment.toml").unwrap().spank,
-            EntMsgTy::NewDrama => EntMsg::from_file("new_drama.toml").unwrap().new_drama,
-            EntMsgTy::OfficeDrama => EntMsg::from_file("office_drama.toml").unwrap().office_drama,
-            EntMsgTy::PiracyDrama => EntMsg::from_file("piracy_drama.toml").unwrap().piracy_drama,
         };
 
         fastrand::shuffle(messages);

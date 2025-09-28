@@ -1,5 +1,3 @@
-use crate::cache::message::MinimalCachedMessage;
-use crate::util::InteractionExt;
 use crate::{Bot, util::Response};
 use anyhow::Result;
 use std::sync::Arc;
@@ -7,11 +5,10 @@ use std::time::Duration;
 use strum::{Display, EnumIter, IntoEnumIterator};
 use tracing::info;
 use twilight_model::{
-    channel::message::component::{ActionRow, Button, ButtonStyle, ComponentType},
-    channel::message::{Component, Embed},
-    gateway::payload::incoming::{InteractionCreate, MessageCreate},
+    channel::message::{Embed},
+    gateway::payload::incoming::{InteractionCreate},
     id::Id,
-    id::marker::{ChannelMarker, GuildMarker, MessageMarker, UserMarker},
+    id::marker::{UserMarker},
 };
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 
@@ -34,7 +31,6 @@ impl Game {
         interaction: &InteractionCreate,
         user: Id<UserMarker>,
     ) -> Result<Self> {
-        info!("new");
 
         let enemy = Enemy::new();
         let player = Player::new(user);
@@ -42,7 +38,6 @@ impl Game {
         let next_turn = fastrand::choice(Character::iter()).unwrap();
         let bot = bot.to_owned();
 
-        info!("new 2");
         Ok(Self {
             bot,
             interaction,
@@ -55,7 +50,6 @@ impl Game {
 
     #[unsafe(no_mangle)]
     pub async fn play(&mut self) {
-        info!("play");
         self.send_start_embed().await;
         loop {
             // Wait 2 seconds
@@ -77,7 +71,6 @@ impl Game {
 
     #[unsafe(no_mangle)]
     async fn send_start_embed(&mut self) {
-        info!("start embed");
         let description = format!(
             "The game is starting! {} [{} HP] VS {} [{} HP]",
             self.player.name, self.player.health, self.enemy.name, self.enemy.health
@@ -102,10 +95,8 @@ impl Game {
     #[unsafe(no_mangle)]
     fn is_character_dead(&self) -> Option<Character> {
         if self.enemy.health <= 0 {
-            info!("Enemy Dead");
             Some(Character::Enemy)
         } else if self.player.health <= 0 {
-            info!("Player Dead");
             Some(Character::Player)
         } else {
             None
@@ -122,7 +113,8 @@ impl Game {
         };
 
         let message = format!("{desc}\nGame over! Winner: {winner_name}");
-        let embed = EmbedBuilder::new().description(message).build();
+        let embed = EmbedBuilder::new().description(message).field(self.embed.fields[0].clone()).field
+        (self.embed.fields[1].clone()).build();
         let _ = self
             .interaction
             .clone()
@@ -141,7 +133,6 @@ impl Game {
 
     async fn enemy_turn(&mut self) {
         let damage = self.enemy.attack();
-        info!("Enemy turn: {damage} dmg");
         self.player.health -= damage;
         self.next_turn = Character::Player;
         self.attack_message(Character::Enemy, damage).await;
@@ -199,10 +190,8 @@ trait Combat {
 }
 
 pub struct Player {
-    user: Id<UserMarker>,
     name: String,
     health: Health,
-    damage_history: Vec<Damage>,
 }
 
 impl Combat for Player {
@@ -215,10 +204,8 @@ impl Player {
     fn new(user: Id<UserMarker>) -> Self {
         let name = format!("<@{}>", user.get());
         Self {
-            user,
             name,
             health: fastrand::i32(20..=30),
-            damage_history: Vec::new(),
         }
     }
 }
@@ -227,7 +214,6 @@ impl Player {
 pub struct Enemy {
     name: String,
     health: Health,
-    damage_history: Vec<Damage>,
 }
 
 impl Combat for Enemy {
@@ -243,7 +229,6 @@ impl Enemy {
                 .unwrap()
                 .to_string(),
             health: fastrand::i32(20..=30),
-            damage_history: Vec::new(),
         }
     }
 }

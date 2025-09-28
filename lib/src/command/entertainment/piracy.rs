@@ -1,6 +1,5 @@
 use crate::util::Response;
-use crate::{Bot, command, drama::PiracyDrama};
-use anyhow::Context;
+use crate::{Bot, drama::PiracyDrama};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
@@ -12,7 +11,7 @@ pub struct Command;
 
 impl Command {
     pub async fn handle(
-        data: CommandData,
+        _data: CommandData,
         interaction: &InteractionCreate,
         bot: &Arc<Bot>,
     ) -> anyhow::Result<()> {

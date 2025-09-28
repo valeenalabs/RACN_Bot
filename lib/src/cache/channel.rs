@@ -4,7 +4,7 @@ use twilight_model::channel::forum::ForumTag;
 use twilight_model::channel::thread::ThreadMember;
 use twilight_model::id::marker::{ApplicationMarker, GenericMarker, TagMarker};
 use twilight_model::{
-    channel::{Channel, ChannelType, permission_overwrite::PermissionOverwrite},
+    channel::{Channel, ChannelType},
     id::{
         Id,
         marker::{ChannelMarker, GuildMarker},
