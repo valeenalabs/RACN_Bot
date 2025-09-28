@@ -25,7 +25,6 @@ pub struct Game {
 }
 
 impl Game {
-    #[unsafe(no_mangle)]
     pub fn new(
         bot: &Arc<Bot>,
         interaction: &InteractionCreate,
@@ -48,7 +47,7 @@ impl Game {
         })
     }
 
-    #[unsafe(no_mangle)]
+	/// Manages the game
     pub async fn play(&mut self) {
         self.send_start_embed().await;
         loop {
@@ -69,7 +68,7 @@ impl Game {
         }
     }
 
-    #[unsafe(no_mangle)]
+	/// Called at the start of the game to update the interaction message with the embed
     async fn send_start_embed(&mut self) {
         let description = format!(
             "The game is starting! {} [{} HP] VS {} [{} HP]",
@@ -92,7 +91,8 @@ impl Game {
             .await;
     }
 
-    #[unsafe(no_mangle)]
+	/// Checks if either the player or the enemy has their health at or below 0
+	/// If so, returns who
     fn is_character_dead(&self) -> Option<Character> {
         if self.enemy.health <= 0 {
             Some(Character::Enemy)
@@ -103,13 +103,14 @@ impl Game {
         }
     }
 
-    #[unsafe(no_mangle)]
-    async fn game_over(&self, winner: Character) {
+	/// When someone wins
+    async fn game_over(&self, dead: Character) {
         let desc = self.embed.description.as_deref().unwrap();
 
-        let winner_name = match winner {
-            Character::Player => self.player.name.to_owned(),
-            Character::Enemy => self.enemy.name.to_owned(),
+		// Checks who is dead and sets the opponent as winner
+        let winner_name = match dead {
+            Character::Enemy => self.player.name.to_owned(),
+            Character::Player => self.enemy.name.to_owned(),
         };
 
         let message = format!("{desc}\nGame over! Winner: {winner_name}");
@@ -124,6 +125,7 @@ impl Game {
             .await;
     }
 
+	/// Manages the turn of the player
     async fn player_turn(&mut self) {
         let damage = self.enemy.attack();
         self.enemy.health -= damage;
@@ -131,6 +133,7 @@ impl Game {
         self.attack_message(Character::Player, damage).await;
     }
 
+	/// Manages the turn of the enemy
     async fn enemy_turn(&mut self) {
         let damage = self.enemy.attack();
         self.player.health -= damage;
