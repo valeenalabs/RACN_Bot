@@ -97,8 +97,8 @@ impl Handle for ColorCommand {
         for role in user_roles {
             let c_role = &bot.cache.role(*role).unwrap().name;
             if c_role.to_lowercase().contains("color") {
-                &bot.http
-                    .remove_guild_member_role(*guild_id, *user_id, *role);
+                bot.http
+                   .remove_guild_member_role(*guild_id, *user_id, *role).await?;
             }
         }
 

@@ -16,8 +16,8 @@ pub mod cache;
 pub mod command;
 pub mod drama;
 pub mod event;
-pub mod util;
 pub mod game;
+pub mod util;
 
 type EntMsg = EntertainmentMessage;
 
@@ -66,10 +66,10 @@ impl Bot {
 
         Ok(bot)
     }
-	
-	pub fn send_message(&self) {
-		todo!()
-	}
+
+    pub fn send_message(&self) {
+        todo!()
+    }
 
     pub fn entertainment_message(&self, ty: EntMsgTy) -> String {
         let messages = &mut match ty {

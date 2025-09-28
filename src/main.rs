@@ -1,8 +1,8 @@
-use tracing_subscriber::prelude::__tracing_subscriber_SubscriberExt;
 use anyhow::{Result, bail};
 use raccoonbot::{Bot, command, event};
 use tracing::{info, warn};
-use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::prelude::__tracing_subscriber_SubscriberExt;
+use tracing_subscriber::{EnvFilter, util::SubscriberInitExt};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client;
 use twilight_model::gateway::{Intents, ShardId};
@@ -92,9 +92,5 @@ async fn main() -> Result<()> {
 mod raccoonbot_hot_lib {
     hot_functions_from_file!("lib/src/game.rs");
 
-	pub use raccoonbot::game::{
-		Player,
-		Enemy,
-		Game,
-	};
+    pub use raccoonbot::game::{Enemy, Game, Player};
 }

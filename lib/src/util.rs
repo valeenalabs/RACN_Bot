@@ -40,6 +40,7 @@ use twilight_model::{
 };
 use twilight_util::builder::InteractionResponseDataBuilder;
 
+#[allow(async_fn_in_trait)]
 /// Helper trait to easily extract information from Interaction
 pub trait InteractionExt {
     async fn user(&self) -> Result<User>;
@@ -169,15 +170,12 @@ impl ResponseBuilder {
             return error!("No content or embed was provided!");
         }
 
-	    let interaction = bot.http.interaction(bot.app_id);
-	    let mut response = interaction.update_response(&self
-		    .interaction
-		    .token);
-
+        let interaction = bot.http.interaction(bot.app_id);
+        let mut response = interaction.update_response(&self.interaction.token);
 
         // If the message has text content, add it to the response
         if let Some(content) = self.content.as_deref() {
-	        response = response.content(Option::from(content))
+            response = response.content(Option::from(content))
         }
 
         // If the message has an embed, add it to the response
@@ -194,8 +192,7 @@ impl ResponseBuilder {
         }
 
         // Send the interaction response
-        if let Err(e) = response.await
-        {
+        if let Err(e) = response.await {
             error!("Unable to create the interaction response: {e}")
         }
     }

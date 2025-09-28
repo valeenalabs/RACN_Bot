@@ -1,11 +1,11 @@
 use crate::command::Handle;
 use crate::util::Response;
-use crate::{Bot, command, user, util::InteractionExt};
+use crate::{util::InteractionExt, Bot};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{
-    application::interaction::application_command::CommandData,
-    gateway::payload::incoming::InteractionCreate,
+	application::interaction::application_command::CommandData,
+	gateway::payload::incoming::InteractionCreate,
 };
 
 #[derive(CreateCommand, CommandModel)]
@@ -27,7 +27,7 @@ impl Handle for RestartCommand {
             .response()
             .content("Restarting!")
             .ephemeral()
-            .send(&bot)
+            .send(bot)
             .await;
         std::process::exit(0x0100);
     }
