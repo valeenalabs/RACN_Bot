@@ -1,0 +1,15 @@
+[package]
+name = "raccoongame"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["rlib", "dylib"]
+
+[dependencies]
+raccoonbot = { path = "../raccoonbot" }
+anyhow = { version = "1.0.100"}
+strum = "0.27.2"
+twilight-model = "0.16.0"
+twilight-util = { version = "0.16.0", features = ["builder"] }
+tracing = "0.1.41"

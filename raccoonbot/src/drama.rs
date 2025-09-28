@@ -1,8 +1,6 @@
 use confique::Config;
-use rand::seq::SliceRandom;
 use regex::Regex;
 use std::sync::LazyLock;
-
 static BORING_DRAMA: LazyLock<DramaGenerator> =
     LazyLock::new(|| DramaGenerator::from_file("config/drama/boring_drama.toml").unwrap());
 
@@ -79,15 +77,13 @@ define_placeholders!(
 
 impl DramaGenerator {
     pub fn generate_drama() -> String {
-        let mut rng = rand::thread_rng();
-        let template = &BORING_DRAMA.phrases.choose(&mut rng);
+        let template = fastrand::choice(&BORING_DRAMA.phrases);
         Self::replace_placeholders(template.unwrap())
     }
 
     // CHANGED: Use regex to replace each placeholder occurrence individually with different random values
     fn replace_placeholders(template: &str) -> String {
         let mut result = template.to_string();
-        let mut rng = rand::thread_rng(); // CHANGED: Single RNG instance for better performance
 
         for category in PlaceholderCategory::ALL {
             let placeholder_pattern = format!(r"\{{{}\}}", regex::escape(category.as_str()));
@@ -96,7 +92,7 @@ impl DramaGenerator {
             // CHANGED: Replace each match individually with a new random value
             result = re
                 .replace_all(&result, |_: &regex::Captures| {
-                    Self::get_random_placeholder(category, &mut rng)
+                    Self::get_random_placeholder(category)
                         .unwrap_or(&format!("{{{}}}", category.as_str()))
                         .clone()
                 })
@@ -109,10 +105,9 @@ impl DramaGenerator {
     // CHANGED: Accept mutable RNG reference to avoid creating new RNG instances
     fn get_random_placeholder(
         category: &PlaceholderCategory,
-        rng: &mut impl rand::Rng,
     ) -> Option<&'static String> {
         let items = BORING_DRAMA.get_category_items(category); // CHANGED: Removed unnecessary & reference
-        items.choose(rng)
+        fastrand::choice(items)
     }
 }
 

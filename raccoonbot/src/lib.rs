@@ -1,9 +1,6 @@
 use crate::cache::CustomInMemoryCache;
 use anyhow::{Result, bail};
-use derive_more::{Deref, DerefMut};
-use derive_new::new;
 use std::sync::Arc;
-use std::thread;
 #[allow(unused_imports)]
 use tracing::{error, info};
 use twilight_http::Client;
@@ -17,7 +14,6 @@ pub mod cache;
 pub mod command;
 pub mod drama;
 pub mod event;
-pub mod game;
 pub mod util;
 
 #[derive(Clone)]

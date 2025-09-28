@@ -1,40 +1,23 @@
+[workspace]
+resolver = "3"
+members = ["raccoonbot", "raccoongame"]
+
 [package]
-name = "raccoon-bot"
+name = "raccoonbot_bin"
 version = "0.1.0"
 edition = "2024"
 
-[[bin]]
-name = "raccoonbot"
-path = "src/main.rs"
-
-[lib]
-name = "raccoonbot_lib"
-path = "src/lib.rs"
-
 
 [dependencies]
-anyhow = "1.0.99"
-chrono = "0.4.41"
-serde = { version = "1.0.219", features = ["derive"] }
-tokio = { version = "1.47.1", features = [ "full"]}
+hot-lib-reloader = { version = "0.8.2", features = ["default"]}
+hot-lib-reloader-macro = "0.8.2"
+raccoonbot = { path = "raccoonbot" }
+raccoongame = { path = "raccoongame" }
+anyhow = { version = "1.0.100"}
+tokio = { version = "1.47.1", features = ["macros", "rt-multi-thread"]}
+dotenvy = { version = "0.15.7"}
+tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
+twilight-model = "0.16.0"
 tracing = "0.1.41"
-tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }
-twilight-cache-inmemory = "0.16.0"
 twilight-gateway = "0.16.0"
 twilight-http = "0.16.0"
-twilight-model = "0.16.0"
-twilight-util = { version = "0.16.0", features = ["full"] }
-dotenvy = "0.15.7"
-regex = "1.11.1"
-twilight-interactions = { version = "0.16.2", features = ["derive"] }
-confique = { version = "0.3.1", features = ["toml"]}
-rand = "0.8.5"
-fastrand = "2.3.0"
-lazy_static = "1.5.0"
-derive_more = { version = "2.0.1", features = ["full"] }
-derive_builder = "0.20.2"
-twilight-standby = "0.16.0"
-derive-new = "0.7.0"
-validator = { version = "0.20.0", features = ["derive"] }
-strum = { version = "0.27.2", features = ["derive"] }
-strum_macros = "0.27.2"

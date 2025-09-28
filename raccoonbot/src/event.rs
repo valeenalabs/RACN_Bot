@@ -1,7 +1,6 @@
 use crate::cache::message::MinimalCachedMessage;
-use crate::{Bot, bookmark, command, game};
+use crate::{Bot, bookmark, command};
 use anyhow::Result;
-use rand::random;
 use std::sync::Arc;
 use tracing::{error, info};
 use twilight_cache_inmemory::CacheableMessage;
@@ -150,7 +149,8 @@ pub async fn handle_interaction(bot: Arc<Bot>, interaction: InteractionCreate) -
             #[allow(clippy::collapsible_if)]
             if let Some(InteractionData::MessageComponent(data)) = interaction.data.clone() {
                 if data.custom_id.starts_with("GAME") {
-                    game::game_component_interacted(bot, interaction, *data).await;
+                    //game::game_component_interacted(bot, interaction, *data).await;
+	                todo!()
                 }
             }
         }

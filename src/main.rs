@@ -1,9 +1,9 @@
 use anyhow::{Result, bail};
-use raccoonbot_lib::{Bot, command, event};
+use raccoonbot::{Bot, command, event};
 use tracing::{info, warn};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
-use twilight_http::Client as HttpClient;
+use twilight_http::Client;
 use twilight_model::gateway::{Intents, ShardId};
 
 fn init_logging() {
@@ -45,7 +45,7 @@ async fn main() -> Result<()> {
     };
 
     // Init Twilight HTTP client
-    let http = HttpClient::new(discord_token.clone());
+    let http = Client::new(discord_token.clone());
 
     // Connect to db
     // let db_pool = PgConnection::establish(&database_location).unwrap_or_else(|_| panic!("Error \
@@ -85,4 +85,15 @@ async fn main() -> Result<()> {
     }
 
     Ok(())
+}
+
+
+#[hot_lib_reloader::hot_module(dylib = "raccoonbot")]
+mod raccoonbot_hot_lib {
+	hot_functions_from_file!("raccoonbot/src/lib.rs");
+}
+
+#[hot_lib_reloader::hot_module(dylib = "raccoongame")]
+mod raccoongame_hot_lib {
+	hot_functions_from_file!("raccoongame/src/lib.rs");
 }

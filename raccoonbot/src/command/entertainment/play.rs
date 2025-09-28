@@ -1,6 +1,6 @@
 use crate::command::Handle;
 use crate::util::{InteractionExt, Response};
-use crate::{Bot, game};
+use crate::{Bot };
 use anyhow::Result;
 use std::sync::Arc;
 use tracing::{error, info};
@@ -21,7 +21,7 @@ impl Handle for Command {
         interaction: &InteractionCreate,
         bot: &Arc<Bot>,
     ) -> Result<()> {
-        let game = game::play_command_components();
+      //  let game = game::play_command_components();
 
         if interaction.channel_id()? != Id::<ChannelMarker>::new(1410302099635306709) {
             return Ok(());
@@ -35,7 +35,7 @@ impl Handle for Command {
             .clone()
             .response()
             .embeds([embed])
-            .components([game])
+         //   .components([game])
             .send(bot)
             .await;
 
