@@ -42,6 +42,15 @@ static OPINIONS: LazyLock<Vec<&str>> = LazyLock::new(||vec![
 	"sure!",
 	"i really like that!",
 	"YYOOOOOOOOOO",
+    "you should ask <@207189635598647298>",
+    "i'm eating it right now",
+	"i'm hungry",
+	"but val wont be happy",
+    "https://tenor.com/view/hatsune-miku-wave-hello-gif-5416062270938652856",
+    "https://tenor.com/view/val-valeena-valeenaland-quebec-gif-10067014815223178344",
+    "https://tenor.com/view/i-tried-so-hard-and-got-so-far-but-in-the-end-it-doesn%27t-even\
+    -matter-i-had-to-fall-to-lose-it-all-bnuuy-gif-15256938054222636262",
+    "https://media.discordapp.net/attachments/1035644670287564812/1365485476449878066/bugyy.gif",
 ]);
 
 impl Handle for Command {
@@ -56,7 +65,7 @@ impl Handle for Command {
 	    let choice = fastrand::choice
 		    (OPINIONS.clone()).unwrap();
 
-	    let answer = format!("to the question {}, i'd say {choice}", data.subject);
+	    let answer = format!("to the question \"{}\", i'd say {choice}", data.subject);
 	    let response= interaction.clone().response().content(answer).send(bot).await;
 	    Ok(response)
     }
