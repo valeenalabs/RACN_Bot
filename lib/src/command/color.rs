@@ -87,8 +87,8 @@ impl Handle for ColorCommand {
         let command =
             Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
 
-        let user_id = &interaction.user_id()?;
-        let guild_id = &interaction.guild_id()?;
+        let user_id = &interaction.user_id().await?;
+        let guild_id = &interaction.guild_id().await?;
 
         // Fetch the guild member roles from the cache
         let user_roles = &bot.cache.member(*guild_id, *user_id).unwrap().roles;

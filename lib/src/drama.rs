@@ -103,9 +103,7 @@ impl DramaGenerator {
     }
 
     // CHANGED: Accept mutable RNG reference to avoid creating new RNG instances
-    fn get_random_placeholder(
-        category: &PlaceholderCategory,
-    ) -> Option<&'static String> {
+    fn get_random_placeholder(category: &PlaceholderCategory) -> Option<&'static String> {
         let items = BORING_DRAMA.get_category_items(category); // CHANGED: Removed unnecessary & reference
         fastrand::choice(items)
     }

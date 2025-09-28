@@ -29,6 +29,16 @@ impl From<Member> for MinimalCachedMember {
     }
 }
 
+impl From<PartialMember> for MinimalCachedMember {
+	fn from(member: PartialMember) -> Self {
+		Self {
+			user_id: member.user.unwrap().id,
+			roles: member.roles,
+			avatar: member.avatar,
+			nick: member.nick, }
+	}
+}
+
 impl From<(Id<UserMarker>, PartialMember)> for MinimalCachedMember {
     fn from((user_id, member): (Id<UserMarker>, PartialMember)) -> Self {
         Self {

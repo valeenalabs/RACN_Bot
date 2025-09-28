@@ -1,23 +1,24 @@
 [workspace]
 resolver = "3"
-members = ["raccoonbot", "raccoongame"]
+members = ["lib"]
 
 [package]
-name = "raccoonbot_bin"
-version = "0.1.0"
+name = "bin"
+version = "1.0.1"
 edition = "2024"
 
+[[bin]]
+name = "raccoonbot_bin"
+path = "src/main.rs"
 
 [dependencies]
-hot-lib-reloader = { version = "0.8.2", features = ["default"]}
-hot-lib-reloader-macro = "0.8.2"
-raccoonbot = { path = "raccoonbot" }
-raccoongame = { path = "raccoongame" }
-anyhow = { version = "1.0.100"}
-tokio = { version = "1.47.1", features = ["macros", "rt-multi-thread"]}
-dotenvy = { version = "0.15.7"}
-tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
-twilight-model = "0.16.0"
+raccoonbot = { path = "lib" }
+anyhow = "1.0.100"
 tracing = "0.1.41"
+tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
 twilight-gateway = "0.16.0"
 twilight-http = "0.16.0"
+twilight-model = "0.16.0"
+tokio = { version = "1.47.1", features = ["rt-multi-thread", "macros"]}
+dotenvy = "0.15.7"
+hot-lib-reloader = "0.8.2"

@@ -6,6 +6,9 @@
       <sourceFolder url="file://$MODULE_DIR$/raccoongame/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/raccoonlib/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/bin/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/game/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/lib/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
     </content>
     <orderEntry type="inheritedJdk" />

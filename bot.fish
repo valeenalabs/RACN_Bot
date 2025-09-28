@@ -2,8 +2,9 @@
 
 while true
     echo "Starting Raccoonbot..."
-    cargo build
-    cargo run --bin raccoonbot
+    # cargo watch -w lib -x 'build -p raccoonbot' | rust-parallel cargo run
+    #cargo watch -w lib -x 'build -p raccoonbot'
+    cargo run
 
     set exit_code $status
     if test $exit_code -eq 0

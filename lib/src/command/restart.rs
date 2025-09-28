@@ -18,7 +18,7 @@ impl Handle for RestartCommand {
         interaction: &InteractionCreate,
         bot: &Arc<Bot>,
     ) -> anyhow::Result<()> {
-        if interaction.user_id()?.get() != 231475499644223489 {
+        if interaction.user_id().await?.get() != 231475499644223489 {
             return Ok(());
         }
 

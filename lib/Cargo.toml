@@ -3,6 +3,8 @@ name = "raccoonbot"
 version = "0.1.0"
 edition = "2024"
 
+
+
 [lib]
 crate-type = ["rlib", "dylib"]
 
@@ -21,4 +23,6 @@ confique = { version = "0.3.1", features = ["toml"]}
 regex = "1.11.3"
 fastrand = "2.3.0"
 lazy_static = "1.5.0"
+strum = { version = "0.27.2", features = ["strum_macros", "derive"] }
+tokio = "1.47.1"
 

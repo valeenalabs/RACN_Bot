@@ -1,3 +1,4 @@
+use tracing_subscriber::prelude::__tracing_subscriber_SubscriberExt;
 use anyhow::{Result, bail};
 use raccoonbot::{Bot, command, event};
 use tracing::{info, warn};
@@ -87,13 +88,13 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-
 #[hot_lib_reloader::hot_module(dylib = "raccoonbot")]
 mod raccoonbot_hot_lib {
-	hot_functions_from_file!("raccoonbot/src/lib.rs");
-}
+    hot_functions_from_file!("lib/src/game.rs");
 
-#[hot_lib_reloader::hot_module(dylib = "raccoongame")]
-mod raccoongame_hot_lib {
-	hot_functions_from_file!("raccoongame/src/lib.rs");
+	pub use raccoonbot::game::{
+		Player,
+		Enemy,
+		Game,
+	};
 }

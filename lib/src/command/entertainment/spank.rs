@@ -28,7 +28,7 @@ impl Command {
         let command =
             Self::from_interaction(data.into()).with_context(|| "Failed to parse command data")?;
 
-        let user_id = interaction.user_id()?;
+        let user_id = interaction.user_id().await?;
         let message = match command.target {
             None => spank_themselves_message(user_id),
             Some(t) => spank_target_message(user_id, command.target.unwrap()),

@@ -1,4 +1,4 @@
-use std::str::FromStr;
+use std::ops::Deref;
 use twilight_model::id::Id as TwilightID;
 use twilight_util::builder::embed::ImageSource;
 
@@ -29,7 +29,6 @@ use std::sync::Arc;
 use tracing::error;
 use twilight_model::channel::message::Component;
 use twilight_model::http::attachment::Attachment;
-use twilight_model::http::interaction::InteractionResponseType::DeferredUpdateMessage;
 use twilight_model::{
     channel::message::Embed,
     channel::message::MessageFlags,
@@ -43,15 +42,15 @@ use twilight_util::builder::InteractionResponseDataBuilder;
 
 /// Helper trait to easily extract information from Interaction
 pub trait InteractionExt {
-    fn user(&self) -> Result<User>;
-    fn user_id(&self) -> Result<Id<UserMarker>>;
-    fn guild_id(&self) -> Result<Id<GuildMarker>>;
-    fn channel_id(&self) -> Result<Id<ChannelMarker>>;
-    fn message_id(&self) -> Result<Id<MessageMarker>>;
+    async fn user(&self) -> Result<User>;
+    async fn user_id(&self) -> Result<Id<UserMarker>>;
+    async fn guild_id(&self) -> Result<Id<GuildMarker>>;
+    async fn channel_id(&self) -> Result<Id<ChannelMarker>>;
+    async fn message_id(&self) -> Result<Id<MessageMarker>>;
 }
 
 impl InteractionExt for InteractionCreate {
-    fn user(&self) -> Result<User> {
+    async fn user(&self) -> Result<User> {
         if let Some(member) = &self.member {
             Ok(member.user.to_owned().unwrap())
         } else if let Some(user) = &self.user {
@@ -62,7 +61,7 @@ impl InteractionExt for InteractionCreate {
     }
 
     // Returns the user id or returns an error if there isn't
-    fn user_id(&self) -> Result<Id<UserMarker>> {
+    async fn user_id(&self) -> Result<Id<UserMarker>> {
         if let Some(member) = &self.member {
             Ok(member.user.as_ref().unwrap().id)
         } else if let Some(user) = &self.user {
@@ -73,7 +72,7 @@ impl InteractionExt for InteractionCreate {
     }
 
     // Returns the guild id or returns an error if there isn't
-    fn guild_id(&self) -> Result<Id<GuildMarker>> {
+    async fn guild_id(&self) -> Result<Id<GuildMarker>> {
         if let Some(guild) = self.guild_id {
             Ok(guild)
         } else {
@@ -82,7 +81,7 @@ impl InteractionExt for InteractionCreate {
     }
 
     // Returns the channel or returns an error if there isn't
-    fn channel_id(&self) -> Result<Id<ChannelMarker>> {
+    async fn channel_id(&self) -> Result<Id<ChannelMarker>> {
         self.channel
             .as_ref()
             .map(|channel| channel.id)
@@ -90,7 +89,7 @@ impl InteractionExt for InteractionCreate {
     }
 
     // Returns the message id or returns an error if there isn't
-    fn message_id(&self) -> Result<Id<MessageMarker>> {
+    async fn message_id(&self) -> Result<Id<MessageMarker>> {
         self.message
             .as_ref()
             .map(|msg| msg.id)
@@ -170,43 +169,32 @@ impl ResponseBuilder {
             return error!("No content or embed was provided!");
         }
 
-        // We create an empty InteractionResponseDataBuilder
-        let mut data = InteractionResponseDataBuilder::new();
+	    let interaction = bot.http.interaction(bot.app_id);
+	    let mut response = interaction.update_response(&self
+		    .interaction
+		    .token);
+
 
         // If the message has text content, add it to the response
-        if self.content.is_some() {
-            data = data.content(self.content.unwrap())
+        if let Some(content) = self.content.as_deref() {
+	        response = response.content(Option::from(content))
         }
 
         // If the message has an embed, add it to the response
-        if self.embeds.is_some() {
-            data = data.embeds(self.embeds.unwrap())
+        if let Some(embeds) = self.embeds.as_deref() {
+            response = response.embeds(Option::from(embeds))
         }
 
-        if self.attachments.is_some() {
-            data = data.attachments(self.attachments.unwrap())
+        if let Some(attachments) = self.attachments.as_ref() {
+            response = response.attachments(attachments)
         }
 
-        if self.components.is_some() {
-            data = data.components(self.components.unwrap())
+        if let Some(components) = self.components.as_deref() {
+            response = response.components(Option::from(components))
         }
-
-        if self.ephemeral {
-            data = data.flags(MessageFlags::EPHEMERAL)
-        }
-
-        // We create an InteractionResponse with the data we made previously
-        let response = InteractionResponse {
-            kind: InteractionResponseType::UpdateMessage,
-            data: Some(data.build()),
-        };
 
         // Send the interaction response
-        if let Err(e) = bot
-            .http
-            .interaction(bot.app_id)
-            .create_response(self.interaction.id, &self.interaction.token, &response)
-            .await
+        if let Err(e) = response.await
         {
             error!("Unable to create the interaction response: {e}")
         }

@@ -1,5 +1,5 @@
 use crate::cache::message::MinimalCachedMessage;
-use crate::{Bot, bookmark, command};
+use crate::{Bot, bookmark, command, game};
 use anyhow::Result;
 use std::sync::Arc;
 use tracing::{error, info};
@@ -129,6 +129,7 @@ pub async fn handle_message_create(bot: Arc<Bot>, message: Box<MessageCreate>) -
 
     // Shadow the message variable with the data from the cache
     let message = bot.cache.message(message.id).unwrap();
+
     if message.content.starts_with("<@1390147658525573220>") {
         bot_mentioned(&bot, &message).await?
     } else if message.content.to_lowercase().contains("meow") {
@@ -150,7 +151,7 @@ pub async fn handle_interaction(bot: Arc<Bot>, interaction: InteractionCreate) -
             if let Some(InteractionData::MessageComponent(data)) = interaction.data.clone() {
                 if data.custom_id.starts_with("GAME") {
                     //game::game_component_interacted(bot, interaction, *data).await;
-	                todo!()
+                    todo!()
                 }
             }
         }
