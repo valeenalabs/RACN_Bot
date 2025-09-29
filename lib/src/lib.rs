@@ -66,7 +66,11 @@ impl Bot {
 
     pub fn entertainment_message(&self, ty: EntMsgTy) -> String {
         let messages = &mut match ty {
-            EntMsgTy::Opinion => EntMsg::from_file("entertainment.toml").unwrap().opinion,
+            EntMsgTy::Opinion => {
+	            let conf = EntMsg::from_file
+		            ("/home/valeena/projects/raccoonbot_bin/config/entertainment.toml").unwrap();
+                conf.opinion
+            }
             EntMsgTy::Spank => EntMsg::from_file("entertainment.toml").unwrap().spank,
         };
 

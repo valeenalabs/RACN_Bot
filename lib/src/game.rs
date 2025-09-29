@@ -3,7 +3,6 @@ use anyhow::Result;
 use std::sync::Arc;
 use std::time::Duration;
 use strum::{Display, EnumIter, IntoEnumIterator};
-use tracing::info;
 use twilight_model::{
     channel::message::{Embed},
     gateway::payload::incoming::{InteractionCreate},

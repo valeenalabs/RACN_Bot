@@ -71,17 +71,14 @@ async fn handle_reaction_add(bot: Arc<Bot>, reaction: Box<ReactionAdd>) -> Resul
 async fn meow(bot: &Arc<Bot>, message: &MinimalCachedMessage) -> Result<()> {
     // Just do a random check and if the value is false, return
 
-    let choice = fastrand::choice([true, false]).unwrap();
-    if !choice {
-        return Ok(());
-    }
+    if !fastrand::choice([true, false]).unwrap() { return Ok(()) }
 
     let mut meow_msg = [
         "meow",
         "mreow",
         "meoooww",
         "moew",
-        "milan",
+        "<@948619571730972753>",
         "mrreoooww",
         "moeewww",
         "do you think i'm a cat or what",
