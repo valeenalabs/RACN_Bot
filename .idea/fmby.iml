@@ -3,20 +3,22 @@
   <component name="NewModuleRootManager">
     <content url="file://$MODULE_DIR$">
       <sourceFolder url="file://$MODULE_DIR$/bin/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/bots/raccooneggs/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/core/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/game/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/lib/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/raccoonbot/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/raccoongame-derive/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/raccoongame/raccoongame-derive/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/raccoongame/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/raccoongame_root/raccoongame-derive/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/raccoonlib/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/raccoongame/raccoongame-derive/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/bots/gooseeggs/src" isTestSource="false" />
+      <excludeFolder url="file://$MODULE_DIR$/raccoongame-derive/target" />
+      <excludeFolder url="file://$MODULE_DIR$/raccoongame/raccoongame-derive/target" />
       <excludeFolder url="file://$MODULE_DIR$/raccoongame/target" />
       <excludeFolder url="file://$MODULE_DIR$/raccoongame_root/raccoongame-derive/target" />
       <excludeFolder url="file://$MODULE_DIR$/target" />
-      <excludeFolder url="file://$MODULE_DIR$/raccoongame-derive/target" />
-      <excludeFolder url="file://$MODULE_DIR$/raccoongame/raccoongame-derive/target" />
     </content>
     <orderEntry type="inheritedJdk" />
     <orderEntry type="sourceFolder" forTests="false" />

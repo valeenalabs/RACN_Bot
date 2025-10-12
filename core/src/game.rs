@@ -46,6 +46,7 @@ impl Game {
         })
     }
 
+	
 	/// Manages the game
     pub async fn play(&mut self) {
         self.send_start_embed().await;

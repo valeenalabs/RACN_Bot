@@ -1,0 +1,19 @@
+[package]
+name = "gooseeggs"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "gooseeggs"
+
+[dependencies]
+vland-core = { path = "../../core" }
+anyhow = "1.0.102"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tokio = "1.50.0"
+rustls = { version = "*", features = ["ring"] }
+dotenvy = "0.15.7"
+twilight-model = "0.17.1"
+twilight-gateway = "0.17.1"
+twilight-http = "0.17.1"

@@ -1,25 +1,3 @@
 [workspace]
 resolver = "3"
-members = ["lib"]
-exclude = ["raccoongame"]
-
-[package]
-name = "bin"
-version = "1.0.1"
-edition = "2024"
-
-[[bin]]
-name = "raccoonbot_bin"
-path = "src/main.rs"
-
-[dependencies]
-raccoonbot = { path = "lib" }
-anyhow = "1.0.100"
-tracing = "0.1.41"
-tracing-subscriber = { version = "0.3.20", features = ["env-filter"] }
-twilight-gateway = "0.16.0"
-twilight-http = "0.16.0"
-twilight-model = "0.16.0"
-tokio = { version = "1.47.1", features = ["rt-multi-thread", "macros"]}
-dotenvy = "0.15.7"
-hot-lib-reloader = "0.8.2"
+members = ["bots/gooseeggs","bots/raccooneggs","core"]

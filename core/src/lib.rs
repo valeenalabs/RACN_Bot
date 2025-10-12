@@ -1,14 +1,15 @@
+#![feature(box_into_inner)]
+
 use crate::cache::CustomInMemoryCache;
 use anyhow::Result;
 use confique::Config;
 use std::sync::Arc;
-use strum::AsRefStr;
+use strum::{AsRefStr, Display};
 #[allow(unused_imports)]
 use tracing::{error, info};
 use twilight_http::Client;
-use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
-use twilight_standby::Standby;
+use twilight_model::id::Id;
 
 pub mod bookmark;
 pub mod cache;
@@ -17,6 +18,7 @@ pub mod drama;
 pub mod event;
 pub mod game;
 pub mod util;
+pub mod openrouter;
 
 type EntMsg = EntertainmentMessage;
 
@@ -38,23 +40,29 @@ pub enum EntertainmentMessageType {
 #[derive(Clone)]
 pub struct Bot {
     pub http: Arc<Client>,
-    app_id: Id<ApplicationMarker>,
+    pub app_id: Id<ApplicationMarker>,
     pub cache: Arc<CustomInMemoryCache>,
-    pub standby: Arc<Standby>,
+	pub identity: BotIdentity
+}
+
+#[derive(Clone, Display)]
+#[derive(PartialEq)]
+pub enum BotIdentity {
+	Raccooneggs,
+	Gooseegs,
 }
 
 impl Bot {
-    pub async fn new(http: Client) -> Result<Arc<Self>> {
+    pub async fn new(http: Client, identity: BotIdentity) -> Result<Arc<Self>> {
         let http = Arc::new(http);
         let app_id = http.current_user_application().await?.model().await?.id;
         let cache = Arc::new(CustomInMemoryCache::new());
-        let standby = Arc::new(Standby::new());
 
         let bot = Arc::new(Self {
             http,
             app_id,
             cache,
-            standby,
+	        identity
         });
 
         Ok(bot)
@@ -68,7 +76,7 @@ impl Bot {
         let messages = &mut match ty {
             EntMsgTy::Opinion => {
 	            let conf = EntMsg::from_file
-		            ("/home/valeena/projects/raccoonbot_bin/config/entertainment.toml").unwrap();
+		            ("../../config/entertainment.toml").unwrap();
                 conf.opinion
             }
             EntMsgTy::Spank => EntMsg::from_file("entertainment.toml").unwrap().spank,

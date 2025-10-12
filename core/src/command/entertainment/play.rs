@@ -26,12 +26,12 @@ impl Handle for Command {
             return Ok(())
         }*/
 
-        if interaction.channel_id().await?.get() != 1410302099635306709 {
+        /*if interaction.channel_id().await?.get() != 1410302099635306709 {
             interaction.clone().response().content("Please use the <@1410302099635306709> \
             channel!").ephemeral
             ().send(bot).await;
 	        return Ok(())
-        }
+        }*/
 
         let user = interaction.user_id().await?;
         interaction.clone().response().defer(bot.clone()).await?;
