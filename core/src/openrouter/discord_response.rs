@@ -46,7 +46,7 @@ pub async fn send_complete_response_as_reply(
 
     Ok(())
 }
-pub async fn update_response(bot: &Arc<Bot>, response: DiscordResponse, content:
+pub async fn update_response(bot: &Arc<Bot>, response: &DiscordResponse, content:
 &str)	-> Result<()> {
     bot.http
         .update_message(response.channel_id, response.message_id)

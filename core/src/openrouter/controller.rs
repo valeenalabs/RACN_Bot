@@ -98,8 +98,8 @@ fn is_reply(cached_message: &CachedMessage) -> Option<MessageReply> {
     if cached_message.kind == MessageType::Reply {
         let ref_msg = cached_message.referenced_message.as_ref()?;
         Some(MessageReply::new(
-            ref_msg.content.clone(),
             ref_msg.author.name.clone(),
+            ref_msg.content.clone(),
         ))
     } else {
         None
