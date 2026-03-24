@@ -1,5 +1,5 @@
 use crate::cache::cached_message::CachedMessage;
-use crate::openrouter::discord_response::update_response;
+use crate::openrouter::discord_response::{update_response, DiscordResponse};
 use crate::Bot;
 use anyhow::Result;
 use futures_util::StreamExt;
@@ -11,7 +11,7 @@ use tokio::time::Instant;
 pub async fn handle_streaming_response(
 	bot: &Arc<Bot>,
 	reqwest: Response,
-	response_msg: CachedMessage,
+	response_msg: DiscordResponse,
 ) -> Result<()> {
     let mut reqwest = reqwest.bytes_stream();
     let mut full_content = String::new();
