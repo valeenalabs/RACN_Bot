@@ -16,11 +16,9 @@ pub fn build_prompt(message: &CachedMessage) -> String {
 }
 
 pub fn build_prompt_with_reply(message: &CachedMessage, reply: &MessageReply) -> String {
-    let prompt = build_prompt(message);
-    format!(
-        "
-		{prompt},
-		[This is a reply to a message from {}: {}",
-        reply.author, reply.content
-    )
+	let prompt = build_prompt(message);
+	format!(
+		"{prompt}\n[This message is a reply to: *{}* by {}]",
+		reply.content, reply.author
+	)
 }

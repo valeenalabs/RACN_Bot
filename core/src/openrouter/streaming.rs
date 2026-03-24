@@ -1,4 +1,3 @@
-use crate::cache::cached_message::CachedMessage;
 use crate::openrouter::discord_response::{update_response, DiscordResponse};
 use crate::Bot;
 use anyhow::Result;
