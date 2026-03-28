@@ -1,5 +1,3 @@
-#![feature(box_into_inner)]
-
 use crate::cache::CustomInMemoryCache;
 use anyhow::Result;
 use confique::Config;
