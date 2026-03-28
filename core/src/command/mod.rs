@@ -25,8 +25,8 @@ pub trait Handle {
 		bot: &Arc<Bot>,
 	) -> Result<()>;
 }
-/// Registering the interaction with Discord
-pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
+// Registering the interaction with Discord
+pub async fn register_commands(bot: &Arc<Bot>) -> Result<()> {
 	let interaction_client = bot.http.interaction(bot.app_id);
 	let commands = vec![
 		color::ColorCommand::create_command().into(),
@@ -47,7 +47,7 @@ pub async fn register_commands(bot: Arc<Bot>) -> Result<()> {
 	Ok(())
 }
 
-/// Command dispatcher
+//Command dispatcher
 pub async fn dispatcher(
 	bot: Arc<Bot>,
 	command: CommandData,

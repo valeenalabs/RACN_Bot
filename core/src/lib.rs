@@ -1,86 +1,100 @@
 use crate::cache::CustomInMemoryCache;
-use anyhow::Result;
-use confique::Config;
+use anyhow::{Context, Result};
+use derive_new::new;
 use std::sync::Arc;
-use strum::{AsRefStr, Display};
-#[allow(unused_imports)]
-use tracing::{error, info};
-use twilight_http::Client;
+use strum::{Display, EnumIs};
+use tracing::warn;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::EnvFilter;
+use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
+use twilight_http::Client as DiscordClient;
+use twilight_model::gateway::{Intents, ShardId};
 use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::id::Id;
+use crate::command::register_commands;
+use crate::config::load::{load_config, Config};
 
 pub mod bookmark;
 pub mod cache;
 pub mod command;
+pub mod config;
 pub mod drama;
 pub mod event;
 pub mod game;
-pub mod util;
 pub mod openrouter;
+pub mod openrouter_sdk;
+pub mod util;
 
-type EntMsg = EntertainmentMessage;
-
-#[derive(Config)]
-struct EntertainmentMessage {
-    opinion: Vec<String>,
-    spank: Vec<String>,
-}
-
-pub type EntMsgTy = EntertainmentMessageType;
-#[non_exhaustive]
-#[derive(AsRefStr)]
-pub enum EntertainmentMessageType {
-    #[strum(serialize = "entertainment.toml")]
-    Opinion,
-    Spank,
-}
-
-#[derive(Clone)]
+#[derive(new)]
 pub struct Bot {
-    pub http: Arc<Client>,
+    pub http: DiscordClient,
     pub app_id: Id<ApplicationMarker>,
-    pub cache: Arc<CustomInMemoryCache>,
-	pub identity: BotIdentity
+    pub cache: CustomInMemoryCache,
+    pub identity: BotIdentity,
+	pub config: Config,
+    pub reqwest: reqwest::Client,
 }
 
-#[derive(Clone, Display)]
-#[derive(PartialEq)]
+#[derive(Clone, Display, PartialEq, EnumIs, Copy)]
 pub enum BotIdentity {
-	Raccooneggs,
-	Gooseegs,
+    Raccooneggs,
+    Gooseegs,
 }
 
-impl Bot {
-    pub async fn new(http: Client, identity: BotIdentity) -> Result<Arc<Self>> {
-        let http = Arc::new(http);
-        let app_id = http.current_user_application().await?.model().await?.id;
-        let cache = Arc::new(CustomInMemoryCache::new());
+// Handles all the bot starting boilerplate
+pub async fn run(bot_identity: BotIdentity) -> Result<()> {
+    init_logging();
 
-        let bot = Arc::new(Self {
-            http,
-            app_id,
-            cache,
-	        identity
-        });
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("Failed to install rustls CryptoProvider");
 
-        Ok(bot)
-    }
+    dotenvy::dotenv().expect("No DotEnv found!");
 
-    pub fn send_message(&self) {
-        todo!()
-    }
+    let env_var = format!("{}_DISCORD_TOKEN", &bot_identity.to_string().to_uppercase());
+    let discord_token = dotenvy::var(&env_var).with_context(|| {
+        format!(
+            "No \
+    token found to {bot_identity}"
+        )
+    })?;
+    let reqwest = reqwest::Client::new();
+    let http = DiscordClient::new(discord_token.clone());
+    let cache = CustomInMemoryCache::new();
+	let app_id = http.current_user_application().await?.model().await?.id;
+	let config = load_config()?;
+	let bot = &Arc::new(Bot::new(http, app_id, cache, bot_identity, config, reqwest));
 
-    pub fn entertainment_message(&self, ty: EntMsgTy) -> String {
-        let messages = &mut match ty {
-            EntMsgTy::Opinion => {
-	            let conf = EntMsg::from_file
-		            ("../../config/entertainment.toml").unwrap();
-                conf.opinion
-            }
-            EntMsgTy::Spank => EntMsg::from_file("entertainment.toml").unwrap().spank,
-        };
+	if bot_identity.is_raccooneggs() {
+		register_commands(&bot).await?;
+	}
 
-        fastrand::shuffle(messages);
-        fastrand::choice(messages).unwrap().to_string()
-    }
+	let intents = Intents::GUILD_MESSAGES
+		| Intents::MESSAGE_CONTENT
+		| Intents::GUILDS
+		| Intents::GUILD_MESSAGE_REACTIONS;
+	let mut shard = Shard::new(ShardId::ONE, discord_token.clone(), intents);
+
+	while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
+		let Ok(event) = item else {
+			warn!(source = ?item.unwrap_err(), "error receiving event");
+
+			continue;
+		};
+
+		bot.cache.update(&event);
+
+		tokio::spawn(event::dispatcher(bot.clone(), event));
+	}
+    Ok(())
+}
+
+fn init_logging() {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    // Create a filter that silences wordcloud-rs
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer())
+        .with(filter)
+        .init();
 }

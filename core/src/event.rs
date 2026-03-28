@@ -1,11 +1,10 @@
 use crate::cache::cached_message::CachedMessage;
-use crate::openrouter::controller::handle_llm_chat;
+use crate::openrouter::controller::handle_llm_request;
 use crate::{bookmark, command, Bot};
 use anyhow::Result;
 use regex::Regex;
 use std::sync::Arc;
 use tracing::info;
-use twilight_model::channel::Message;
 use twilight_model::gateway::payload::incoming::MessageUpdate;
 use twilight_model::id::Id;
 use twilight_model::{
@@ -80,7 +79,7 @@ async fn send_meow(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
     fastrand::shuffle(&mut choice);
     match fastrand::choice(choice) {
         Some(1) => Ok(()),
-        Some(2) => Ok(handle_llm_chat(bot, message).await?),
+        Some(2) => Ok(handle_llm_request(bot, message).await?),
         Some(3) => {
             let mut meow_msg = [
                 "meow",
@@ -109,7 +108,7 @@ async fn send_meow(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
             Ok(())
         }
         None => Ok(()),
-        Some(i32::MIN..=0_i32) | Some(4_i32..=i32::MAX) => Ok(())
+        Some(i32::MIN..=0_i32) | Some(4_i32..=i32::MAX) => Ok(()),
     }
 }
 
@@ -119,7 +118,7 @@ async fn handle_message_update(bot: &Arc<Bot>, message: Box<MessageUpdate>) -> R
 }
 
 async fn bot_mentioned(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
-    handle_llm_chat(bot, message).await?;
+    handle_llm_request(bot, message).await?;
     Ok(())
 }
 pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) -> Result<()> {
@@ -129,10 +128,10 @@ pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) 
         return Ok(());
     }
 
-	let re = Regex::new("(?i)m+r?e*o+w+")?;
-	if re.is_match(&message.content) {
-		send_meow(bot, &message).await?;
-	}
+    let re = Regex::new("(?i)m+r?e*o+w+")?;
+    if re.is_match(&message.content) {
+        send_meow(bot, &message).await?;
+    }
 
     if message.author.id == bot.cache.current_user().unwrap().id {
         return Ok(());

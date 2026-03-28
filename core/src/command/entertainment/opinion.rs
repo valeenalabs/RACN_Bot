@@ -1,11 +1,11 @@
 use crate::command::Handle;
 use crate::util::Response;
-use crate::{Bot, EntMsgTy};
 use anyhow::{Context, Result};
 use std::sync::{Arc,};
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;
 use twilight_model::gateway::payload::incoming::InteractionCreate;
+use crate::Bot;
 
 #[derive(CreateCommand, CommandModel)]
 #[command(

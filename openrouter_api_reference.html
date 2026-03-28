@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenRouter Chat Completions — API Reference</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0d0f12;
+    --surface: #13161b;
+    --surface2: #1a1e26;
+    --border: #252a35;
+    --border2: #2e3444;
+    --text: #c8d0de;
+    --muted: #5a6478;
+    --accent: #4e9eff;
+    --accent2: #2563c4;
+    --green: #3dd68c;
+    --yellow: #f5c542;
+    --red: #f05252;
+    --orange: #f07832;
+    --purple: #a78bfa;
+    --pink: #f472b6;
+    --tag-bg: #1c2230;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* LAYOUT */
+  .layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    grid-template-rows: 52px 1fr;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  header {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    background: var(--accent2);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 0.05em;
+  }
+
+  .header-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .header-endpoint {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+
+  .search-wrap {
+    margin-left: auto;
+    position: relative;
+  }
+
+  #search {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    padding: 6px 10px 6px 30px;
+    border-radius: 6px;
+    width: 220px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  #search:focus { border-color: var(--accent); }
+  #search::placeholder { color: var(--muted); }
+
+  .search-icon {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 12px;
+    pointer-events: none;
+  }
+
+  /* SIDEBAR NAV */
+  nav {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 16px 0;
+    position: sticky;
+    top: 52px;
+    height: calc(100vh - 52px);
+    overflow-y: auto;
+  }
+
+  nav::-webkit-scrollbar { width: 4px; }
+  nav::-webkit-scrollbar-track { background: transparent; }
+  nav::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .nav-section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 12px 16px 4px;
+  }
+
+  .nav-link {
+    display: block;
+    padding: 5px 16px;
+    font-size: 12.5px;
+    color: var(--muted);
+    text-decoration: none;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    transition: color 0.1s, border-color 0.1s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-link:hover, .nav-link.active {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    background: rgba(78,158,255,0.04);
+  }
+
+  /* MAIN CONTENT */
+  main {
+    overflow-y: auto;
+    padding: 32px 48px 80px;
+    max-width: 900px;
+  }
+
+  main::-webkit-scrollbar { width: 6px; }
+  main::-webkit-scrollbar-track { background: transparent; }
+  main::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* SECTIONS */
+  .section {
+    margin-bottom: 40px;
+    scroll-margin-top: 24px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 15px;
+    font-weight: 600;
+    color: #e2e8f0;
+  }
+
+  .section-count {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    background: var(--tag-bg);
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    padding: 1px 7px;
+    border-radius: 10px;
+  }
+
+  /* ROLE BLOCKS */
+  .role-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+
+  .role-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.1s;
+  }
+
+  .role-header:hover { background: var(--surface2); }
+
+  .role-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    min-width: 80px;
+    text-align: center;
+  }
+
+  .badge-system { background: rgba(167,139,250,0.15); color: var(--purple); border: 1px solid rgba(167,139,250,0.3); }
+  .badge-user { background: rgba(78,158,255,0.12); color: var(--accent); border: 1px solid rgba(78,158,255,0.25); }
+  .badge-developer { background: rgba(240,120,50,0.12); color: var(--orange); border: 1px solid rgba(240,120,50,0.25); }
+  .badge-assistant { background: rgba(61,214,140,0.12); color: var(--green); border: 1px solid rgba(61,214,140,0.25); }
+  .badge-tool { background: rgba(245,197,66,0.12); color: var(--yellow); border: 1px solid rgba(245,197,66,0.25); }
+  .badge-post { background: rgba(61,214,140,0.12); color: var(--green); border: 1px solid rgba(61,214,140,0.25); font-size: 10px; }
+
+  .role-desc { font-size: 12.5px; color: var(--muted); }
+  .chevron { margin-left: auto; color: var(--muted); transition: transform 0.2s; font-size: 11px; }
+  .role-block.open .chevron { transform: rotate(90deg); }
+
+  .role-body {
+    display: none;
+    padding: 0 14px 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .role-block.open .role-body { display: block; }
+
+  /* FIELD TABLE */
+  .field-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+
+  .field-table th {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .field-table td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    font-size: 13px;
+  }
+
+  .field-table tr:last-child td { border-bottom: none; }
+  .field-table tr.hidden-row { display: none; }
+
+  .field-name {
+    font-family: 'IBM Plex Mono', monospace;
+    color: #e2e8f0;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .field-type {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--accent);
+  }
+
+  .req-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    background: rgba(240,82,82,0.15);
+    color: var(--red);
+    border: 1px solid rgba(240,82,82,0.3);
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .opt-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    background: var(--tag-bg);
+    color: var(--muted);
+    border: 1px solid var(--border2);
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .dep-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    background: rgba(245,197,66,0.1);
+    color: var(--yellow);
+    border: 1px solid rgba(245,197,66,0.25);
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .field-desc { color: var(--text); font-size: 12.5px; }
+  .field-note { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+
+  .tag {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    background: var(--tag-bg);
+    border: 1px solid var(--border2);
+    color: var(--muted);
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin: 1px 2px 1px 0;
+  }
+
+  .tag.accent { color: var(--accent); border-color: rgba(78,158,255,0.3); background: rgba(78,158,255,0.07); }
+  .tag.green  { color: var(--green);  border-color: rgba(61,214,140,0.3);  background: rgba(61,214,140,0.07); }
+  .tag.yellow { color: var(--yellow); border-color: rgba(245,197,66,0.3);  background: rgba(245,197,66,0.07); }
+  .tag.purple { color: var(--purple); border-color: rgba(167,139,250,0.3); background: rgba(167,139,250,0.07); }
+  .tag.orange { color: var(--orange); border-color: rgba(240,120,50,0.3);  background: rgba(240,120,50,0.07); }
+  .tag.red    { color: var(--red);    border-color: rgba(240,82,82,0.3);   background: rgba(240,82,82,0.07); }
+  .tag.pink   { color: var(--pink);   border-color: rgba(244,114,182,0.3); background: rgba(244,114,182,0.07); }
+
+  /* NESTED BLOCK */
+  .nested {
+    margin-top: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .nested-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    user-select: none;
+    transition: background 0.1s;
+  }
+
+  .nested-header:hover { background: var(--surface); color: var(--text); }
+  .nested.open .nested-header { color: var(--text); border-bottom: 1px solid var(--border); }
+  .nested-body { display: none; padding: 10px 12px; }
+  .nested.open .nested-body { display: block; }
+
+  /* ERROR TABLE */
+  .error-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .error-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+  }
+
+  .error-code {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .error-card.e4xx .error-code { color: var(--yellow); }
+  .error-card.e5xx .error-code { color: var(--red); }
+
+  .error-title { font-size: 12.5px; color: var(--text); font-weight: 500; margin-bottom: 4px; }
+  .error-desc { font-size: 11.5px; color: var(--muted); }
+
+  .error-shape {
+    margin-top: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  /* DIVIDER */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+  }
+
+  /* SUB-LABEL */
+  .sub-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 14px 0 6px;
+  }
+
+  /* VARIANTS */
+  .variant-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .variant-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+
+  .variant-type {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    color: var(--green);
+    margin-bottom: 3px;
+  }
+
+  /* NO RESULTS */
+  #no-results {
+    display: none;
+    text-align: center;
+    color: var(--muted);
+    padding: 40px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+  }
+  /* COPY BUTTON */
+  .copy-md-btn {
+    margin-left: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    background: var(--tag-bg);
+    border: 1px solid var(--border2);
+    padding: 3px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .copy-md-btn:hover {
+    color: var(--accent);
+    border-color: rgba(78,158,255,0.4);
+    background: rgba(78,158,255,0.07);
+  }
+  .copy-md-btn.copied {
+    color: var(--green);
+    border-color: rgba(61,214,140,0.4);
+    background: rgba(61,214,140,0.07);
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- HEADER -->
+<header>
+  <span class="header-badge">POST</span>
+  <span class="header-title">Chat Completions</span>
+  <span class="header-endpoint">/api/v1/chat/completions</span>
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+    <input type="text" id="search" placeholder="Search fields..." autocomplete="off">
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="nav-section-label">Request</div>
+  <a class="nav-link" onclick="scrollToSection('messages')">Messages</a>
+  <a class="nav-link" onclick="scrollToSection('core')">Core</a>
+  <a class="nav-link" onclick="scrollToSection('sampling')">Sampling</a>
+  <a class="nav-link" onclick="scrollToSection('streaming')">Streaming</a>
+  <a class="nav-link" onclick="scrollToSection('reasoning')">Reasoning</a>
+  <a class="nav-link" onclick="scrollToSection('response_format')">Response Format</a>
+  <a class="nav-link" onclick="scrollToSection('tools')">Tools</a>
+  <a class="nav-link" onclick="scrollToSection('plugins')">Plugins</a>
+  <a class="nav-link" onclick="scrollToSection('provider')">Provider Routing</a>
+  <a class="nav-link" onclick="scrollToSection('output')">Output & Misc</a>
+  <a class="nav-link" onclick="scrollToSection('observability')">Observability</a>
+  <div class="nav-section-label">Response</div>
+  <a class="nav-link" onclick="scrollToSection('response')">200 Success</a>
+  <a class="nav-link" onclick="scrollToSection('errors')">Errors</a>
+</nav>
+
+<!-- MAIN -->
+<main id="main">
+<div id="no-results">No matching fields found.</div>
+
+<!-- MESSAGES -->
+<div class="section" id="messages">
+  <div class="section-header">
+    <span class="section-title">Messages</span>
+    <span class="section-count">5 roles</span>
+  <button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+
+  <!-- SYSTEM -->
+  <div class="role-block open">
+    <div class="role-header" onclick="toggle(this)">
+      <span class="role-badge badge-system">system</span>
+      <span class="role-desc">Sets behavior, personality, and instructions</span>
+      <span class="chevron">▶</span>
+    </div>
+    <div class="role-body">
+      <table class="field-table">
+        <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+        <tr class="searchable"><td class="field-name">role</td><td class="field-type">string</td><td><span class="req-badge">req</span></td><td class="field-desc"><span class="tag">"system"</span></td></tr>
+        <tr class="searchable"><td class="field-name">content</td><td class="field-type">string | ContentText[]</td><td><span class="req-badge">req</span></td><td class="field-desc">Plain string or array of text parts. Text parts support <code>cache_control</code>.</td></tr>
+        <tr class="searchable"><td class="field-name">name</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Optional identifier for this message</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- DEVELOPER -->
+  <div class="role-block">
+    <div class="role-header" onclick="toggle(this)">
+      <span class="role-badge badge-developer">developer</span>
+      <span class="role-desc">Same as system — newer naming convention (o1+ models)</span>
+      <span class="chevron">▶</span>
+    </div>
+    <div class="role-body">
+      <table class="field-table">
+        <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+        <tr class="searchable"><td class="field-name">role</td><td class="field-type">string</td><td><span class="req-badge">req</span></td><td class="field-desc"><span class="tag">"developer"</span></td></tr>
+        <tr class="searchable"><td class="field-name">content</td><td class="field-type">string | ContentText[]</td><td><span class="req-badge">req</span></td><td class="field-desc">Same as system. Auto-converts to system on most models.</td></tr>
+        <tr class="searchable"><td class="field-name">name</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- USER -->
+  <div class="role-block">
+    <div class="role-header" onclick="toggle(this)">
+      <span class="role-badge badge-user">user</span>
+      <span class="role-desc">End-user input — supports text, images, audio, video, files</span>
+      <span class="chevron">▶</span>
+    </div>
+    <div class="role-body">
+      <table class="field-table">
+        <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+        <tr class="searchable"><td class="field-name">role</td><td class="field-type">string</td><td><span class="req-badge">req</span></td><td class="field-desc"><span class="tag">"user"</span></td></tr>
+        <tr class="searchable"><td class="field-name">content</td><td class="field-type">string | ContentPart[]</td><td><span class="req-badge">req</span></td><td class="field-desc">Plain string or mixed content part array</td></tr>
+        <tr class="searchable"><td class="field-name">name</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td></td></tr>
+      </table>
+
+      <div class="sub-label">Content Part Types</div>
+      <div class="variant-list">
+        <div class="variant-item">
+          <div class="variant-type">text</div>
+          <span class="tag">type: "text"</span> <span class="tag accent">text: string</span> <span class="tag">cache_control?</span>
+          <div class="field-note">cache_control: <span class="tag">type: "ephemeral"</span> <span class="tag">ttl?: "5m" | "1h"</span></div>
+        </div>
+        <div class="variant-item">
+          <div class="variant-type">image_url</div>
+          <span class="tag">type: "image_url"</span> <span class="tag accent">image_url.url: string</span> <span class="tag">detail?: "auto"|"low"|"high"</span>
+          <div class="field-note">data: URLs supported</div>
+        </div>
+        <div class="variant-item">
+          <div class="variant-type">input_audio</div>
+          <span class="tag">type: "input_audio"</span> <span class="tag accent">input_audio.data: base64</span> <span class="tag accent">format: string</span>
+          <div class="field-note">Formats: wav, mp3, flac, m4a, ogg, aiff, aac, pcm16, pcm24 — support varies by provider</div>
+        </div>
+        <div class="variant-item">
+          <div class="variant-type">video_url</div>
+          <span class="tag">type: "video_url"</span> <span class="tag accent">video_url.url: string</span>
+          <div class="field-note">data: URLs supported</div>
+        </div>
+        <div class="variant-item">
+          <div class="variant-type">file</div>
+          <span class="tag">type: "file"</span> <span class="tag">file.file_data?</span> <span class="tag">file.file_id?</span> <span class="tag">file.filename?</span>
+          <div class="field-note">file_data: base64 data URL or URL. file_id: previously uploaded file reference.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASSISTANT -->
+  <div class="role-block">
+    <div class="role-header" onclick="toggle(this)">
+      <span class="role-badge badge-assistant">assistant</span>
+      <span class="role-desc">Prior model responses — used for conversation history</span>
+      <span class="chevron">▶</span>
+    </div>
+    <div class="role-body">
+      <table class="field-table">
+        <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+        <tr class="searchable"><td class="field-name">role</td><td class="field-type">string</td><td><span class="req-badge">req</span></td><td class="field-desc"><span class="tag">"assistant"</span></td></tr>
+        <tr class="searchable"><td class="field-name">content</td><td class="field-type">string | ContentPart[] | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Text or mixed parts. null when tool_calls are present.</td></tr>
+        <tr class="searchable"><td class="field-name">name</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td></td></tr>
+        <tr class="searchable"><td class="field-name">tool_calls</td><td class="field-type">ChatToolCall[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Each: <span class="tag">id</span><span class="tag">type: "function"</span><span class="tag">function.name</span><span class="tag">function.arguments</span> (JSON string)</td></tr>
+        <tr class="searchable"><td class="field-name">refusal</td><td class="field-type">string | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Refusal message if content was refused</td></tr>
+        <tr class="searchable"><td class="field-name">reasoning</td><td class="field-type">string | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Raw reasoning output text</td></tr>
+        <tr class="searchable"><td class="field-name">reasoning_details</td><td class="field-type">ReasoningDetail[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Structured reasoning. See Reasoning section.</td></tr>
+        <tr class="searchable"><td class="field-name">images</td><td class="field-type">{ image_url: { url } }[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Generated images from image generation models</td></tr>
+        <tr class="searchable"><td class="field-name">audio</td><td class="field-type">ChatAudioOutput</td><td><span class="opt-badge">opt</span></td><td class="field-desc"><span class="tag">id</span><span class="tag">expires_at</span><span class="tag">data: base64</span><span class="tag">transcript</span></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- TOOL -->
+  <div class="role-block">
+    <div class="role-header" onclick="toggle(this)">
+      <span class="role-badge badge-tool">tool</span>
+      <span class="role-desc">Tool/function call result — must follow an assistant tool_call</span>
+      <span class="chevron">▶</span>
+    </div>
+    <div class="role-body">
+      <table class="field-table">
+        <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+        <tr class="searchable"><td class="field-name">role</td><td class="field-type">string</td><td><span class="req-badge">req</span></td><td class="field-desc"><span class="tag">"tool"</span></td></tr>
+        <tr class="searchable"><td class="field-name">content</td><td class="field-type">string | ContentPart[]</td><td><span class="req-badge">req</span></td><td class="field-desc">The result returned by the tool</td></tr>
+        <tr class="searchable"><td class="field-name">tool_call_id</td><td class="field-type">string</td><td><span class="req-badge">req</span></td><td class="field-desc">Must match an <code>id</code> from the preceding assistant's <code>tool_calls[]</code></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- CORE -->
+<div class="section" id="core">
+  <div class="section-header"><span class="section-title">Core</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+    <tr class="searchable"><td class="field-name">messages</td><td class="field-type">ChatMessage[]</td><td><span class="req-badge">req</span></td><td class="field-desc">The conversation. See Messages section.</td></tr>
+    <tr class="searchable"><td class="field-name">model</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Single model ID, e.g. <span class="tag">"openai/gpt-4o"</span></td></tr>
+    <tr class="searchable"><td class="field-name">models</td><td class="field-type">string[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Multiple model IDs for fallback routing</td></tr>
+  </table>
+</div>
+
+<!-- SAMPLING -->
+<div class="section" id="sampling">
+  <div class="section-header"><span class="section-title">Sampling</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th>Range</th><th>Default</th><th>Notes</th></tr>
+    <tr class="searchable"><td class="field-name">temperature</td><td class="field-type">float | null</td><td class="field-note">0–2</td><td class="field-note">1</td><td class="field-desc">Sampling randomness</td></tr>
+    <tr class="searchable"><td class="field-name">top_p</td><td class="field-type">float | null</td><td class="field-note">0–1</td><td class="field-note">1</td><td class="field-desc">Nucleus sampling cutoff</td></tr>
+    <tr class="searchable"><td class="field-name">max_completion_tokens</td><td class="field-type">int | null</td><td class="field-note">≥1</td><td class="field-note">—</td><td class="field-desc">Max tokens in the reply</td></tr>
+    <tr class="searchable"><td class="field-name">max_tokens</td><td class="field-type">int | null</td><td class="field-note">≥1</td><td class="field-note">—</td><td><span class="dep-badge">deprecated</span><div class="field-note">Use max_completion_tokens. Some providers enforce min 16.</div></td></tr>
+    <tr class="searchable"><td class="field-name">frequency_penalty</td><td class="field-type">float | null</td><td class="field-note">-2–2</td><td class="field-note">—</td><td class="field-desc">Penalizes tokens by frequency in output so far</td></tr>
+    <tr class="searchable"><td class="field-name">presence_penalty</td><td class="field-type">float | null</td><td class="field-note">-2–2</td><td class="field-note">—</td><td class="field-desc">Penalizes tokens already present in output</td></tr>
+    <tr class="searchable"><td class="field-name">seed</td><td class="field-type">int | null</td><td class="field-note">—</td><td class="field-note">—</td><td class="field-desc">For deterministic outputs when possible</td></tr>
+    <tr class="searchable"><td class="field-name">stop</td><td class="field-type">string | string[]</td><td class="field-note">—</td><td class="field-note">—</td><td class="field-desc">Up to 4 stop sequences</td></tr>
+    <tr class="searchable"><td class="field-name">logit_bias</td><td class="field-type">map&lt;string, float&gt;</td><td class="field-note">—</td><td class="field-note">—</td><td class="field-desc">Per-token probability bias adjustments</td></tr>
+    <tr class="searchable"><td class="field-name">logprobs</td><td class="field-type">bool | null</td><td class="field-note">—</td><td class="field-note">—</td><td class="field-desc">Include log probabilities in response</td></tr>
+    <tr class="searchable"><td class="field-name">top_logprobs</td><td class="field-type">float | null</td><td class="field-note">0–20</td><td class="field-note">—</td><td class="field-desc">How many top-token logprobs to return per position</td></tr>
+  </table>
+</div>
+
+<!-- STREAMING -->
+<div class="section" id="streaming">
+  <div class="section-header"><span class="section-title">Streaming</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th></th><th>Default</th><th>Notes</th></tr>
+    <tr class="searchable"><td class="field-name">stream</td><td class="field-type">bool</td><td><span class="opt-badge">opt</span></td><td class="field-note">false</td><td class="field-desc">Enable SSE streaming</td></tr>
+    <tr class="searchable"><td class="field-name">stream_options.include_usage</td><td class="field-type">bool</td><td><span class="opt-badge">opt</span></td><td class="field-note">—</td><td><span class="dep-badge">deprecated</span><div class="field-note">Has no effect — full usage is always returned</div></td></tr>
+    <tr class="searchable"><td class="field-name">debug.echo_upstream_body</td><td class="field-type">bool</td><td><span class="opt-badge">opt</span></td><td class="field-note">—</td><td class="field-desc">Emits a debug chunk at stream start with the transformed upstream request body. Streaming only.</td></tr>
+  </table>
+</div>
+
+<!-- REASONING -->
+<div class="section" id="reasoning">
+  <div class="section-header"><span class="section-title">Reasoning</span><span class="section-count">thinking models</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+    <tr class="searchable"><td class="field-name">reasoning.effort</td><td class="field-type">string | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc"><span class="tag purple">xhigh</span><span class="tag purple">high</span><span class="tag purple">medium</span><span class="tag purple">low</span><span class="tag purple">minimal</span><span class="tag purple">none</span></td></tr>
+    <tr class="searchable"><td class="field-name">reasoning.summary</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td class="field-desc"><span class="tag">auto</span><span class="tag">concise</span><span class="tag">detailed</span></td></tr>
+  </table>
+  <div class="sub-label">Reasoning Detail Types (in assistant messages)</div>
+  <div class="variant-list">
+    <div class="variant-item"><div class="variant-type">reasoning.summary</div><span class="tag">type</span><span class="tag accent">summary: string</span><span class="tag">id?</span><span class="tag">format?</span><span class="tag">index</span></div>
+    <div class="variant-item"><div class="variant-type">reasoning.encrypted</div><span class="tag">type</span><span class="tag accent">data: string</span><span class="tag">id?</span><span class="tag">format?</span><span class="tag">index</span></div>
+    <div class="variant-item"><div class="variant-type">reasoning.text</div><span class="tag">type</span><span class="tag accent">text?: string</span><span class="tag">signature?</span><span class="tag">id?</span><span class="tag">format?</span><span class="tag">index</span></div>
+  </div>
+  <div class="field-note" style="margin-top:8px">Formats: <span class="tag">openai-responses-v1</span><span class="tag">azure-openai-responses-v1</span><span class="tag">xai-responses-v1</span><span class="tag">anthropic-claude-v1</span><span class="tag">google-gemini-v1</span><span class="tag">unknown</span></div>
+</div>
+
+<!-- RESPONSE FORMAT -->
+<div class="section" id="response_format">
+  <div class="section-header"><span class="section-title">Response Format</span><span class="section-count">5 variants</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <div class="variant-list">
+    <div class="variant-item"><div class="variant-type">text</div><span class="tag">type: "text"</span> Default plain text output.</div>
+    <div class="variant-item"><div class="variant-type">json_object</div><span class="tag">type: "json_object"</span> Forces valid JSON output (model must be instructed to produce JSON).</div>
+    <div class="variant-item">
+      <div class="variant-type">json_schema</div>
+      <span class="tag">type: "json_schema"</span>
+      <div class="field-note" style="margin-top:6px">
+        <span class="tag accent">json_schema.name</span> — required, a-z/A-Z/0-9/underscores/dashes, max 64 chars<br>
+        <span class="tag">json_schema.description?</span> — hint for the model<br>
+        <span class="tag">json_schema.schema?</span> — JSON Schema object<br>
+        <span class="tag">json_schema.strict?</span> — enforce strict adherence
+      </div>
+    </div>
+    <div class="variant-item"><div class="variant-type">grammar</div><span class="tag">type: "grammar"</span> <span class="tag accent">grammar: string</span> Custom grammar for constrained generation.</div>
+    <div class="variant-item"><div class="variant-type">python</div><span class="tag">type: "python"</span> Python code output format.</div>
+  </div>
+</div>
+
+<!-- TOOLS -->
+<div class="section" id="tools">
+  <div class="section-header"><span class="section-title">Tools</span><span class="section-count">4 types</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+
+  <table class="field-table" style="margin-bottom:16px">
+    <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+    <tr class="searchable"><td class="field-name">tools</td><td class="field-type">ChatFunctionTool[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Available tools. See variants below.</td></tr>
+    <tr class="searchable"><td class="field-name">tool_choice</td><td class="field-type">string | object</td><td><span class="opt-badge">opt</span></td><td class="field-desc"><span class="tag">"none"</span><span class="tag">"auto"</span><span class="tag">"required"</span><span class="tag">{ type: "function", function: { name } }</span></td></tr>
+    <tr class="searchable"><td class="field-name">parallel_tool_calls</td><td class="field-type">bool | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Allow the model to call multiple tools simultaneously</td></tr>
+  </table>
+
+  <div class="sub-label">Tool Variants</div>
+  <div class="variant-list">
+    <div class="variant-item">
+      <div class="variant-type">function (regular)</div>
+      <span class="tag accent">type: "function"</span>
+      <div class="field-note" style="margin-top:6px">
+        <span class="tag accent">function.name</span> — a-z/A-Z/0-9/underscores/dashes, max 64 chars<br>
+        <span class="tag">function.description?</span><br>
+        <span class="tag">function.parameters?</span> — JSON Schema object<br>
+        <span class="tag">function.strict?</span> — bool, strict schema adherence<br>
+        <span class="tag">cache_control?</span> — <span class="tag">type: "ephemeral"</span><span class="tag">ttl?: "5m"|"1h"</span>
+      </div>
+    </div>
+    <div class="variant-item">
+      <div class="variant-type">openrouter:datetime (built-in)</div>
+      <span class="tag green">type: "openrouter:datetime"</span>
+      <div class="field-note" style="margin-top:6px">Returns current date/time.<br><span class="tag">parameters.timezone?</span> — IANA name, defaults to UTC</div>
+    </div>
+    <div class="variant-item">
+      <div class="variant-type">openrouter:web_search (built-in)</div>
+      <span class="tag green">type: "openrouter:web_search"</span>
+      <div class="field-note" style="margin-top:6px">
+        <span class="tag">engine?</span> — <span class="tag">"auto"</span><span class="tag">"native"</span><span class="tag">"exa"</span><span class="tag">"firecrawl"</span><span class="tag">"parallel"</span> (auto = native if supported, else Exa)<br>
+        <span class="tag">max_results?</span> — default 5, ignored by native<br>
+        <span class="tag">max_total_results?</span> — cap across all calls in the request<br>
+        <span class="tag">search_context_size?</span> — <span class="tag">"low"</span><span class="tag">"medium"</span><span class="tag">"high"</span> (Exa only, default medium ≈ 15 000 chars)<br>
+        <span class="tag">user_location?</span> — <span class="tag">type: "approximate"</span><span class="tag">city?</span><span class="tag">region?</span><span class="tag">country?</span><span class="tag">timezone?</span><br>
+        <span class="tag">allowed_domains?</span> — Exa/Parallel only<br>
+        <span class="tag">excluded_domains?</span> — Exa/Parallel only
+      </div>
+    </div>
+    <div class="variant-item">
+      <div class="variant-type">web_search shorthand (OpenAI Responses syntax)</div>
+      <span class="tag orange">type: "web_search" | "web_search_preview" | "web_search_preview_2025_03_11" | "web_search_2025_08_26"</span>
+      <div class="field-note" style="margin-top:6px">Auto-converted to openrouter:web_search. Accepts same parameters, either flat or nested under <code>parameters: {}</code>.</div>
+    </div>
+  </div>
+</div>
+
+<!-- PLUGINS -->
+<div class="section" id="plugins">
+  <div class="section-header"><span class="section-title">Plugins</span><span class="section-count">6 plugins</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <p class="field-desc" style="margin-bottom:12px">All plugins take <span class="tag">id</span> (required) and <span class="tag">enabled?: bool</span> (default true).</p>
+  <div class="variant-list">
+    <div class="variant-item">
+      <div class="variant-type">auto-router</div>
+      <span class="tag accent">id: "auto-router"</span>
+      <div class="field-note" style="margin-top:4px"><span class="tag">allowed_models?</span> — string[] of model patterns. Supports wildcards e.g. <code>"anthropic/*"</code></div>
+    </div>
+    <div class="variant-item">
+      <div class="variant-type">moderation</div>
+      <span class="tag accent">id: "moderation"</span>
+      <div class="field-note" style="margin-top:4px">No extra fields.</div>
+    </div>
+    <div class="variant-item">
+      <div class="variant-type">web</div>
+      <span class="tag accent">id: "web"</span>
+      <div class="field-note" style="margin-top:4px">
+        <span class="tag">max_results?</span><span class="tag">search_prompt?</span><br>
+        <span class="tag">engine?</span> — <span class="tag">"native"</span><span class="tag">"exa"</span><span class="tag">"firecrawl"</span><span class="tag">"parallel"</span><br>
+        <span class="tag">include_domains?</span><span class="tag">exclude_domains?</span> — supports wildcards and path filtering
+      </div>
+    </div>
+    <div class="variant-item">
+      <div class="variant-type">file-parser</div>
+      <span class="tag accent">id: "file-parser"</span>
+      <div class="field-note" style="margin-top:4px"><span class="tag">pdf.engine?</span> — <span class="tag">"mistral-ocr"</span><span class="tag">"native"</span><span class="tag">"cloudflare-ai"</span> (<code>"pdf-text"</code> deprecated → redirects to cloudflare-ai)</div>
+    </div>
+    <div class="variant-item">
+      <div class="variant-type">response-healing</div>
+      <span class="tag accent">id: "response-healing"</span>
+      <div class="field-note" style="margin-top:4px">No extra fields.</div>
+    </div>
+    <div class="variant-item">
+      <div class="variant-type">context-compression</div>
+      <span class="tag accent">id: "context-compression"</span>
+      <div class="field-note" style="margin-top:4px"><span class="tag">engine?</span> — <span class="tag">"middle-out"</span> (only option, default)</div>
+    </div>
+  </div>
+</div>
+
+<!-- PROVIDER ROUTING -->
+<div class="section" id="provider">
+  <div class="section-header"><span class="section-title">Provider Routing</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+    <tr class="searchable"><td class="field-name">provider.order</td><td class="field-type">ProviderName[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Try these providers first, in order. Falls back if unavailable.</td></tr>
+    <tr class="searchable"><td class="field-name">provider.only</td><td class="field-type">ProviderName[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Whitelist — merged with account-wide allowed providers</td></tr>
+    <tr class="searchable"><td class="field-name">provider.ignore</td><td class="field-type">ProviderName[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Blacklist — merged with account-wide ignored providers</td></tr>
+    <tr class="searchable"><td class="field-name">provider.allow_fallbacks</td><td class="field-type">bool | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Default true. Set false to refuse fallbacks and return upstream error instead.</td></tr>
+    <tr class="searchable"><td class="field-name">provider.require_parameters</td><td class="field-type">bool | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Only route to providers that support all parameters you've sent. Default: providers silently drop unsupported params.</td></tr>
+    <tr class="searchable"><td class="field-name">provider.data_collection</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td class="field-desc"><span class="tag green">"allow"</span> (default) — permit providers that store/train on data<br><span class="tag red">"deny"</span> — only providers that don't collect user data</td></tr>
+    <tr class="searchable"><td class="field-name">provider.zdr</td><td class="field-type">bool | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Zero Data Retention only — restrict to endpoints that don't retain prompts</td></tr>
+    <tr class="searchable"><td class="field-name">provider.enforce_distillable_text</td><td class="field-type">bool | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Only models whose author permits text distillation</td></tr>
+    <tr class="searchable"><td class="field-name">provider.quantizations</td><td class="field-type">string[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc"><span class="tag">int4</span><span class="tag">int8</span><span class="tag">fp4</span><span class="tag">fp6</span><span class="tag">fp8</span><span class="tag">fp16</span><span class="tag">bf16</span><span class="tag">fp32</span><span class="tag">unknown</span></td></tr>
+    <tr class="searchable"><td class="field-name">provider.sort</td><td class="field-type">object</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Custom sort preferences for provider ordering</td></tr>
+    <tr class="searchable"><td class="field-name">provider.max_price</td><td class="field-type">object</td><td><span class="opt-badge">opt</span></td><td class="field-desc">USD/million tokens max you'll pay. Fields: <span class="tag">prompt</span><span class="tag">completion</span><span class="tag">image</span><span class="tag">audio</span><span class="tag">request</span></td></tr>
+    <tr class="searchable"><td class="field-name">provider.preferred_min_throughput</td><td class="field-type">number | object</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Tokens/sec floor. Number = p50. Object: <span class="tag">p50?</span><span class="tag">p75?</span><span class="tag">p90?</span><span class="tag">p99?</span>. Endpoints below threshold deprioritized but still used.</td></tr>
+    <tr class="searchable"><td class="field-name">provider.preferred_max_latency</td><td class="field-type">number | object</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Latency ceiling in seconds. Same structure as min_throughput. Endpoints above threshold deprioritized.</td></tr>
+  </table>
+
+  <div class="nested" style="margin-top:12px">
+    <div class="nested-header" onclick="toggleNested(this)">▶ Available ProviderName values</div>
+    <div class="nested-body">
+      <div style="display:flex;flex-wrap:wrap;gap:4px">
+        <span class="tag">AkashML</span><span class="tag">AI21</span><span class="tag">AionLabs</span><span class="tag">Alibaba</span><span class="tag">Amazon Bedrock</span><span class="tag">Anthropic</span><span class="tag">Arcee AI</span><span class="tag">Azure</span><span class="tag">Black Forest Labs</span><span class="tag">Cerebras</span><span class="tag">Cloudflare</span><span class="tag">Cohere</span><span class="tag">DeepInfra</span><span class="tag">DeepSeek</span><span class="tag">Fireworks</span><span class="tag">Google</span><span class="tag">Google AI Studio</span><span class="tag">Groq</span><span class="tag">Hyperbolic</span><span class="tag">Mistral</span><span class="tag">Nvidia</span><span class="tag">OpenAI</span><span class="tag">Perplexity</span><span class="tag">SambaNova</span><span class="tag">Together</span><span class="tag">xAI</span><span class="tag">+ many more</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- OUTPUT & MISC -->
+<div class="section" id="output">
+  <div class="section-header"><span class="section-title">Output & Misc</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+    <tr class="searchable"><td class="field-name">modalities</td><td class="field-type">string[]</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Output types: <span class="tag">"text"</span><span class="tag">"image"</span><span class="tag">"audio"</span></td></tr>
+    <tr class="searchable"><td class="field-name">image_config</td><td class="field-type">map&lt;string, any&gt;</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Provider-specific image gen config. Keys/values vary by model.</td></tr>
+    <tr class="searchable"><td class="field-name">cache_control</td><td class="field-type">object</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Auto prompt caching — Anthropic Claude only. <span class="tag">type: "ephemeral"</span><span class="tag">ttl?: "5m"|"1h"</span>. Applies breakpoints to last cacheable block.</td></tr>
+    <tr class="searchable"><td class="field-name">service_tier</td><td class="field-type">string | null</td><td><span class="opt-badge">opt</span></td><td class="field-desc"><span class="tag">"auto"</span><span class="tag">"default"</span><span class="tag">"flex"</span><span class="tag">"priority"</span><span class="tag">"scale"</span></td></tr>
+  </table>
+</div>
+
+<!-- OBSERVABILITY -->
+<div class="section" id="observability">
+  <div class="section-header"><span class="section-title">Observability</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th></th><th>Notes</th></tr>
+    <tr class="searchable"><td class="field-name">user</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Unique identifier for the end user</td></tr>
+    <tr class="searchable"><td class="field-name">session_id</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Max 256 chars. Groups related requests. Body value overrides <code>x-session-id</code> header.</td></tr>
+    <tr class="searchable"><td class="field-name">trace.trace_id</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Trace identifier for distributed tracing</td></tr>
+    <tr class="searchable"><td class="field-name">trace.trace_name</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td></td></tr>
+    <tr class="searchable"><td class="field-name">trace.span_name</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td></td></tr>
+    <tr class="searchable"><td class="field-name">trace.generation_name</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td></td></tr>
+    <tr class="searchable"><td class="field-name">trace.parent_span_id</td><td class="field-type">string</td><td><span class="opt-badge">opt</span></td><td></td></tr>
+    <tr class="searchable"><td class="field-name">metadata</td><td class="field-type">map&lt;string, string&gt;</td><td><span class="opt-badge">opt</span></td><td class="field-desc">Max 16 pairs. Keys ≤ 64 chars. Values ≤ 512 chars.</td></tr>
+  </table>
+</div>
+
+<!-- RESPONSE -->
+<div class="section" id="response">
+  <div class="section-header"><span class="section-title">Response — 200</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+
+  <div class="sub-label">Top-level</div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th>Notes</th></tr>
+    <tr><td class="field-name">id</td><td class="field-type">string</td><td class="field-desc">Unique completion identifier</td></tr>
+    <tr><td class="field-name">object</td><td class="field-type">string</td><td class="field-desc"><span class="tag">"chat.completion"</span></td></tr>
+    <tr><td class="field-name">created</td><td class="field-type">number</td><td class="field-desc">Unix timestamp</td></tr>
+    <tr><td class="field-name">model</td><td class="field-type">string</td><td class="field-desc">Model actually used</td></tr>
+    <tr><td class="field-name">system_fingerprint</td><td class="field-type">string | null</td><td></td></tr>
+    <tr><td class="field-name">service_tier</td><td class="field-type">string | null</td><td class="field-desc">Tier used by upstream provider</td></tr>
+    <tr><td class="field-name">choices</td><td class="field-type">ChatChoice[]</td><td class="field-desc">See below</td></tr>
+    <tr><td class="field-name">usage</td><td class="field-type">ChatUsage</td><td class="field-desc">See below</td></tr>
+  </table>
+
+  <div class="sub-label">choices[]</div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th>Notes</th></tr>
+    <tr><td class="field-name">index</td><td class="field-type">number</td><td class="field-desc">Position in choices array</td></tr>
+    <tr><td class="field-name">finish_reason</td><td class="field-type">string</td><td class="field-desc"><span class="tag green">"stop"</span><span class="tag yellow">"length"</span><span class="tag accent">"tool_calls"</span><span class="tag red">"content_filter"</span><span class="tag red">"error"</span></td></tr>
+    <tr><td class="field-name">message</td><td class="field-type">ChatAssistantMessage</td><td class="field-desc">See assistant role in Messages section</td></tr>
+    <tr><td class="field-name">logprobs.content</td><td class="field-type">ChatTokenLogprob[] | null</td><td class="field-desc">Per-token: <span class="tag">token</span><span class="tag">logprob</span><span class="tag">bytes</span><span class="tag">top_logprobs[]</span></td></tr>
+    <tr><td class="field-name">logprobs.refusal</td><td class="field-type">ChatTokenLogprob[] | null</td><td class="field-desc">Same structure, for refusal tokens</td></tr>
+  </table>
+
+  <div class="sub-label">usage</div>
+  <table class="field-table">
+    <tr><th>Field</th><th>Type</th><th>Notes</th></tr>
+    <tr><td class="field-name">prompt_tokens</td><td class="field-type">number</td><td><span class="req-badge">req</span></td></tr>
+    <tr><td class="field-name">completion_tokens</td><td class="field-type">number</td><td><span class="req-badge">req</span></td></tr>
+    <tr><td class="field-name">total_tokens</td><td class="field-type">number</td><td><span class="req-badge">req</span></td></tr>
+    <tr><td class="field-name">prompt_tokens_details.cached_tokens</td><td class="field-type">number</td><td><span class="opt-badge">opt</span></td></tr>
+    <tr><td class="field-name">prompt_tokens_details.cache_write_tokens</td><td class="field-type">number</td><td><span class="opt-badge">opt</span> Only for models with explicit cache write pricing</td></tr>
+    <tr><td class="field-name">prompt_tokens_details.audio_tokens</td><td class="field-type">number</td><td><span class="opt-badge">opt</span></td></tr>
+    <tr><td class="field-name">prompt_tokens_details.video_tokens</td><td class="field-type">number</td><td><span class="opt-badge">opt</span></td></tr>
+    <tr><td class="field-name">completion_tokens_details.reasoning_tokens</td><td class="field-type">number | null</td><td><span class="opt-badge">opt</span></td></tr>
+    <tr><td class="field-name">completion_tokens_details.audio_tokens</td><td class="field-type">number | null</td><td><span class="opt-badge">opt</span></td></tr>
+    <tr><td class="field-name">completion_tokens_details.accepted_prediction_tokens</td><td class="field-type">number | null</td><td><span class="opt-badge">opt</span></td></tr>
+    <tr><td class="field-name">completion_tokens_details.rejected_prediction_tokens</td><td class="field-type">number | null</td><td><span class="opt-badge">opt</span></td></tr>
+  </table>
+</div>
+
+<!-- ERRORS -->
+<div class="section" id="errors">
+  <div class="section-header"><span class="section-title">Errors</span><button class="copy-md-btn" onclick="copySection(this)">copy md</button></div>
+  <p class="field-desc" style="margin-bottom:14px">All errors share the same shape:</p>
+  <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;color:var(--muted);line-height:1.9;margin-bottom:20px">
+    {<br>
+    &nbsp;&nbsp;<span style="color:var(--accent)">"error"</span>: {<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--accent)">"code"</span>: <span style="color:var(--yellow)">integer</span>,<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--accent)">"message"</span>: <span style="color:var(--green)">string</span>,<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--accent)">"metadata"</span>: <span style="color:var(--muted)">object | null</span><br>
+    &nbsp;&nbsp;},<br>
+    &nbsp;&nbsp;<span style="color:var(--accent)">"user_id"</span>: <span style="color:var(--green)">string | null</span><br>
+    }
+  </div>
+  <div class="error-grid">
+    <div class="error-card e4xx"><div class="error-code">400</div><div class="error-title">Bad Request</div><div class="error-desc">Invalid parameters or malformed input</div></div>
+    <div class="error-card e4xx"><div class="error-code">401</div><div class="error-title">Unauthorized</div><div class="error-desc">Invalid or missing API key</div></div>
+    <div class="error-card e4xx"><div class="error-code">402</div><div class="error-title">Payment Required</div><div class="error-desc">Insufficient credits or quota</div></div>
+    <div class="error-card e4xx"><div class="error-code">404</div><div class="error-title">Not Found</div><div class="error-desc">Resource does not exist</div></div>
+    <div class="error-card e4xx"><div class="error-code">408</div><div class="error-title">Request Timeout</div><div class="error-desc">Operation exceeded time limit</div></div>
+    <div class="error-card e4xx"><div class="error-code">413</div><div class="error-title">Content Too Large</div><div class="error-desc">Request payload exceeds size limits</div></div>
+    <div class="error-card e4xx"><div class="error-code">422</div><div class="error-title">Unprocessable</div><div class="error-desc">Semantic validation failure</div></div>
+    <div class="error-card e4xx"><div class="error-code">429</div><div class="error-title">Rate Limited</div><div class="error-desc">Too many requests</div></div>
+    <div class="error-card e5xx"><div class="error-code">500</div><div class="error-title">Internal Error</div><div class="error-desc">Unexpected server error</div></div>
+    <div class="error-card e5xx"><div class="error-code">502</div><div class="error-title">Bad Gateway</div><div class="error-desc">Provider/upstream API failure</div></div>
+    <div class="error-card e5xx"><div class="error-code">503</div><div class="error-title">Unavailable</div><div class="error-desc">Service temporarily down</div></div>
+  </div>
+</div>
+
+</main>
+</div>
+
+<script>
+  function toggle(header) {
+    const block = header.closest('.role-block');
+    block.classList.toggle('open');
+  }
+
+  function toggleNested(header) {
+    const block = header.closest('.nested');
+    block.classList.toggle('open');
+  }
+
+  function scrollToSection(id) {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+    event.target.classList.add('active');
+  }
+
+  // Search
+  const searchInput = document.getElementById('search');
+  const noResults = document.getElementById('no-results');
+
+  searchInput.addEventListener('input', () => {
+    const q = searchInput.value.toLowerCase().trim();
+    if (!q) {
+      document.querySelectorAll('.searchable').forEach(r => r.classList.remove('hidden-row'));
+      document.querySelectorAll('.section').forEach(s => s.style.display = '');
+      noResults.style.display = 'none';
+      return;
+    }
+
+    let anyVisible = false;
+    document.querySelectorAll('.section').forEach(section => {
+      const rows = section.querySelectorAll('.searchable');
+      let sectionHit = false;
+
+      // Check section title / static content
+      if (section.innerText.toLowerCase().includes(q)) sectionHit = true;
+
+      rows.forEach(row => {
+        const match = row.innerText.toLowerCase().includes(q);
+        row.classList.toggle('hidden-row', !match);
+        if (match) sectionHit = true;
+      });
+
+      section.style.display = (sectionHit || rows.length === 0) ? '' : 'none';
+      if (sectionHit) anyVisible = true;
+    });
+
+    noResults.style.display = anyVisible ? 'none' : 'block';
+  });
+
+  function sectionToMarkdown(section) {
+    const title = section.querySelector('.section-title')?.innerText || '';
+    const count = section.querySelector('.section-count')?.innerText || '';
+    let md = '## ' + title + (count ? '  (' + count + ')' : '') + '\n\n';
+
+    // Role blocks
+    section.querySelectorAll('.role-block').forEach(block => {
+      const role = block.querySelector('.role-badge')?.innerText || '';
+      const desc = block.querySelector('.role-desc')?.innerText || '';
+      md += '### `' + role + '`\n';
+      if (desc) md += '_' + desc + '_\n\n';
+      block.querySelectorAll('.field-table tr:not(:first-child)').forEach(row => {
+        const cells = row.querySelectorAll('td');
+        if (cells.length < 3) return;
+        const name = cells[0]?.innerText?.trim() || '';
+        const type = cells[1]?.innerText?.trim() || '';
+        const req  = row.querySelector('.req-badge') ? 'required' : row.querySelector('.dep-badge') ? 'deprecated' : 'optional';
+        const notes = cells[cells.length - 1]?.innerText?.trim().replace(/\n+/g, ' ') || '';
+        md += '- `' + name + '` — ' + type + ' (' + req + ')' + (notes ? ': ' + notes : '') + '\n';
+      });
+      // Content part variants
+      block.querySelectorAll('.variant-item').forEach(v => {
+        const vtype = v.querySelector('.variant-type')?.innerText || '';
+        const vtags = Array.from(v.querySelectorAll('.tag')).map(t => '`' + t.innerText + '`').join(' ');
+        const note  = v.querySelector('.field-note')?.innerText?.trim().replace(/\n+/g, ' ') || '';
+        md += '- **' + vtype + '**: ' + vtags + (note ? ' — ' + note : '') + '\n';
+      });
+      md += '\n';
+    });
+
+    // Flat field tables (not inside role blocks)
+    section.querySelectorAll(':scope > .field-table, :scope > table.field-table').forEach(table => {
+      table.querySelectorAll('tr:not(:first-child)').forEach(row => {
+        const cells = row.querySelectorAll('td');
+        if (cells.length < 2) return;
+        const name  = cells[0]?.innerText?.trim() || '';
+        const type  = cells[1]?.innerText?.trim() || '';
+        const req   = row.querySelector('.req-badge') ? 'required' : row.querySelector('.dep-badge') ? 'deprecated' : 'optional';
+        const notes = cells[cells.length - 1]?.innerText?.trim().replace(/\n+/g, ' ') || '';
+        md += '- `' + name + '` — ' + type + ' (' + req + ')' + (notes ? ': ' + notes : '') + '\n';
+      });
+      md += '\n';
+    });
+
+    // Variant lists (not inside role blocks)
+    const variantLists = section.querySelectorAll(':scope > .variant-list, :scope > * > .variant-list');
+    variantLists.forEach(vl => {
+      vl.querySelectorAll('.variant-item').forEach(v => {
+        const vtype = v.querySelector('.variant-type')?.innerText || '';
+        const vtags = Array.from(v.querySelectorAll('.tag')).map(t => '`' + t.innerText + '`').join(' ');
+        const note  = v.querySelector('.field-note')?.innerText?.trim().replace(/\n+/g, ' ') || '';
+        md += '- **' + vtype + '**: ' + vtags + (note ? ' — ' + note : '') + '\n';
+      });
+      md += '\n';
+    });
+
+    // Error cards
+    section.querySelectorAll('.error-card').forEach(card => {
+      const code  = card.querySelector('.error-code')?.innerText || '';
+      const title = card.querySelector('.error-title')?.innerText || '';
+      const desc  = card.querySelector('.error-desc')?.innerText || '';
+      md += '- **' + code + '** ' + title + ' — ' + desc + '\n';
+    });
+
+    return md.trim();
+  }
+
+  function copySection(btn) {
+    const section = btn.closest('.section');
+    const md = sectionToMarkdown(section);
+    navigator.clipboard.writeText(md).then(() => {
+      btn.textContent = 'copied!';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = 'copy md';
+        btn.classList.remove('copied');
+      }, 1800);
+    });
+  }
+
+</script>
+</body>
+</html>

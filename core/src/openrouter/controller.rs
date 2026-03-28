@@ -1,111 +1,74 @@
-use crate::openrouter::discord_response::send_complete_response_as_reply;
-use crate::{
-	openrouter::{
-		api::send_request,
-		discord_response::send_placeholder_response,
-		json::serialize,
-		prompt::{build_prompt, build_prompt_with_reply},
-		streaming::handle_streaming_response,
-	},
-	Bot,
-	BotIdentity,
-};
+use crate::openrouter_sdk::messages::{AssistantMessage, ChatMessage, Content, Role, UserMessage};
+use crate::{Bot, BotIdentity};
 use anyhow::Result;
-use derive_new::new;
 use std::sync::Arc;
+use tracing::error;
 use twilight_model::channel::message::MessageType;
+use twilight_model::channel::Message;
 use crate::cache::cached_message::CachedMessage;
+use crate::openrouter_sdk::request::{ParametersBuilder, Request};
+use crate::openrouter_sdk::responses::Response;
 
-const CIRCUS_CHANNEL_ID: u64 = 1484952051916996819;
-#[derive(new)]
-pub struct MessageReply {
-    pub author: String,
-    pub content: String,
-}
-
-fn get_model(bot: &Arc<Bot>, channel_id: u64) -> &str {
-    let model: &str;
-    match bot.identity {
-        BotIdentity::Raccooneggs => match channel_id {
-            CIRCUS_CHANNEL_ID => model = "@preset/racc-free",
-            _ => model = "@preset/valeenaland",
-        },
-        BotIdentity::Gooseegs => match channel_id {
-            CIRCUS_CHANNEL_ID => model = "@preset/gooseeggs-free",
-            _ => model = "@preset/gooseeggs",
-        },
-    }
-    model
-}
-
-fn get_preset(bot: &Arc<Bot>) -> &str {
-	match bot.identity {
-		BotIdentity::Raccooneggs => "valeenaland",
-		BotIdentity::Gooseegs => "gooseeggs"
-	}
-}
-
-pub async fn handle_llm_chat(bot: &Arc<Bot>, cached_message: &CachedMessage) -> Result<()> {
-    let reply = is_reply(cached_message);
-    let prompt = match reply {
-        Some(r) => build_prompt_with_reply(cached_message, &r),
-        _ => build_prompt(cached_message),
-    };
-    let streaming = determine_streaming(cached_message);
-    let json = serialize(
-	    get_model(bot, cached_message.channel_id.get()),
-	    streaming,
-	    prompt,
-	    get_user(cached_message),
-    );
-	println!("{json}");
-    let request = send_request(bot.identity.to_string() ,json).await?;
-
-    if streaming {
-        let response_msg = send_placeholder_response(bot, cached_message).await?;
-        handle_streaming_response(bot, request, response_msg).await?;
-    } else {
-        if !request.status().is_success() {
-            anyhow::bail!(
-                "OpenRouter error: {}: {}",
-                request.status(),
-                request.text().await.unwrap_or_default()
-            )
+pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
+	let message = bot.http.message(message.channel_id, message.id).await?.model().await?;
+    let mut chat_message: Vec<ChatMessage> = Vec::new();
+    let mut current_message: Message = message.clone();
+    'reply_chain: loop {
+        chat_message.push(handle_message(current_message.clone()));
+        if let Some(ref_message) = current_message.clone().referenced_message
+            && current_message.kind == MessageType::Reply
+        {
+	        current_message = *ref_message;
+        } else {
+	        break 'reply_chain;
         }
-        let json = request.json::<serde_json::Value>().await?;
-        let text = json["choices"][0]["cached_message"]["content"]
-            .as_str()
-            .ok_or_else(|| anyhow::anyhow!("Missing content in response"))?;
-        send_complete_response_as_reply(bot, text, cached_message).await?;
     }
+	chat_message.reverse();
+	let parameters = match bot.identity {
+		BotIdentity::Raccooneggs => &bot.config.llm_config.raccooneggs,
+		BotIdentity::Gooseegs => &bot.config.llm_config.gooseeggs
+	};
+	let request = Request::new(chat_message, parameters.clone(), None).send(bot.reqwest.clone())
+	                                                                   .await;
+	match request {
+		Err(e) => error!("There was an error: {:?}", e),
+		Ok(r) => handle_llm_response(bot, r, &message).await?
+	}
+
     Ok(())
 }
 
-fn determine_streaming(cached_message: &CachedMessage) -> bool {
-    // circus channel
-    cached_message.channel_id.get() != CIRCUS_CHANNEL_ID
+async fn handle_llm_response(bot: &Arc<Bot>, response: Response, message: &Message) -> Result<()> {
+	let choices = response.choices.first();
+	let content = choices.unwrap().message.content.as_ref().unwrap().text();
+
+	bot.http
+		.create_message(message.channel_id)
+		.reply(message.id)
+		.content(content)
+		.await?
+		.model()
+		.await?;
+
+	Ok(())
 }
 
-fn get_user(cached_message: &CachedMessage) -> String {
-    cached_message
-        .author
-        .global_name
-        .clone()
-        .unwrap_or_else(|| cached_message.author.name.clone())
-}
-
-fn is_reply(cached_message: &CachedMessage) -> Option<MessageReply> {
-    if cached_message.kind == MessageType::Reply {
-        let ref_msg = cached_message.referenced_message.as_ref()?;
-        Some(MessageReply::new(
-            ref_msg.author.name.clone(),
-            ref_msg.content.clone(),
-        ))
+fn handle_message(message: Message) -> ChatMessage {
+    if message.author.bot {
+        let assistant_message = AssistantMessage::new(
+            Role::Assistant,
+            Option::from(Content::Text(message.content.clone())),
+            Option::from(message.author.name.clone()),
+            None,
+            None,
+        );
+        ChatMessage::Assistant(assistant_message)
     } else {
-        None
+        let user_message = UserMessage::new(
+            Role::User,
+            Content::Text(message.content.clone()),
+            Option::from(message.author.name.clone()),
+        );
+        ChatMessage::User(user_message)
     }
-}
-
-fn find_reply_chain(bot: &Arc<Bot>, cached_message: &CachedMessage) {
-	todo!()
 }
