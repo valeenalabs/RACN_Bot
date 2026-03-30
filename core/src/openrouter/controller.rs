@@ -1,12 +1,12 @@
 use crate::openrouter_sdk::messages::{AssistantMessage, ChatMessage, Content, Role, UserMessage};
 use crate::{Bot, BotIdentity};
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use std::sync::Arc;
 use tracing::error;
 use twilight_model::channel::message::MessageType;
 use twilight_model::channel::Message;
 use crate::cache::cached_message::CachedMessage;
-use crate::openrouter_sdk::request::{ParametersBuilder, Request};
+use crate::openrouter_sdk::request::{Request};
 use crate::openrouter_sdk::responses::Response;
 
 pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
@@ -39,8 +39,12 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 }
 
 async fn handle_llm_response(bot: &Arc<Bot>, response: Response, message: &Message) -> Result<()> {
-	let choices = response.choices.first();
-	let content = choices.unwrap().message.content.as_ref().unwrap().text();
+	let choice = response.choices.first()
+		.ok_or_else(|| anyhow!("Response had no choices!"))?;
+
+	let content = choice.message.content.as_ref()
+		.ok_or_else(|| anyhow!("Choice had no content!"))?
+		.text();
 
 	bot.http
 		.create_message(message.channel_id)

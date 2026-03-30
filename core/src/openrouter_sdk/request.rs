@@ -30,12 +30,11 @@ impl Request {
         let api_key = OPENROUTER_API_KEY.get_or_init(|| {
             dotenvy::var("OPENROUTER_API_KEY").expect("OPENROUTER_API_KEY not set!")
         });
-        let json = serde_json::to_string(&self)?;
         let response = client
             .post(API_URL)
             .bearer_auth(api_key)
             .header("X-Title", "Valeenaland")
-            .json(&json)
+            .json(&self)
             .send()
             .await?;
 
