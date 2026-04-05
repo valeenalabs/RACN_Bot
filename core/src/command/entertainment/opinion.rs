@@ -45,7 +45,7 @@ const OPINION: &[&str; 30] = &[
 	"i'm hungry",
 	"but val wont be happy",
 	"[hmm](https://tenor.com/view/hatsune-miku-wave-hello-gif-5416062270938652856] ",
-	"[valeenaland](https://tenor.com/view/val-valeena-valeenaland-quebec-gif-10067014815223178344)",
+	"[llm](https://tenor.com/view/val-valeena-llm-quebec-gif-10067014815223178344)",
 	"[bnuuyyy](https://tenor.com/view/i-tried-so-hard-and-got-so-far-but-in-the-end-it-doesn%27t\
 -even\
 -matter-i-had-to-fall-to-lose-it-all-bnuuy-gif-15256938054222636262)",

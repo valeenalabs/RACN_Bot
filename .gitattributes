@@ -1,0 +1,1 @@
+core/config/llm/** filter=git-crypt diff=git-crypt

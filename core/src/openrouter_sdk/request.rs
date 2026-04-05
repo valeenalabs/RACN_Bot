@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 use derive_builder::Builder;
 use serde_inline_default::serde_inline_default;
+use tracing::{error, debug};
 
 const API_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 static OPENROUTER_API_KEY: OnceLock<String> = OnceLock::new();
@@ -42,9 +43,29 @@ impl Request {
     }
 
     async fn handle_response(&self, res: reqwest::Response) -> Result<Response, Error> {
-        match res.error_for_status_ref() {
-            Ok(_res) => Ok(res.json::<Response>().await?),
-            Err(_) => Err(res.json::<Error>().await?),
+        let status = res.status();
+        let body_text = res.text().await.unwrap_or_else(|_| "(failed to read body)".to_string());
+
+        debug!("OpenRouter response: status={}, body={}", status, body_text);
+
+        if status.is_success() {
+            serde_json::from_str::<Response>(&body_text)
+                .map_err(|e| {
+                    error!("Failed to deserialize Response: {}", e);
+                    Error::new(Some(status.as_u16()), format!("Response deserialization failed: {}", e), None)
+                })
+        } else {
+            match serde_json::from_str::<Error>(&body_text) {
+                Ok(err) => Err(err),
+                Err(parse_err) => {
+                    error!("Failed to deserialize Error from response: {} (body: {})", parse_err, body_text);
+                    Err(Error::new(
+                        Some(status.as_u16()),
+                        format!("Error response deserialization failed: {}", parse_err),
+                        None
+                    ))
+                }
+            }
         }
     }
 }

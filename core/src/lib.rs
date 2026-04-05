@@ -4,11 +4,19 @@ use crate::config::load::{load_config, Config};
 use anyhow::{Context, Result};
 use derive_new::new;
 use std::sync::Arc;
+use std::time::Duration;
+use opentelemetry::global;
+use opentelemetry::global::BoxedTracer;
+use opentelemetry::trace::TracerProvider;
+use opentelemetry_otlp::WithExportConfig;
+use opentelemetry_sdk::Resource;
+use opentelemetry_sdk::trace::{SimpleSpanProcessor, SdkTracerProvider, BatchSpanProcessor};
 use strum::{Display, EnumIs};
 use tracing::warn;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{EnvFilter, Layer};
+use tracing_subscriber::filter::Targets;
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
 use twilight_model::gateway::{Intents, ShardId};
@@ -45,8 +53,8 @@ pub enum BotIdentity {
 
 // Handles all the bot starting boilerplate
 pub async fn run(bot_identity: BotIdentity) -> Result<()> {
-    init_logging();
-
+	init_logging();
+	init_tracing();
     rustls::crypto::ring::default_provider()
         .install_default()
         .expect("Failed to install rustls CryptoProvider");
@@ -88,14 +96,34 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
 
         tokio::spawn(event::dispatcher(bot.clone(), event));
     }
+
     Ok(())
 }
 
 fn init_logging() {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    // Create a filter that silences wordcloud-rs
-    tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer())
-        .with(filter)
-        .init();
+	let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+	// Create a filter that silences wordcloud-rs
+	tracing_subscriber::registry()
+		.with(tracing_subscriber::fmt::layer())
+		.with(filter)
+		.init();
+}
+
+pub fn init_tracing() -> SdkTracerProvider {
+	let exporter = opentelemetry_otlp::SpanExporter::builder()
+		.with_tonic()
+		.with_endpoint("http://localhost:4317")
+		.with_timeout(Duration::from_secs(3))
+		.build()
+		.expect("Failed to build OTLP span exporter");
+
+	let resource = Resource::builder()
+		.with_attribute(opentelemetry::KeyValue::new("service.name", "valeenaland"))
+		.build();
+	let tracer_provider = opentelemetry_sdk::trace::SdkTracerProvider::builder()
+		.with_batch_exporter(exporter)
+		.with_resource(resource)
+		.build();
+	global::set_tracer_provider(tracer_provider.clone());
+	tracer_provider
 }

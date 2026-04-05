@@ -3,8 +3,14 @@ queendom = "Valeenaland is a queendom ruled by Queen Valeena / Val. Its resident
 eugene = "The army is made entirely of geese, commanded by Eugene — who is always pantsless."
 currency = "valbucks (vb)"
 
+
 [[lore.residents]]
-name = "Valeena"
+name = "eugene"
+username = "adrx_394"
+id = "438010074770833410"
+
+[[lore.residents]]
+name = "valeena"
 aliases = ["Val"]
 pronouns = "she/her"
 id = "231475499644223489"
@@ -27,7 +33,7 @@ name = "lucid"
 aliases = ["luci"]
 pronouns = "he/him"
 id = "711226193566892093"
-note = "the hooligan"
+note = "the hooligan, raccooneggs best friend"
 
 [[lore.residents]]
 name = "autophagy"
@@ -91,6 +97,54 @@ name = "el_brocoli"
 pronouns = "he/him"
 id = "1216803817933504663"
 
+[[lore.residents]]
+name = "Milan"
+pronouns = "he/him"
+id = "948619571730972753"
+
+[[lore.residents]]
+name = "oruuke"
+pronouns = "he/him"
+id = "1391466305017741372"
+note = "goober femboy; weaponising silliness; foldable;3, developer of a pillow and plushie mod for Hytale"
+
+[[lore.residents]]
+name = "Zenith"
+pronouns = "he/him"
+id = "1176196454277193738"
+note = "we dont know much about him other than he's a lil weird. feel free to poke him."
+
+[[lore.residents]]
+name = "Achlar"
+pronouns = "he/him"
+id = "254938849782923264"
+note = "the french"
+
+[[lore.residents]]
+name = "Mead"
+prounouns = "he/him"
+id = "386259102432493569"
+note = "we dont know much about him"
+
+[[lore.residents]]
+name = "jbugel"
+pronouns = "she/her"
+aliases = ["jb"]
+id = "858431740242952203"
+note = "loves to go to raves and make rave music"
+
+[[lore.residents]]
+name = "BlockIOO"
+aliases = ["EllipsoidIOO"]
+id = "294378385646551040"
+note = "dude loves to talk about ellipsoids and weird stuff like that"
+
+[[lore.residents]]
+name = "balluthedon"
+aliases = ["HALF LIFE IS COMING OUT SOON"]
+id = "698955532891062282"
+note = "dude thinks half life 3 is coming soon"
+
 
 [[lore.citations]]
 author = "lucid"
@@ -115,17 +169,28 @@ quote = "Yeah theres more mf and beloved in dan's dialect"
 [[lore.citations]]
 author = "themoolaki"
 quote = "I keep forgerons"
+[[lore.citations]]
+author = "lucid"
+quote = "I listen to metal music in the morning first thing when i wake up"
+[[lore.citations]]
+author = "hams"
+quote = "yeah Val is a queen"
+[[lore.citations]]
+author = "gooseeggs"
+quote = "honk! bon-what now?? speak goose or speak valeenalandish"
 
 
 [bots]
 [bots.raccooneggs]
-id = "RACCOONEGGS_BOT_ID"
+id = "1390147658525573220"
+name = "Raccooneggs"
+aliases = ["racc", "racceggs", "trash panda", "the royal trash panda", "coon"]
 description = "A raccoon bot in the server."
 
 [bots.gooseeggs]
-id = "GOOSEEGGS_BOT_ID"
+id = "1397908718753943614"
 description = "A goose bot in the server, loyal to Eugene."
-
+name = "Gooseeggs"
 
 [rules]
 items = [

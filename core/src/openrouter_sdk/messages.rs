@@ -102,7 +102,7 @@ pub enum ContentPart {
 	VideoUrl { video_url: VideoUrl },
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
+#[derive(new, Serialize, Deserialize, PartialEq, Debug, Clone)]
 pub struct ImageUrl {
 	pub url: String,
 	pub detail: Option<ImageDetail>,
@@ -116,7 +116,7 @@ pub enum ImageDetail {
 	High,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Clone, Debug)]
+#[derive(new, Serialize, Deserialize, PartialEq, Clone, Debug)]
 pub struct VideoUrl {
 	pub url: String,
 }
