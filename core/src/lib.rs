@@ -1,4 +1,6 @@
 use crate::cache::CustomInMemoryCache;
+use crate::command::register_commands;
+use crate::config::load::{load_config, Config};
 use anyhow::{Context, Result};
 use derive_new::new;
 use std::sync::Arc;
@@ -12,8 +14,6 @@ use twilight_http::Client as DiscordClient;
 use twilight_model::gateway::{Intents, ShardId};
 use twilight_model::id::marker::ApplicationMarker;
 use twilight_model::id::Id;
-use crate::command::register_commands;
-use crate::config::load::{load_config, Config};
 
 pub mod bookmark;
 pub mod cache;
@@ -25,6 +25,7 @@ pub mod game;
 pub mod openrouter;
 pub mod openrouter_sdk;
 pub mod util;
+pub mod brave_sdk;
 
 #[derive(new)]
 pub struct Bot {
@@ -32,14 +33,14 @@ pub struct Bot {
     pub app_id: Id<ApplicationMarker>,
     pub cache: CustomInMemoryCache,
     pub identity: BotIdentity,
-	pub config: Config,
+    pub config: Config,
     pub reqwest: reqwest::Client,
 }
 
 #[derive(Clone, Display, PartialEq, EnumIs, Copy)]
 pub enum BotIdentity {
     Raccooneggs,
-    Gooseegs,
+    Gooseeggs,
 }
 
 // Handles all the bot starting boilerplate
@@ -62,31 +63,31 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
     let reqwest = reqwest::Client::new();
     let http = DiscordClient::new(discord_token.clone());
     let cache = CustomInMemoryCache::new();
-	let app_id = http.current_user_application().await?.model().await?.id;
-	let config = load_config()?;
-	let bot = &Arc::new(Bot::new(http, app_id, cache, bot_identity, config, reqwest));
+    let app_id = http.current_user_application().await?.model().await?.id;
+    let config = load_config()?;
+    let bot = &Arc::new(Bot::new(http, app_id, cache, bot_identity, config, reqwest));
 
-	if bot_identity.is_raccooneggs() {
-		register_commands(&bot).await?;
-	}
+    if bot_identity.is_raccooneggs() {
+        register_commands(bot).await?;
+    }
 
-	let intents = Intents::GUILD_MESSAGES
-		| Intents::MESSAGE_CONTENT
-		| Intents::GUILDS
-		| Intents::GUILD_MESSAGE_REACTIONS;
-	let mut shard = Shard::new(ShardId::ONE, discord_token.clone(), intents);
+    let intents = Intents::GUILD_MESSAGES
+        | Intents::MESSAGE_CONTENT
+        | Intents::GUILDS
+        | Intents::GUILD_MESSAGE_REACTIONS;
+    let mut shard = Shard::new(ShardId::ONE, discord_token.clone(), intents);
 
-	while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
-		let Ok(event) = item else {
-			warn!(source = ?item.unwrap_err(), "error receiving event");
+    while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
+        let Ok(event) = item else {
+            warn!(source = ?item.unwrap_err(), "error receiving event");
 
-			continue;
-		};
+            continue;
+        };
 
-		bot.cache.update(&event);
+        bot.cache.update(&event);
 
-		tokio::spawn(event::dispatcher(bot.clone(), event));
-	}
+        tokio::spawn(event::dispatcher(bot.clone(), event));
+    }
     Ok(())
 }
 
