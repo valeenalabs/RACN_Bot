@@ -32,4 +32,5 @@ twilight-gateway = "0.17.1"
 derive_builder = "0.20.2"
 serde-inline-default = "1.0.1"
 toml = "1.1.0"
+clap = { version = "4.6.0", features = ["derive"] }
 
