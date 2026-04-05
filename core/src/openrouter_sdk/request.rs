@@ -133,3 +133,4 @@ pub struct Parameters {
     #[serde_inline_default(None)]
     pub top_logprobs: Option<f64>,
 }
+

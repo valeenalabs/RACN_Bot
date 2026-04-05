@@ -8,73 +8,78 @@ pub enum ChatMessage {
 	User(UserMessage),
 	Assistant(AssistantMessage),
 	Tool(ToolMessage),
-	System(SystemMessage)
+	System(SystemMessage),
 }
 
+#[serde_inline_default]
 #[derive(new, Serialize)]
 pub struct UserMessage {
-    pub role: Role,
-    pub content: Content,
+	#[serde_inline_default(Role::User)]
+	pub role: Role,
+	pub content: Content,
 	#[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+	pub name: Option<String>,
 }
 
 #[serde_inline_default]
 #[derive(new, Serialize, Deserialize)]
 pub struct AssistantMessage {
-    pub role: Role,
+	#[serde_inline_default(Role::Assistant)]
+	pub role: Role,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[serde_inline_default(None)]
-    pub content: Option<Content>,
+	pub content: Option<Content>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[serde_inline_default(None)]
-    pub name: Option<String>,
+	pub name: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[serde_inline_default(None)]
-    pub refusal: Option<String>,
+	pub refusal: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[serde_inline_default(None)]
-    pub reasoning: Option<String>,
+	pub reasoning: Option<String>,
 }
 
 #[derive(new, Serialize)]
 pub struct ToolMessage {
-    pub role: Role,
-    pub content: String,
-    pub tool_call_id: String,
+	pub role: Role,
+	pub content: String,
+	pub tool_call_id: String,
 }
 
+#[serde_inline_default]
 #[derive(new, Serialize)]
 pub struct SystemMessage {
-    pub role: Role,
-    pub content: String,
+	#[serde_inline_default(Role::System)]
+	pub role: Role,
+	pub content: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+	#[serde_inline_default(None)]
+	pub name: Option<String>,
 }
-
-
 
 #[derive(Copy, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[derive(Debug, PartialEq)]
 pub enum Role {
-    Assistant,
-    User,
-    System,
-    Tool,
+	Assistant,
+	User,
+	System,
+	Tool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Clone, Debug)]
 #[serde(untagged)]
 pub enum Content {
-    Text(String),
-    Parts(Vec<ContentPart>),
+	Text(String),
+	Parts(Vec<ContentPart>),
 }
 
 impl Content {
 	pub fn text(&self) -> &str {
 		match self {
 			Content::Text(t) => t,
-			_ => ""
+			_ => "",
 		}
 	}
 
@@ -89,29 +94,29 @@ impl Content {
 	}
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ContentPart {
-    Text { text: String },
-    ImageUrl { image_url: ImageUrl },
-    VideoUrl { video_url: VideoUrl },
+	Text { text: String },
+	ImageUrl { image_url: ImageUrl },
+	VideoUrl { video_url: VideoUrl },
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
 pub struct ImageUrl {
-    pub url: String,
-    pub detail: Option<ImageDetail>,
+	pub url: String,
+	pub detail: Option<ImageDetail>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "lowercase")]
 pub enum ImageDetail {
-    Auto,
-    Low,
-    High,
+	Auto,
+	Low,
+	High,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Clone, Debug)]
 pub struct VideoUrl {
-    pub url: String,
+	pub url: String,
 }
