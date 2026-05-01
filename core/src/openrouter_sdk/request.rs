@@ -5,7 +5,7 @@ use crate::openrouter_sdk::responses::Response;
 use anyhow::Result;
 use derive_new::new;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::OnceLock;
 use derive_builder::Builder;
 use serde_inline_default::serde_inline_default;
@@ -18,7 +18,7 @@ static OPENROUTER_API_KEY: OnceLock<String> = OnceLock::new();
 #[serde_inline_default]
 #[derive(new, Serialize)]
 pub struct Request {
-    pub messages: Vec<ChatMessage>,
+    pub messages: VecDeque<ChatMessage>,
     #[serde(flatten)]
     pub parameters: Parameters,
     #[serde(skip_serializing_if = "Option::is_none")]

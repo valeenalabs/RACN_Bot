@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use crate::cache::cached_message::CachedMessage;
 use crate::openrouter_sdk::messages::VideoUrl as VideoUrlStruct;
 use crate::openrouter_sdk::messages::{
@@ -25,13 +26,13 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 	let channel_id = message.channel_id;
 	let message_id = message.id;
 
-	let mut chat_message: Vec<ChatMessage> = Vec::new();
+	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, &message).await;
 
 	// Initialized as the message being received
 	//let mut current_message: Message = message.clone();
-	let mut current_message: Option<Message> = Some(message);
+	//let mut current_message: Option<Message> = Some(message);
 
-	'reply_chain: loop {
+	/*'reply_chain: loop {
 		match current_message {
 			Some(msg) => {
 				info!("Found a message. Handling it!");
@@ -46,7 +47,7 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 			},
 			None => break 'reply_chain
 		}
-	}
+	}*/
 
 	let parameters = match bot.identity {
 		BotIdentity::Raccooneggs => &bot.config.raccooneggs.parameters,
@@ -63,8 +64,8 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 	};
 
 
-	chat_message.push(ChatMessage::System(prompt));
-	chat_message.reverse();
+	chat_message.push_front(ChatMessage::System(prompt));
+	//chat_message.reverse();
 
 	info!("chat_message len: {}", chat_message.len());
 
@@ -82,6 +83,29 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 	}
 
 	Ok(())
+}
+
+async fn follow_reply_chain(bot: &Arc<Bot>, message: &Message) -> VecDeque<ChatMessage> {
+	let mut reply_chain: VecDeque<ChatMessage> = VecDeque::new();
+	reply_chain.push_back(handle_message(message.clone()));
+	if let Some(ref_message) = message.referenced_message.as_ref() {
+		let fetched = fetch_message(bot, &*ref_message).await;
+		Box::pin(follow_reply_chain(bot, &fetched)).await;
+	}
+	reply_chain
+}
+
+async fn fetch_message(bot: &Arc<Bot>, message: &Message) -> Message {
+	let fetched = bot.http
+		.message(message.channel_id, message.id)
+		.await
+		.unwrap()
+		.model()
+		.await
+		.unwrap();
+
+	fetched
+
 }
 
 async fn handle_llm_response(bot: &Arc<Bot>, response: Response, channel_id: Id<ChannelMarker>,
