@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use crate::cache::CustomInMemoryCache;
 use crate::command::register_commands;
 use crate::config::load::{load_config, Config};
@@ -6,21 +7,19 @@ use derive_new::new;
 use std::sync::Arc;
 use std::time::Duration;
 use opentelemetry::global;
-use opentelemetry::global::BoxedTracer;
-use opentelemetry::trace::TracerProvider;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::Resource;
-use opentelemetry_sdk::trace::{SimpleSpanProcessor, SdkTracerProvider, BatchSpanProcessor};
+use opentelemetry_sdk::trace::{SdkTracerProvider};
 use strum::{Display, EnumIs};
 use tracing::warn;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::{EnvFilter, Layer};
-use tracing_subscriber::filter::Targets;
+use tracing_subscriber::{EnvFilter};
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
+use twilight_model::channel::Message;
 use twilight_model::gateway::{Intents, ShardId};
-use twilight_model::id::marker::ApplicationMarker;
+use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 use twilight_model::id::Id;
 
 pub mod bookmark;
@@ -43,6 +42,7 @@ pub struct Bot {
     pub identity: BotIdentity,
     pub config: Config,
     pub reqwest: reqwest::Client,
+	pub startup_cache: HashMap<Id<MessageMarker>, Message>
 }
 
 #[derive(Clone, Display, PartialEq, EnumIs, Copy)]
@@ -73,7 +73,23 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
     let cache = CustomInMemoryCache::new();
     let app_id = http.current_user_application().await?.model().await?.id;
     let config = load_config()?;
-    let bot = &Arc::new(Bot::new(http, app_id, cache, bot_identity, config, reqwest));
+	let startup_cache = {
+		const CHANNEL_ID: Id<ChannelMarker> = Id::new(1378492372970766488);
+		let mut hashmap: HashMap<Id<MessageMarker>, Message> = HashMap::with_capacity(100);
+		let messages = http
+			.channel_messages(CHANNEL_ID)
+			.limit(100)
+			.await?
+			.model()
+			.await?;
+
+		for m in messages.iter() {
+			hashmap.insert(m.id, m.clone());
+		}
+		hashmap
+	};
+    let bot = &Arc::new(Bot::new(http, app_id, cache, bot_identity, config, reqwest,
+                                 startup_cache));
 
     if bot_identity.is_raccooneggs() {
         register_commands(bot).await?;
