@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::ops::Deref;
 use crate::cache::cached_message::CachedMessage;
 use crate::openrouter_sdk::messages::VideoUrl as VideoUrlStruct;
 use crate::openrouter_sdk::messages::{
@@ -26,28 +27,7 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 	let channel_id = message.channel_id;
 	let message_id = message.id;
 
-	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, &message).await;
-
-	// Initialized as the message being received
-	//let mut current_message: Message = message.clone();
-	//let mut current_message: Option<Message> = Some(message);
-
-	/*'reply_chain: loop {
-		match current_message {
-			Some(msg) => {
-				info!("Found a message. Handling it!");
-				chat_message.push(handle_message(msg.clone()));
-				if let Some(ref_message) = msg.clone().referenced_message {
-					info!("Found a referenced message!");
-					current_message = Some(*ref_message);
-				} else {
-					info!("No referenced message!");
-					current_message = None;
-				}
-			},
-			None => break 'reply_chain
-		}
-	}*/
+	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, message).await;
 
 	let parameters = match bot.identity {
 		BotIdentity::Raccooneggs => &bot.config.raccooneggs.parameters,
@@ -85,27 +65,27 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 	Ok(())
 }
 
-async fn follow_reply_chain(bot: &Arc<Bot>, message: &Message) -> VecDeque<ChatMessage> {
+async fn follow_reply_chain(bot: &Arc<Bot>, message: Message) -> VecDeque<ChatMessage> {
 	let mut reply_chain: VecDeque<ChatMessage> = VecDeque::new();
-	reply_chain.push_back(handle_message(message.clone()));
-	if let Some(ref_message) = message.referenced_message.as_ref() {
-		let fetched = fetch_message(bot, &*ref_message).await;
-		Box::pin(follow_reply_chain(bot, &fetched)).await;
+	let mut current_message: Message = message;
+	reply_chain.push_back(handle_message(current_message.clone()));
+	while let Some(ref_message) = current_message.referenced_message.as_ref() {
+		current_message = fetch_message(bot, *ref_message.clone()).await;
+		reply_chain.push_back(handle_message(current_message.clone()))
 	}
+
 	reply_chain
 }
 
-async fn fetch_message(bot: &Arc<Bot>, message: &Message) -> Message {
-	let fetched = bot.http
+async fn fetch_message(bot: &Arc<Bot>, message: Message) -> Message {
+	info!("fetching {}", message.id);
+	bot.http
 		.message(message.channel_id, message.id)
 		.await
 		.unwrap()
 		.model()
 		.await
-		.unwrap();
-
-	fetched
-
+		.unwrap()
 }
 
 async fn handle_llm_response(bot: &Arc<Bot>, response: Response, channel_id: Id<ChannelMarker>,
