@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use std::ops::Deref;
 use crate::cache::cached_message::CachedMessage;
 use crate::openrouter_sdk::messages::VideoUrl as VideoUrlStruct;
 use crate::openrouter_sdk::messages::{
@@ -17,13 +16,6 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker};
 
 pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
-	let message = bot
-		.http
-		.message(message.channel_id, message.id)
-		.await?
-		.model()
-		.await?;
-
 	let channel_id = message.channel_id;
 	let message_id = message.id;
 
@@ -42,7 +34,6 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 			SystemMessage::new(Role::System, bot.config.gooseeggs.prompt.clone(), None)
 		}
 	};
-
 
 	chat_message.push_front(ChatMessage::System(prompt));
 	//chat_message.reverse();
@@ -65,27 +56,38 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 	Ok(())
 }
 
-async fn follow_reply_chain(bot: &Arc<Bot>, message: Message) -> VecDeque<ChatMessage> {
+async fn follow_reply_chain(bot: &Arc<Bot>, message: &CachedMessage) -> VecDeque<ChatMessage> {
+	// container for the reply chain
 	let mut reply_chain: VecDeque<ChatMessage> = VecDeque::new();
-	let mut current_message: Message = message;
-	reply_chain.push_back(handle_message(current_message.clone()));
+
+	// current message initialized as the ref to the original message
+	let mut current_message = message.referenced_message.clone().unwrap();
+	// adds the original message to the vec
+	reply_chain.push_back(handle_message(&current_message.clone()));
+
+	// will loop through the reply chain
 	while let Some(ref_message) = current_message.referenced_message.as_ref() {
-		current_message = fetch_message(bot, *ref_message.clone()).await;
-		reply_chain.push_back(handle_message(current_message.clone()))
+		let fetched = fetch_message(bot, ref_message.channel_id, ref_message.id).await;
+		reply_chain.push_back(handle_message(ref_message));
+		current_message = Box::from(fetched);
+
 	}
 
 	reply_chain
 }
 
-async fn fetch_message(bot: &Arc<Bot>, message: Message) -> Message {
-	info!("fetching {}", message.id);
-	bot.http
-		.message(message.channel_id, message.id)
-		.await
-		.unwrap()
-		.model()
-		.await
-		.unwrap()
+async fn fetch_message(bot: &Arc<Bot>, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Message {
+	if let Some(cached_message) = bot.cache.message(message_id).unwrap().referenced_message.as_ref() {
+		cached_message.as_ref().clone()
+	} else {
+		bot.http
+		   .message(channel_id, message_id)
+		   .await
+		   .unwrap()
+		   .model()
+		   .await
+		   .unwrap()
+	}
 }
 
 async fn handle_llm_response(bot: &Arc<Bot>, response: Response, channel_id: Id<ChannelMarker>,
@@ -115,7 +117,7 @@ async fn handle_llm_response(bot: &Arc<Bot>, response: Response, channel_id: Id<
 	Ok(())
 }
 
-fn handle_message(message: Message) -> ChatMessage {
+fn handle_message(message: &Message) -> ChatMessage {
 	// fetches (in order) server nickname, global display name, then username
 	let name = message
 		.member
