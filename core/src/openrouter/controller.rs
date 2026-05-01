@@ -16,10 +16,11 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker};
 
 pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
+	let message: Message = message.into();
 	let channel_id = message.channel_id;
 	let message_id = message.id;
 
-	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, message).await;
+	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, &message).await;
 
 	let parameters = match bot.identity {
 		BotIdentity::Raccooneggs => &bot.config.raccooneggs.parameters,
@@ -56,30 +57,31 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Resu
 	Ok(())
 }
 
-async fn follow_reply_chain(bot: &Arc<Bot>, message: &CachedMessage) -> VecDeque<ChatMessage> {
+async fn follow_reply_chain(bot: &Arc<Bot>, message: &Message) -> VecDeque<ChatMessage> {
 	// container for the reply chain
 	let mut reply_chain: VecDeque<ChatMessage> = VecDeque::new();
 
 	// current message initialized as the ref to the original message
-	let mut current_message: Message = message.into();
+	let mut current_message: Message = message.clone();
 	// adds the original message to the vec
 	reply_chain.push_back(handle_message(&current_message.clone()));
 
 	// will loop through the reply chain
 	while let Some(ref_message) = current_message.referenced_message.as_ref() {
 		let fetched = fetch_message(bot, ref_message.channel_id, ref_message.id).await;
-		reply_chain.push_back(handle_message(ref_message));
-		current_message = *Box::from(fetched);
-
+		reply_chain.push_back(handle_message(&fetched));
+		current_message = fetched;
 	}
 
 	reply_chain
 }
 
 async fn fetch_message(bot: &Arc<Bot>, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Message {
-	if let Some(cached_message) = bot.cache.message(message_id).unwrap().referenced_message.as_ref() {
+	if let Some(cached_message) = bot.cache.message(message_id) {
+		let cached_message: &CachedMessage = cached_message.value();
+		let message: Message = cached_message.into();
 		info!("Cache hit for {}", message_id);
-		cached_message.as_ref().clone()
+		message
 	} else {
 		info!("No cache hit for {}", message_id);
 		bot.http
@@ -131,6 +133,7 @@ fn handle_message(message: &Message) -> ChatMessage {
 	// format: user (ID: <id>): <message>
 	let content = format!("{} (ID: {}): {}", name, user_id, message.content);
 	if message.author.bot {
+		info!("bot message");
 		let assistant_message = AssistantMessage::new(
 			Role::Assistant,
 			Option::from(Content::Text(message.content.clone())),
@@ -140,6 +143,7 @@ fn handle_message(message: &Message) -> ChatMessage {
 		);
 		ChatMessage::Assistant(assistant_message)
 	} else {
+		info!("user msg");
 		let mut content_part: Vec<ContentPart> = Vec::new();
 		content_part.append(&mut collect_attachments(message.clone()));
 		content_part.append(&mut collect_embeds(message.clone()));
