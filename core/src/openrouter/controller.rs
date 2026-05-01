@@ -61,7 +61,7 @@ async fn follow_reply_chain(bot: &Arc<Bot>, message: &CachedMessage) -> VecDeque
 	let mut reply_chain: VecDeque<ChatMessage> = VecDeque::new();
 
 	// current message initialized as the ref to the original message
-	let mut current_message = message.referenced_message.clone().unwrap();
+	let mut current_message: Message = message.into();
 	// adds the original message to the vec
 	reply_chain.push_back(handle_message(&current_message.clone()));
 
@@ -69,7 +69,7 @@ async fn follow_reply_chain(bot: &Arc<Bot>, message: &CachedMessage) -> VecDeque
 	while let Some(ref_message) = current_message.referenced_message.as_ref() {
 		let fetched = fetch_message(bot, ref_message.channel_id, ref_message.id).await;
 		reply_chain.push_back(handle_message(ref_message));
-		current_message = Box::from(fetched);
+		current_message = *Box::from(fetched);
 
 	}
 
@@ -78,8 +78,10 @@ async fn follow_reply_chain(bot: &Arc<Bot>, message: &CachedMessage) -> VecDeque
 
 async fn fetch_message(bot: &Arc<Bot>, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Message {
 	if let Some(cached_message) = bot.cache.message(message_id).unwrap().referenced_message.as_ref() {
+		info!("Cache hit for {}", message_id);
 		cached_message.as_ref().clone()
 	} else {
+		info!("No cache hit for {}", message_id);
 		bot.http
 		   .message(channel_id, message_id)
 		   .await

@@ -106,6 +106,89 @@ pub struct CachedMessage {
     pub webhook_id: Option<Id<WebhookMarker>>,
 }
 
+impl From<CachedMessage> for Message {
+	fn from(message: CachedMessage) -> Self {
+		Self {
+			activity: message.activity,
+			application: message.application,
+			application_id: message.application_id,
+			attachments: message.attachments,
+			author: message.author,
+			call: message.call,
+			channel_id: message.channel_id,
+			components: message.components,
+			content: message.content,
+			edited_timestamp: message.edited_timestamp,
+			embeds: message.embeds,
+			flags: message.flags,
+			guild_id: message.guild_id,
+			id: message.id,
+			interaction: None,
+			interaction_metadata: message.interaction_metadata,
+			kind: message.kind,
+			member: message.member,
+			mention_channels: message.mention_channels,
+			mention_everyone: message.mention_everyone,
+			mention_roles: message.mention_roles,
+			mentions: message.mentions,
+			message_snapshots: message.message_snapshots,
+			pinned: message.pinned,
+			poll: None,
+			reactions: message.reactions,
+			reference: message.reference,
+			referenced_message: message.referenced_message,
+			role_subscription_data: message.role_subscription_data,
+			sticker_items: message.sticker_items,
+			timestamp: message.timestamp,
+			thread: message.thread,
+			tts: message.tts,
+			webhook_id: message.webhook_id,
+		}
+	}
+}
+
+impl From<&CachedMessage> for Message {
+	fn from(message: &CachedMessage) -> Self {
+		let message = message.clone();
+		Self {
+			activity: message.activity,
+			application: message.application,
+			application_id: message.application_id,
+			attachments: message.attachments,
+			author: message.author,
+			call: message.call,
+			channel_id: message.channel_id,
+			components: message.components,
+			content: message.content,
+			edited_timestamp: message.edited_timestamp,
+			embeds: message.embeds,
+			flags: message.flags,
+			guild_id: message.guild_id,
+			id: message.id,
+			interaction: None,
+			interaction_metadata: message.interaction_metadata,
+			kind: message.kind,
+			member: message.member,
+			mention_channels: message.mention_channels,
+			mention_everyone: message.mention_everyone,
+			mention_roles: message.mention_roles,
+			mentions: message.mentions,
+			message_snapshots: message.message_snapshots,
+			pinned: message.pinned,
+			poll: None,
+			reactions: message.reactions,
+			reference: message.reference,
+			referenced_message: message.referenced_message,
+			role_subscription_data: message.role_subscription_data,
+			sticker_items: message.sticker_items,
+			timestamp: message.timestamp,
+			thread: message.thread,
+			tts: message.tts,
+			webhook_id: message.webhook_id,
+		}
+	}
+}
+
 impl From<Message> for CachedMessage {
     fn from(message: Message) -> Self {
         Self {
