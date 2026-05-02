@@ -1,6 +1,6 @@
 use crate::Bot;
 use std::sync::Arc;
-use sqlx::{Pool, Sqlite};
+use sqlx::{Pool, QueryBuilder, Sqlite};
 use twilight_model::channel::Message;
 use twilight_model::id::marker::MessageMarker;
 use twilight_model::id::Id;
@@ -33,6 +33,16 @@ impl From<Message> for CachedMessageRow {
 	}
 }
 
+impl From<&Message> for CachedMessageRow {
+	fn from(message: &Message) -> Self {
+        Self {
+	        id: message.id.to_string(),
+	        timestamp: message.timestamp.as_micros(),
+	        data: serde_json::to_string(&message).unwrap()
+        }
+    }
+}
+
 pub async fn cache_message(pool: &Arc<Pool<Sqlite>>, message: impl Into<CachedMessageRow>) ->
                                                                                    anyhow::Result<
 	()> {
@@ -51,15 +61,44 @@ pub async fn cache_message(pool: &Arc<Pool<Sqlite>>, message: impl Into<CachedMe
 	Ok(())
 }
 
+pub async fn bulk_insert(pool: &Arc<Pool<Sqlite>>, messages: Vec<Message>) -> anyhow::Result<()> {
+	let mut conn = pool.acquire().await?;
+	let rows: Vec<CachedMessageRow> = messages
+		.iter()
+		.map(|m| m.into())
+		.collect::<Vec<CachedMessageRow>>();
+
+	let mut query_builder: QueryBuilder<Sqlite> = QueryBuilder::new(
+		"INSERT INTO messages (id, timestamp, data)\
+		VALUES(?, ?, ?)"
+	);
+
+	query_builder.push_values(rows.into_iter(), |mut b, r| {
+		b
+			.push_bind(r.id)
+			.push_bind(r.timestamp)
+			.push_bind(r.data);
+	});
+
+	query_builder.build().execute(&mut *conn).await?;
+
+	Ok(())
+
+}
+
 pub async fn get_message_by_id(
 	pool: &Arc<Pool<Sqlite>>,
 	id: Id<MessageMarker>,
-) -> anyhow::Result<CachedMessage> {
+) -> anyhow::Result<Option<CachedMessage>> {
 	let mut conn = pool.acquire().await?;
-	let result: CachedMessageRow = sqlx::query_as("SELECT * FROM messages WHERE id = ?")
+	let result: Option<CachedMessageRow> = sqlx::query_as("SELECT * FROM messages WHERE id = ?")
 		.bind(id.get().to_string())
-		.fetch_one(&mut *conn)
+		.fetch_optional(&mut *conn)
 		.await?;
 
-	Ok(result.into())
+	if let Some(r) = result {
+		Ok(Option::from(CachedMessage::from(r)))
+	}  else {
+		Ok(None)
+	}
 }

@@ -3,11 +3,12 @@ use super::operations;
 
 use serde::{Deserialize, Serialize};
 use sqlx::{Pool, Sqlite};
-use twilight_model::channel::{Attachment, Message};
-use twilight_model::channel::message::{Embed, MessageReference, MessageSticker, MessageType};
+use twilight_model::channel::{Attachment, Channel, Message};
+use twilight_model::channel::message::{Embed, Mention, MessageReference, MessageSticker, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker, UserMarker};
+use twilight_model::user::User;
 use twilight_model::util::Timestamp;
 use crate::cache::custom_cache::CacheableMessage;
 use crate::cache::custom_cache::message::operations::CachedMessageRow;
@@ -15,16 +16,17 @@ use crate::cache::custom_cache::message::operations::CachedMessageRow;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CachedMessage {
 	pub attachments: Vec<Attachment>,
-	author: Id<UserMarker>,
-	channel_id: Id<ChannelMarker>,
+	pub author: User,
+	pub channel_id: Id<ChannelMarker>,
 	pub content: String,
 	pub embeds: Vec<Embed>,
-	id: Id<MessageMarker>,
-	kind: MessageType,
-	member: Option<PartialMember>,
-	pub mentions: Vec<Id<UserMarker>>,
-	reference: Option<MessageReference>,
-	sticker_items: Vec<MessageSticker>,
+	pub id: Id<MessageMarker>,
+	pub kind: MessageType,
+	pub member: Option<PartialMember>,
+	pub mentions: Vec<Mention>,
+	pub reference: Option<MessageReference>,
+	pub referenced_message: Option<Box<Message>>,
+	pub sticker_items: Vec<MessageSticker>,
 	pub timestamp: Timestamp,
 }
 
@@ -35,12 +37,8 @@ impl CachedMessage {
 		&self.attachments
 	}
 
-	pub const fn author(&self) -> Id<UserMarker> {
-		self.author
-	}
-
-	pub const fn channel_id(&self) -> Id<ChannelMarker> {
-		self.channel_id
+	pub const fn author_id(&self) -> Id<UserMarker> {
+		self.author.id
 	}
 
 	pub fn content(&self) -> &str {
@@ -63,10 +61,6 @@ impl CachedMessage {
 		self.member.as_ref()
 	}
 
-	pub fn mentions(&self) -> &[Id<UserMarker>] {
-		&self.mentions
-	}
-
 	pub const fn reference(&self) -> Option<&MessageReference> {
 		self.reference.as_ref()
 	}
@@ -80,10 +74,58 @@ impl CachedMessage {
 	}
 }
 
-impl From<CachedMessageRow> for CachedMessage {
-	fn from(message: CachedMessageRow) -> Self {
+impl From<Option<CachedMessageRow>> for CachedMessage {
+	fn from(message: Option<CachedMessageRow>) -> Self {
+		let message = message.unwrap();
 		serde_json::from_str(&message.data).unwrap()
 	}
+}
+
+impl From<CachedMessageRow> for CachedMessage {
+	fn from(message: CachedMessageRow) -> Self {
+        serde_json::from_str(&message.data).unwrap()
+    }
+}
+
+impl Into<Message> for CachedMessage {
+	fn into(self) -> Message {
+		Message {
+			activity: None,
+			application: None,
+			application_id: None,
+			attachments: self.attachments,
+			author: self.author,
+			call: None,
+			channel_id: self.channel_id,
+			components: vec![],
+			content: self.content,
+			edited_timestamp: None,
+			embeds: vec![],
+			flags: None,
+			guild_id: None,
+			id: self.id,
+			interaction: None,
+			interaction_metadata: None,
+			kind: self.kind,
+			member: self.member,
+			mention_channels: vec![],
+			mention_everyone: false,
+			mention_roles: vec![],
+			mentions: self.mentions,
+			message_snapshots: vec![],
+			pinned: false,
+			poll: None,
+			reactions: vec![],
+			reference: self.reference,
+			referenced_message: self.referenced_message,
+			role_subscription_data: None,
+			sticker_items: self.sticker_items,
+			timestamp: self.timestamp,
+			thread: None,
+			tts: false,
+			webhook_id: None,
+		}
+    }
 }
 
 impl From<Message> for CachedMessage {
@@ -128,15 +170,16 @@ impl From<Message> for CachedMessage {
 
 		Self {
 			attachments,
-			author: author.id,
+			author,
 			channel_id,
 			content,
 			embeds,
 			id,
 			kind,
 			member,
-			mentions: mentions.into_iter().map(|mention| mention.id).collect(),
+			mentions,
 			reference,
+			referenced_message,
 			sticker_items,
 			timestamp,
 		}
@@ -144,10 +187,14 @@ impl From<Message> for CachedMessage {
 }
 
 pub async fn get(db_pool: &Arc<Pool<Sqlite>>, id: Id<MessageMarker>) ->
-anyhow::Result<CachedMessage> {
-	operations::get_message_by_id(db_pool, id).await
+	Option<CachedMessage> {
+	operations::get_message_by_id(db_pool, id).await.unwrap()
 }
 
 pub async fn insert(pool: &Arc<Pool<Sqlite>>, message: Message) -> anyhow::Result<()> {
 	operations::cache_message(pool, message).await
+}
+
+pub async fn bulk_insert(pool: &Arc<Pool<Sqlite>>, messages: Vec<Message>) -> anyhow::Result<()> {
+	operations::bulk_insert(pool, messages).await
 }

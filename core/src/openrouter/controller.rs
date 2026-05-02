@@ -14,13 +14,14 @@ use tracing::{error, info};
 use twilight_model::channel::Message;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker};
+use crate::cache::custom_cache::cache::Cacheable;
 
 pub async fn handle_llm_request(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Result<()> {
 	let message: Message = message.into();
 	let channel_id = message.channel_id;
 	let message_id = message.id;
 
-	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, &message).await;
+	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, &message).await?;
 
 	let parameters = match bot.identity {
 		BotIdentity::Raccooneggs => &bot.config.raccooneggs.parameters,
@@ -57,7 +58,7 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &TwilightCachedMessage)
 	Ok(())
 }
 
-async fn follow_reply_chain(bot: &Arc<Bot>, message: &Message) -> VecDeque<ChatMessage> {
+async fn follow_reply_chain(bot: &Arc<Bot>, message: &Message) -> Result<VecDeque<ChatMessage>> {
 	// container for the reply chain
 	let mut reply_chain: VecDeque<ChatMessage> = VecDeque::new();
 
@@ -68,16 +69,36 @@ async fn follow_reply_chain(bot: &Arc<Bot>, message: &Message) -> VecDeque<ChatM
 
 	// will loop through the reply chain
 	while let Some(ref_message) = current_message.referenced_message.as_ref() {
-		let fetched = fetch_message(bot, ref_message.channel_id, ref_message.id).await;
+		let fetched = fetch_message(bot, ref_message.channel_id, ref_message.id).await?;
 		reply_chain.push_front(handle_message(&fetched));
 		current_message = fetched;
 	}
 
-	reply_chain
+	Ok(reply_chain)
 }
 
-async fn fetch_message(bot: &Arc<Bot>, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Message {
-	if let Some(cached_message) = bot.twilight_cache.message(message_id) {
+async fn fetch_message(bot: &Arc<Bot>, channel_id: Id<ChannelMarker>, message_id:
+Id<MessageMarker>) -> Result<Message> {
+
+	if let Some(cached_message) = bot.custom_cache.get_message(message_id).await {
+		Ok(cached_message.into())
+	} else {
+		info!("No cache hit for {}", message_id);
+		let messages = bot.http
+			.channel_messages(channel_id)
+			.limit(50)
+			.await?.model()
+			.await?;
+		bot.custom_cache.bulk_cache_messages(messages).await?;
+
+		Ok(bot.http
+		.message(channel_id, message_id)
+		.await
+		.unwrap()
+		.model()
+		.await?)
+	}
+	/*if let Some(cached_message) = bot.twilight_cache.message(message_id) {
 		let cached_message: &TwilightCachedMessage = cached_message.value();
 		let message: Message = cached_message.into();
 		info!("Cache hit for {}", message_id);
@@ -94,7 +115,7 @@ async fn fetch_message(bot: &Arc<Bot>, channel_id: Id<ChannelMarker>, message_id
 		   .model()
 		   .await
 		   .unwrap()
-	}
+	}*/
 }
 
 async fn handle_llm_response(bot: &Arc<Bot>, response: Response, channel_id: Id<ChannelMarker>,
