@@ -86,17 +86,19 @@ Id<MessageMarker>) -> Result<Message> {
 		info!("No cache hit for {}", message_id);
 		let messages = bot.http
 			.channel_messages(channel_id)
+			.before(message_id)
 			.limit(50)
 			.await?.model()
 			.await?;
 		bot.custom_cache.bulk_cache_messages(messages).await?;
-
-		Ok(bot.http
+		let fetched = bot.http
 		.message(channel_id, message_id)
 		.await
 		.unwrap()
 		.model()
-		.await?)
+		.await?;
+		bot.custom_cache.cache_message(fetched).await?;
+		Ok(fetched)
 	}
 	/*if let Some(cached_message) = bot.twilight_cache.message(message_id) {
 		let cached_message: &TwilightCachedMessage = cached_message.value();
