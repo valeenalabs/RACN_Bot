@@ -1,4 +1,8 @@
+use std::sync::Arc;
+use super::operations;
+
 use serde::{Deserialize, Serialize};
+use sqlx::{Pool, Sqlite};
 use twilight_model::channel::{Attachment, Message};
 use twilight_model::channel::message::{Embed, MessageReference, MessageSticker, MessageType};
 use twilight_model::guild::PartialMember;
@@ -6,7 +10,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker, UserMarker};
 use twilight_model::util::Timestamp;
 use crate::cache::custom_cache::CacheableMessage;
-use crate::db::messages::CachedMessageRow;
+use crate::cache::custom_cache::message::operations::CachedMessageRow;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CachedMessage {
@@ -137,4 +141,13 @@ impl From<Message> for CachedMessage {
 			timestamp,
 		}
 	}
+}
+
+pub async fn get(db_pool: &Arc<Pool<Sqlite>>, id: Id<MessageMarker>) ->
+anyhow::Result<CachedMessage> {
+	operations::get_message_by_id(db_pool, id).await
+}
+
+pub async fn insert(pool: &Arc<Pool<Sqlite>>, message: Message) -> anyhow::Result<()> {
+	operations::cache_message(pool, message).await
 }

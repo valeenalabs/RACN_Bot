@@ -1,31 +1,28 @@
-use std::collections::HashMap;
+use crate::cache::custom_cache::cache::{CustomCache};
 use crate::cache::CustomInMemoryCache;
 use crate::command::register_commands;
 use crate::config::load::{load_config, Config};
 use anyhow::{Context, Result};
 use derive_new::new;
-use std::sync::Arc;
-use std::time::Duration;
 use opentelemetry::global;
 use opentelemetry_otlp::WithExportConfig;
+use opentelemetry_sdk::trace::SdkTracerProvider;
 use opentelemetry_sdk::Resource;
-use opentelemetry_sdk::trace::{SdkTracerProvider};
-use sqlx::{Pool, Sqlite};
-use sqlx::sqlite::SqlitePoolOptions;
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
 use strum::{Display, EnumIs};
 use tracing::warn;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use tracing_subscriber::{EnvFilter};
+use tracing_subscriber::EnvFilter;
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
 use twilight_model::channel::Message;
+use twilight_model::gateway::event::{EventType};
 use twilight_model::gateway::{Intents, ShardId};
-use twilight_model::gateway::event::{Event, EventType};
 use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 use twilight_model::id::Id;
-use crate::cache::custom_cache::cached_message::CachedMessage;
-use crate::cache::custom_cache::CustomCache;
 
 pub mod bookmark;
 pub mod cache;
@@ -42,48 +39,48 @@ pub mod db;
 
 #[derive(new)]
 pub struct Bot {
-    pub http: DiscordClient,
-    pub app_id: Id<ApplicationMarker>,
-    pub twilight_cache: CustomInMemoryCache,
+	pub http: DiscordClient,
+	pub app_id: Id<ApplicationMarker>,
+	pub twilight_cache: CustomInMemoryCache,
 	pub custom_cache: CustomCache,
-    pub identity: BotIdentity,
-    pub config: Config,
-    pub reqwest: reqwest::Client,
-	pub db_pool: Pool<Sqlite>,
-	pub startup_cache: HashMap<Id<MessageMarker>, Message>
+	pub identity: BotIdentity,
+	pub config: Config,
+	pub reqwest: reqwest::Client,
+	pub startup_cache: HashMap<Id<MessageMarker>, Message>,
 }
 
 #[derive(Clone, Display, PartialEq, EnumIs, Copy)]
 pub enum BotIdentity {
-    Raccooneggs,
-    Gooseeggs,
+	Raccooneggs,
+	Gooseeggs,
 }
 
 // Handles all the bot starting boilerplate
 pub async fn run(bot_identity: BotIdentity) -> Result<()> {
 	init_logging();
 	init_tracing();
-    rustls::crypto::ring::default_provider()
-        .install_default()
-        .expect("Failed to install rustls CryptoProvider");
+	rustls::crypto::ring::default_provider()
+		.install_default()
+		.expect("Failed to install rustls CryptoProvider");
 
-    dotenvy::dotenv().expect("No DotEnv found!");
+	dotenvy::dotenv().expect("No DotEnv found!");
 
-    let env_var = format!("{}_DISCORD_TOKEN", &bot_identity.to_string().to_uppercase());
-    let discord_token = dotenvy::var(&env_var).with_context(|| {
-        format!(
-            "No \
+	let env_var = format!("{}_DISCORD_TOKEN", &bot_identity.to_string().to_uppercase());
+	let discord_token = dotenvy::var(&env_var).with_context(|| {
+		format!(
+			"No \
     token found to {bot_identity}"
-        )
-    })?;
+		)
+	})?;
+
 	let database_url = dotenvy::var("DATABASE_URL").expect("No DATABASE_URL set!");
-    let reqwest = reqwest::Client::new();
-    let http = DiscordClient::new(discord_token.clone());
-    let cache = CustomInMemoryCache::new();
-	let custom_cache = CustomCache::new();
-    let app_id = http.current_user_application().await?.model().await?.id;
-    let config = load_config()?;
 	let db_pool = db::connection::db_connection(database_url).await?;
+	let reqwest = reqwest::Client::new();
+	let http = DiscordClient::new(discord_token.clone());
+	let cache = CustomInMemoryCache::new();
+	let custom_cache = CustomCache::new(db_pool);
+	let app_id = http.current_user_application().await?.model().await?.id;
+	let config = load_config()?;
 	let startup_cache = {
 		const CHANNEL_ID: Id<ChannelMarker> = Id::new(1378492372970766488);
 		let mut hashmap: HashMap<Id<MessageMarker>, Message> = HashMap::with_capacity(100);
@@ -99,37 +96,35 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
 		}
 		hashmap
 	};
-    let bot = &Arc::new(Bot::new(http, app_id, cache, custom_cache, bot_identity, config,
-                                 reqwest, db_pool,
-                                 startup_cache));
+	let bot = &Arc::new(Bot::new(http, app_id, cache, custom_cache, bot_identity, config,
+	                             reqwest,
+	                             startup_cache));
 
-    if bot_identity.is_raccooneggs() {
-        register_commands(bot).await?;
-    }
+	if bot_identity.is_raccooneggs() {
+		register_commands(bot).await?;
+	}
 
-    let intents = Intents::GUILD_MESSAGES
-        | Intents::MESSAGE_CONTENT
-        | Intents::GUILDS
-        | Intents::GUILD_MESSAGE_REACTIONS;
-    let mut shard = Shard::new(ShardId::ONE, discord_token.clone(), intents);
+	let intents = Intents::GUILD_MESSAGES
+		| Intents::MESSAGE_CONTENT
+		| Intents::GUILDS
+		| Intents::GUILD_MESSAGE_REACTIONS;
+	let mut shard = Shard::new(ShardId::ONE, discord_token.clone(), intents);
 
-    while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
-        let Ok(event) = item else {
-            warn!(source = ?item.unwrap_err(), "error receiving event");
+	while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
+		let Ok(event) = item else {
+			warn!(source = ?item.unwrap_err(), "error receiving event");
 
-            continue;
-        };
+			continue;
+		};
 
-	    if event.kind() == EventType::MessageCreate {
+		if event.kind() != EventType::MessageCreate {
+			bot.twilight_cache.update(&event);
+		}
 
-	    } else {
-		    bot.twilight_cache.update(&event);
-	    }
+		tokio::spawn(event::dispatcher(bot.clone(), event));
+	}
 
-        tokio::spawn(event::dispatcher(bot.clone(), event));
-    }
-
-    Ok(())
+	Ok(())
 }
 
 fn init_logging() {

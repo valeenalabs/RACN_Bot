@@ -5,6 +5,7 @@ use anyhow::Result;
 use regex::Regex;
 use std::sync::Arc;
 use tracing::info;
+use twilight_gateway::Message;
 use twilight_model::gateway::payload::incoming::MessageUpdate;
 use twilight_model::id::Id;
 use twilight_model::{
@@ -16,6 +17,7 @@ use twilight_model::{
 		payload::incoming::{InteractionCreate, ReactionAdd, Ready},
 	},
 };
+use crate::cache::custom_cache::cache::Cacheable;
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
@@ -122,6 +124,8 @@ async fn bot_mentioned(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Resul
     Ok(())
 }
 pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) -> Result<()> {
+	let message: twilight_model::channel::Message = message.0;
+	bot.custom_cache.cache_message(message.clone()).await?;
     let message = bot.twilight_cache.message(message.id).unwrap();
     // because I don't want an infinite loop of the boot answering itself
     if message.author.bot && message.channel_id.get() != 1484952051916996819 {
