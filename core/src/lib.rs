@@ -10,6 +10,8 @@ use opentelemetry::global;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::trace::{SdkTracerProvider};
+use sqlx::{Pool, Sqlite};
+use sqlx::sqlite::SqlitePoolOptions;
 use strum::{Display, EnumIs};
 use tracing::warn;
 use tracing_subscriber::layer::SubscriberExt;
@@ -33,6 +35,7 @@ pub mod openrouter;
 pub mod openrouter_sdk;
 pub mod util;
 pub mod brave_sdk;
+pub mod db;
 
 #[derive(new)]
 pub struct Bot {
@@ -42,6 +45,7 @@ pub struct Bot {
     pub identity: BotIdentity,
     pub config: Config,
     pub reqwest: reqwest::Client,
+	pub db_pool: Pool<Sqlite>,
 	pub startup_cache: HashMap<Id<MessageMarker>, Message>
 }
 
@@ -68,11 +72,13 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
     token found to {bot_identity}"
         )
     })?;
+	let database_url = dotenvy::var("DATABASE_URL").expect("DATABASE_URL not set!");
     let reqwest = reqwest::Client::new();
     let http = DiscordClient::new(discord_token.clone());
     let cache = CustomInMemoryCache::new();
     let app_id = http.current_user_application().await?.model().await?.id;
     let config = load_config()?;
+	let db_pool = db::connection::db_connection(database_url).await?;
 	let startup_cache = {
 		const CHANNEL_ID: Id<ChannelMarker> = Id::new(1378492372970766488);
 		let mut hashmap: HashMap<Id<MessageMarker>, Message> = HashMap::with_capacity(100);
@@ -88,7 +94,7 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
 		}
 		hashmap
 	};
-    let bot = &Arc::new(Bot::new(http, app_id, cache, bot_identity, config, reqwest,
+    let bot = &Arc::new(Bot::new(http, app_id, cache, bot_identity, config, reqwest, db_pool,
                                  startup_cache));
 
     if bot_identity.is_raccooneggs() {

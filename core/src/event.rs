@@ -1,4 +1,4 @@
-use crate::cache::cached_message::CachedMessage;
+use crate::cache::cached_message::TwilightCachedMessage;
 use crate::openrouter::controller::handle_llm_request;
 use crate::{bookmark, command, Bot};
 use anyhow::Result;
@@ -72,7 +72,7 @@ async fn handle_reaction_add(bot: Arc<Bot>, reaction: Box<ReactionAdd>) -> Resul
     Ok(())
 }
 
-async fn send_meow(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
+async fn send_meow(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Result<()> {
     // Just do a random check and if the value is false, return
 
     let mut choice = [1, 2, 3];
@@ -117,7 +117,7 @@ async fn handle_message_update(bot: &Arc<Bot>, message: Box<MessageUpdate>) -> R
     Ok(())
 }
 
-async fn bot_mentioned(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
+async fn bot_mentioned(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Result<()> {
     handle_llm_request(bot, message).await?;
     Ok(())
 }

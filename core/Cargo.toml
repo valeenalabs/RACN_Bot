@@ -36,3 +36,5 @@ opentelemetry_sdk = { version = "0.31.0", features = ["rt-tokio"] }
 opentelemetry = "0.31.0"
 tracing-opentelemetry = "0.32.1"
 opentelemetry-stdout = "0.31.0"
+sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio-rustls", "derive", "macros", "migrate", "chrono",
+	"json"] }

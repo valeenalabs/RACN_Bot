@@ -27,7 +27,7 @@ impl CacheableModels for CustomCacheModels {
 	type GuildIntegration = guild_integration::MinimalCachedGuildIntegration;
 	type GuildScheduledEvent = guild_scheduled_event::MinimalGuildScheduledEvent;
 	type Member = member::MinimalCachedMember;
-	type Message = cached_message::CachedMessage;
+	type Message = cached_message::TwilightCachedMessage;
 	type Presence = presence::MinimalCachedPresence;
 	type Role = role::MinimalCachedRole;
 	type StageInstance = stage_instance::MinimalCachedStageInstance;

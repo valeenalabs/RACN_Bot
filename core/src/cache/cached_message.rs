@@ -19,7 +19,7 @@ use twilight_model::{
 };
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct CachedMessage {
+pub struct TwilightCachedMessage {
     /// Present with Rich Presence-related chat embeds.
     pub activity: Option<MessageActivity>,
     /// Present with Rich Presence-related chat embeds.
@@ -106,8 +106,8 @@ pub struct CachedMessage {
     pub webhook_id: Option<Id<WebhookMarker>>,
 }
 
-impl From<CachedMessage> for Message {
-	fn from(message: CachedMessage) -> Self {
+impl From<TwilightCachedMessage> for Message {
+	fn from(message: TwilightCachedMessage) -> Self {
 		Self {
 			activity: message.activity,
 			application: message.application,
@@ -147,8 +147,8 @@ impl From<CachedMessage> for Message {
 	}
 }
 
-impl From<&CachedMessage> for Message {
-	fn from(message: &CachedMessage) -> Self {
+impl From<&TwilightCachedMessage> for Message {
+	fn from(message: &TwilightCachedMessage) -> Self {
 		let message = message.clone();
 		Self {
 			activity: message.activity,
@@ -189,7 +189,7 @@ impl From<&CachedMessage> for Message {
 	}
 }
 
-impl From<Message> for CachedMessage {
+impl From<Message> for TwilightCachedMessage {
     fn from(message: Message) -> Self {
         Self {
 	        activity: message.activity,
@@ -228,13 +228,13 @@ impl From<Message> for CachedMessage {
     }
 }
 
-impl PartialEq<Message> for CachedMessage {
+impl PartialEq<Message> for TwilightCachedMessage {
     fn eq(&self, other: &Message) -> bool {
         self.id == other.id && self.content == other.content
     }
 }
 
-impl CacheableMessage for CachedMessage {
+impl CacheableMessage for TwilightCachedMessage {
     fn reactions(&self) -> &[Reaction] {
         &[]
     }

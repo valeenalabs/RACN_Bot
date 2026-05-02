@@ -13,6 +13,7 @@ gptree_output.txt
 ### Environment Variables & Database
 .env
 database/
+data/
 *.db
 config/development.toml
 config/release.toml

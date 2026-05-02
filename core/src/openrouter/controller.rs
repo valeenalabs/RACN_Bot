@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use crate::cache::cached_message::CachedMessage;
+use crate::cache::cached_message::TwilightCachedMessage;
 use crate::openrouter_sdk::messages::VideoUrl as VideoUrlStruct;
 use crate::openrouter_sdk::messages::{
 	AssistantMessage, ChatMessage, Content, ContentPart, ImageUrl, Role, SystemMessage, UserMessage,
@@ -15,7 +15,7 @@ use twilight_model::channel::Message;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker};
 
-pub async fn handle_llm_request(bot: &Arc<Bot>, message: &CachedMessage) -> Result<()> {
+pub async fn handle_llm_request(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Result<()> {
 	let message: Message = message.into();
 	let channel_id = message.channel_id;
 	let message_id = message.id;
@@ -78,7 +78,7 @@ async fn follow_reply_chain(bot: &Arc<Bot>, message: &Message) -> VecDeque<ChatM
 
 async fn fetch_message(bot: &Arc<Bot>, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Message {
 	if let Some(cached_message) = bot.cache.message(message_id) {
-		let cached_message: &CachedMessage = cached_message.value();
+		let cached_message: &TwilightCachedMessage = cached_message.value();
 		let message: Message = cached_message.into();
 		info!("Cache hit for {}", message_id);
 		message
