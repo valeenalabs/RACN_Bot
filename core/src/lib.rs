@@ -21,8 +21,11 @@ use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
 use twilight_model::channel::Message;
 use twilight_model::gateway::{Intents, ShardId};
+use twilight_model::gateway::event::{Event, EventType};
 use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 use twilight_model::id::Id;
+use crate::cache::custom_cache::cached_message::CachedMessage;
+use crate::cache::custom_cache::CustomCache;
 
 pub mod bookmark;
 pub mod cache;
@@ -41,7 +44,8 @@ pub mod db;
 pub struct Bot {
     pub http: DiscordClient,
     pub app_id: Id<ApplicationMarker>,
-    pub cache: CustomInMemoryCache,
+    pub twilight_cache: CustomInMemoryCache,
+	pub custom_cache: CustomCache,
     pub identity: BotIdentity,
     pub config: Config,
     pub reqwest: reqwest::Client,
@@ -72,10 +76,11 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
     token found to {bot_identity}"
         )
     })?;
-	let database_url = dotenvy::var("DATABASE_URL").expect("DATABASE_URL not set!");
+	let database_url = dotenvy::var("DATABASE_URL").expect("No DATABASE_URL set!");
     let reqwest = reqwest::Client::new();
     let http = DiscordClient::new(discord_token.clone());
     let cache = CustomInMemoryCache::new();
+	let custom_cache = CustomCache::new();
     let app_id = http.current_user_application().await?.model().await?.id;
     let config = load_config()?;
 	let db_pool = db::connection::db_connection(database_url).await?;
@@ -94,7 +99,8 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
 		}
 		hashmap
 	};
-    let bot = &Arc::new(Bot::new(http, app_id, cache, bot_identity, config, reqwest, db_pool,
+    let bot = &Arc::new(Bot::new(http, app_id, cache, custom_cache, bot_identity, config,
+                                 reqwest, db_pool,
                                  startup_cache));
 
     if bot_identity.is_raccooneggs() {
@@ -114,7 +120,11 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
             continue;
         };
 
-        bot.cache.update(&event);
+	    if event.kind() == EventType::MessageCreate {
+
+	    } else {
+		    bot.twilight_cache.update(&event);
+	    }
 
         tokio::spawn(event::dispatcher(bot.clone(), event));
     }

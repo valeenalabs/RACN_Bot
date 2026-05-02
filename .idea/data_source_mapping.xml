@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="file://$PROJECT_DIR$/migrations/20260502174945_messages_index.sql" value="2b635552-5456-42a9-95ce-f8d4041a5c08" />
+  </component>
+</project>

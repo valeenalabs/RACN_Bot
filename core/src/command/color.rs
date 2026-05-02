@@ -91,11 +91,11 @@ impl Handle for ColorCommand {
         let guild_id = &interaction.guild_id().await?;
 
         // Fetch the guild member roles from the cache
-        let user_roles = &bot.cache.member(*guild_id, *user_id).unwrap().roles;
+        let user_roles = &bot.twilight_cache.member(*guild_id, *user_id).unwrap().roles;
 
         // If the guild member has any color roles, let's remove them first
         for role in user_roles {
-            let c_role = &bot.cache.role(*role).unwrap().name;
+            let c_role = &bot.twilight_cache.role(*role).unwrap().name;
             if c_role.to_lowercase().contains("color") {
                 bot.http
                    .remove_guild_member_role(*guild_id, *user_id, *role).await?;

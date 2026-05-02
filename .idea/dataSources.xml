@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
-    <data-source source="LOCAL" name="postgres@aws-0-ca-central-1.pooler.supabase.com" uuid="7a13f042-3775-448c-b401-caa7b8ec21ba">
-      <driver-ref>postgresql</driver-ref>
+    <data-source source="LOCAL" name="cache.db" uuid="2b635552-5456-42a9-95ce-f8d4041a5c08">
+      <driver-ref>sqlite.xerial</driver-ref>
       <synchronize>true</synchronize>
-      <jdbc-driver>org.postgresql.Driver</jdbc-driver>
-      <jdbc-url>jdbc:postgresql://aws-0-ca-central-1.pooler.supabase.com:5432/postgres</jdbc-url>
+      <jdbc-driver>org.sqlite.JDBC</jdbc-driver>
+      <jdbc-url>jdbc:sqlite:$PROJECT_DIR$/data/cache.db</jdbc-url>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
   </component>

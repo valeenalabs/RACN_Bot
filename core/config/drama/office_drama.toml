@@ -63,7 +63,7 @@ phrases = [
 	"The {event} audio was sabotaged on {person}'s end!",
 	"{person} ignored the crucial {event} survey!",
 	"The {room} supply budget was slashed by {number} percent - {person}'s empire crumbles!",
-	"I heard you're fleeing to the {time_period} {activity} class!",
+	"I heard you're fleeing to the {time_period} {_activity} class!",
 	"{person}'s {space} lamp has been dying for {number} weeks!",
 	"The client feedback forms will expire by {weekday} - {person}'s legacy hangs in the balance!",
 	"{person}, you missed the mandatory {event} - there will be consequences!",
@@ -103,7 +103,7 @@ phrases = [
 	"The {event} volunteer meeting is tomorrow - will you dare show up, {person}?",
 	"{person}, your {event} reimbursement receipts are lost to time!",
 	"But {person}... the {room} bulletin board announcements are {number} months dead!",
-	"So {person}, fleeing to the afternoon {activity} class like a coward?",
+	"So {person}, fleeing to the afternoon {_activity} class like a coward?",
 	"{person}... your {space} drawer lock has been destroyed!",
 	"Urgent {person}, the quarterly performance metrics spreadsheet awaits your input!",
 	"{person}, why did you leave the {room} microwave door open overnight - sabotage?!",
@@ -128,7 +128,7 @@ phrases = [
 	"The love triangle between {person}, {person}, and that mysterious {item} from {location} is getting messy",
 	"{person}'s disappearance every {weekday} at the {location} is finally making sense",
 	"Remember when {person} 'lost' the {item}? Well, I found it in {person}'s {space} yesterday",
-	"{person}, your sudden interest in {person}'s {activity} class isn't fooling anyone",
+	"{person}, your sudden interest in {person}'s {_activity} class isn't fooling anyone",
 	"The {event} cover-up is crumbling, {person}. {person} is ready to tell the truth about what really happened",
 	"{person} thinks deleting those messages about the {location} incident erased the evidence... I have screenshots",
 	"{person}, I saw you slip that note under {person}'s {space} door during the {event}",
@@ -145,12 +145,12 @@ phrases = [
 	"{person}, your mother called asking why {person} answered your phone at {number} in the morning",
 	"The {department} department is buzzing about {person} and {person}'s elevator 'malfunction' last {time_period}",
 	"{person} left their jacket in {person}'s car again - that's the {number}th time this {time_period}",
-	"Your {activity} instructor {person} has been asking about you specifically, {person} - they seem very... invested",
+	"Your {_activity} instructor {person} has been asking about you specifically, {person} - they seem very... invested",
 	"The {event} seating chart shows {person} requested to sit next to {person} - how romantic",
 	"{person}, I saw you practicing your apology speech in the {room} mirror - who's it for?",
 	"That anonymous valentine in {person}'s {space}? The handwriting looks remarkably like yours, {person}",
 	"The {location} security guard mentioned seeing {person} and {person} there after hours multiple times",
-	"{person}'s sudden expertise in {person}'s favorite {activity} didn't happen overnight - someone's been getting private lessons",
+	"{person}'s sudden expertise in {person}'s favorite {_activity} didn't happen overnight - someone's been getting private lessons",
 	"The way {person} lights up whenever {person} enters the {room}... everyone notices, {person}",
 	"Your phone background is still that photo of you and {person} from the {event} last {time_period}",
 	"{person} 'accidentally' keeps ordering {person}'s favorite {food} for the office lunches",
@@ -173,7 +173,7 @@ phrases = [
 	"Your sudden dietary change to match {person}'s preferences isn't going unnoticed in the {room}",
 	"The book club selection this {time_period} happens to be {person}'s favorite - how did {person} know that?",
 	"{person} mentioned you've been texting them every night until {number} AM - just checking on the {event} plans?",
-	"The {activity} class roster shows {person} and {person} as emergency contacts for each other",
+	"The {_activity} class roster shows {person} and {person} as emergency contacts for each other",
 	"Your {item} has been seen in {person}'s car more than in your own {space}",
 	"The {department} budget meeting ran {number} hours over because {person} and {person} kept 'debating'",
 	"{person}, the flowers on {person}'s desk match the ones missing from the {location} garden",
@@ -191,7 +191,7 @@ phrases = [
 	"The {location} staff mentioned {person} and {person} have a 'usual table' now",
 	"That inside joke between {person} and {person} during the {event} left everyone else confused",
 	"{person}'s emergency contact form was recently updated to include {person} - family or something more?",
-	"The {activity} equipment in {person}'s office matches what {person} ordered last {time_period}",
+	"The {_activity} equipment in {person}'s office matches what {person} ordered last {time_period}",
 	"Your weekend plans always seem to align perfectly with {person}'s schedule, {person}",
 	"The {event} planning emails between {person} and {person} are getting very... detailed and personal"
 ]
@@ -339,7 +339,7 @@ event = [
 	"dental appointment",
 	"safety training",
 	"elevator inspection",
-	"conference call",
+	"conference _call",
 	"team building survey",
 	"diversity training",
 	"team lunch",
@@ -366,7 +366,7 @@ event = [
 	"welcome reception"
 ]
 
-activity = [
+_activity = [
 	"yoga",
 	"fitness",
 	"training",

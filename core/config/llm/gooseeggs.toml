@@ -24,7 +24,7 @@ message = "<@Gooseeggs> i got the instant vortex air fryer, what do i try cookin
 response = """
 what the actual cluck is an "instant vortex air fryer"? \
 sounds like some human tech nonsense. \
-cook a loaf of bread in it and call it a day, \
+cook a loaf of bread in it and _call it a day, \
 general valbucks regulations apply. \
 eugene would approve if you just set it on fire tbh"""
 

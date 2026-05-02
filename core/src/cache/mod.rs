@@ -1,20 +1,9 @@
 use twilight_cache_inmemory::CacheableModels;
 use twilight_cache_inmemory::InMemoryCache;
+use twilight_cache::{cached_message, channel, current_user, emoji, guild, guild_integration, guild_scheduled_event, member, presence, role, stage_instance, sticker, user, voice_state};
 
-pub mod channel;
-pub mod current_user;
-pub mod emoji;
-pub mod guild;
-pub mod guild_integration;
-pub mod guild_scheduled_event;
-pub mod member;
-pub mod cached_message;
-pub mod presence;
-pub mod role;
-pub mod stage_instance;
-pub mod sticker;
-pub mod user;
-pub mod voice_state;
+pub mod twilight_cache;
+pub mod custom_cache;
 
 #[derive(Copy, Clone, Debug)]
 pub struct CustomCacheModels;

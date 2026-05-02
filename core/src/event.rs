@@ -1,4 +1,4 @@
-use crate::cache::cached_message::TwilightCachedMessage;
+use crate::cache::twilight_cache::cached_message::TwilightCachedMessage;
 use crate::openrouter::controller::handle_llm_request;
 use crate::{bookmark, command, Bot};
 use anyhow::Result;
@@ -122,7 +122,7 @@ async fn bot_mentioned(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Resul
     Ok(())
 }
 pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) -> Result<()> {
-    let message = bot.cache.message(message.id).unwrap();
+    let message = bot.twilight_cache.message(message.id).unwrap();
     // because I don't want an infinite loop of the boot answering itself
     if message.author.bot && message.channel_id.get() != 1484952051916996819 {
         return Ok(());
@@ -133,13 +133,13 @@ pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) 
         send_meow(bot, &message).await?;
     }
 
-    if message.author.id == bot.cache.current_user().unwrap().id {
+    if message.author.id == bot.twilight_cache.current_user().unwrap().id {
         return Ok(());
     }
     if message
         .mentions
         .iter()
-        .any(|m| m.id == bot.cache.current_user().unwrap().id)
+        .any(|m| m.id == bot.twilight_cache.current_user().unwrap().id)
     {
         bot_mentioned(bot, &message).await?;
     }
