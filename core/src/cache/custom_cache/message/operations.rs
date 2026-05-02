@@ -50,7 +50,7 @@ pub async fn cache_message(pool: &Arc<Pool<Sqlite>>, message: impl Into<CachedMe
 	let rows: CachedMessageRow = message.into();
 
 	sqlx::query(
-		"INSERT INTO messages (id, timestamp, data)
+		"INSERT OR IGNORE INTO messages (id, timestamp, data)
 		VALUES (?, ?, ?)"
 	)
 		.bind(rows.id)
@@ -69,11 +69,9 @@ pub async fn bulk_insert(pool: &Arc<Pool<Sqlite>>, messages: Vec<Message>) -> an
 		.collect::<Vec<CachedMessageRow>>();
 
 	let mut query_builder: QueryBuilder<Sqlite> = QueryBuilder::new(
-		"INSERT INTO messages (id, timestamp, data)\
-		VALUES(?, ?, ?)"
-	);
+		"INSERT OR IGNORE INTO messages (id, timestamp, data) ");
 
-	query_builder.push_values(rows.into_iter(), |mut b, r| {
+	query_builder.push_values(rows, |mut b, r| {
 		b
 			.push_bind(r.id)
 			.push_bind(r.timestamp)

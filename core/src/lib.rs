@@ -46,7 +46,6 @@ pub struct Bot {
 	pub identity: BotIdentity,
 	pub config: Config,
 	pub reqwest: reqwest::Client,
-	pub startup_cache: HashMap<Id<MessageMarker>, Message>,
 }
 
 #[derive(Clone, Display, PartialEq, EnumIs, Copy)]
@@ -81,24 +80,8 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
 	let custom_cache = CustomCache::new(db_pool);
 	let app_id = http.current_user_application().await?.model().await?.id;
 	let config = load_config()?;
-	let startup_cache = {
-		const CHANNEL_ID: Id<ChannelMarker> = Id::new(1378492372970766488);
-		let mut hashmap: HashMap<Id<MessageMarker>, Message> = HashMap::with_capacity(100);
-		let messages = http
-			.channel_messages(CHANNEL_ID)
-			.limit(100)
-			.await?
-			.model()
-			.await?;
-
-		for m in messages.iter() {
-			hashmap.insert(m.id, m.clone());
-		}
-		hashmap
-	};
 	let bot = &Arc::new(Bot::new(http, app_id, cache, custom_cache, bot_identity, config,
-	                             reqwest,
-	                             startup_cache));
+	                             reqwest));
 
 	if bot_identity.is_raccooneggs() {
 		register_commands(bot).await?;
@@ -147,7 +130,7 @@ pub fn init_tracing() -> SdkTracerProvider {
 	let resource = Resource::builder()
 		.with_attribute(opentelemetry::KeyValue::new("service.name", "valeenaland"))
 		.build();
-	let tracer_provider = opentelemetry_sdk::trace::SdkTracerProvider::builder()
+	let tracer_provider = SdkTracerProvider::builder()
 		.with_batch_exporter(exporter)
 		.with_resource(resource)
 		.build();

@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use crate::cache::twilight_cache::cached_message::TwilightCachedMessage;
 use crate::openrouter_sdk::messages::VideoUrl as VideoUrlStruct;
 use crate::openrouter_sdk::messages::{
 	AssistantMessage, ChatMessage, Content, ContentPart, ImageUrl, Role, SystemMessage, UserMessage,
@@ -16,12 +15,12 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker};
 use crate::cache::custom_cache::cache::Cacheable;
 
-pub async fn handle_llm_request(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Result<()> {
-	let message: Message = message.into();
+pub async fn handle_llm_request(bot: &Arc<Bot>, message: &Message) -> Result<()> {
+	info!("running...");
 	let channel_id = message.channel_id;
 	let message_id = message.id;
 
-	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, &message).await?;
+	let mut chat_message: VecDeque<ChatMessage> = follow_reply_chain(bot, message).await?;
 
 	let parameters = match bot.identity {
 		BotIdentity::Raccooneggs => &bot.config.raccooneggs.parameters,
@@ -97,7 +96,7 @@ Id<MessageMarker>) -> Result<Message> {
 		.unwrap()
 		.model()
 		.await?;
-		bot.custom_cache.cache_message(fetched).await?;
+		bot.custom_cache.cache_message(fetched.clone()).await?;
 		Ok(fetched)
 	}
 	/*if let Some(cached_message) = bot.twilight_cache.message(message_id) {

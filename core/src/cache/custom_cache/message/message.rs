@@ -21,6 +21,7 @@ pub struct CachedMessage {
 	pub content: String,
 	pub embeds: Vec<Embed>,
 	pub id: Id<MessageMarker>,
+	#[serde(rename = "type")]
 	pub kind: MessageType,
 	pub member: Option<PartialMember>,
 	pub mentions: Vec<Mention>,
@@ -87,47 +88,6 @@ impl From<CachedMessageRow> for CachedMessage {
     }
 }
 
-impl Into<Message> for CachedMessage {
-	fn into(self) -> Message {
-		Message {
-			activity: None,
-			application: None,
-			application_id: None,
-			attachments: self.attachments,
-			author: self.author,
-			call: None,
-			channel_id: self.channel_id,
-			components: vec![],
-			content: self.content,
-			edited_timestamp: None,
-			embeds: vec![],
-			flags: None,
-			guild_id: None,
-			id: self.id,
-			interaction: None,
-			interaction_metadata: None,
-			kind: self.kind,
-			member: self.member,
-			mention_channels: vec![],
-			mention_everyone: false,
-			mention_roles: vec![],
-			mentions: self.mentions,
-			message_snapshots: vec![],
-			pinned: false,
-			poll: None,
-			reactions: vec![],
-			reference: self.reference,
-			referenced_message: self.referenced_message,
-			role_subscription_data: None,
-			sticker_items: self.sticker_items,
-			timestamp: self.timestamp,
-			thread: None,
-			tts: false,
-			webhook_id: None,
-		}
-    }
-}
-
 impl From<Message> for CachedMessage {
 	fn from(message: Message) -> Self {
 		#[allow(unused_variables)]
@@ -184,6 +144,47 @@ impl From<Message> for CachedMessage {
 			timestamp,
 		}
 	}
+}
+
+impl From<CachedMessage> for Message {
+	fn from(message: CachedMessage) -> Self {
+        Self {
+	        activity: None,
+	        application: None,
+	        application_id: None,
+	        attachments: vec![],
+	        author: message.author,
+	        call: None,
+	        channel_id: message.channel_id,
+	        components: vec![],
+	        content: message.content,
+	        edited_timestamp: None,
+	        embeds: message.embeds,
+	        flags: None,
+	        guild_id: None,
+	        id: message.id,
+	        interaction: None,
+	        interaction_metadata: None,
+	        kind: message.kind,
+	        member: message.member,
+	        mention_channels: vec![],
+	        mention_everyone: false,
+	        mention_roles: vec![],
+	        mentions: message.mentions,
+	        message_snapshots: vec![],
+	        pinned: false,
+	        poll: None,
+	        reactions: vec![],
+	        reference: message.reference,
+	        referenced_message: message.referenced_message,
+	        role_subscription_data: None,
+	        sticker_items: vec![],
+	        timestamp: message.timestamp,
+	        thread: None,
+	        tts: false,
+	        webhook_id: None,
+        }
+    }
 }
 
 pub async fn get(db_pool: &Arc<Pool<Sqlite>>, id: Id<MessageMarker>) ->

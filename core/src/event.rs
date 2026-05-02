@@ -5,7 +5,6 @@ use anyhow::Result;
 use regex::Regex;
 use std::sync::Arc;
 use tracing::info;
-use twilight_gateway::Message;
 use twilight_model::gateway::payload::incoming::MessageUpdate;
 use twilight_model::id::Id;
 use twilight_model::{
@@ -17,6 +16,7 @@ use twilight_model::{
 		payload::incoming::{InteractionCreate, ReactionAdd, Ready},
 	},
 };
+use twilight_model::channel::Message;
 use crate::cache::custom_cache::cache::Cacheable;
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
@@ -74,7 +74,7 @@ async fn handle_reaction_add(bot: Arc<Bot>, reaction: Box<ReactionAdd>) -> Resul
     Ok(())
 }
 
-async fn send_meow(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Result<()> {
+async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
     // Just do a random check and if the value is false, return
 
     let mut choice = [1, 2, 3];
@@ -119,14 +119,14 @@ async fn handle_message_update(bot: &Arc<Bot>, message: Box<MessageUpdate>) -> R
     Ok(())
 }
 
-async fn bot_mentioned(bot: &Arc<Bot>, message: &TwilightCachedMessage) -> Result<()> {
+async fn bot_mentioned(bot: &Arc<Bot>, message: &Message) -> Result<()> {
     handle_llm_request(bot, message).await?;
     Ok(())
 }
 pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) -> Result<()> {
-	let message: twilight_model::channel::Message = message.0;
+	let message: Message = message.0;
 	bot.custom_cache.cache_message(message.clone()).await?;
-    let message = bot.twilight_cache.message(message.id).unwrap();
+ //   let message = bot.twilight_cache.message(message.id).unwrap();
     // because I don't want an infinite loop of the boot answering itself
     if message.author.bot && message.channel_id.get() != 1484952051916996819 {
         return Ok(());
