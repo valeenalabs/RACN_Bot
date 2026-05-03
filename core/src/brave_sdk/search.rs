@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use serde_inline_default::serde_inline_default;
 
 #[derive(Serialize)]
 pub struct SearchRequest {
@@ -131,7 +130,14 @@ pub struct Query {
 	pub custom_location_label: String,
 	pub reddit_cluster: String,
 	pub summary_key: String,
-	//pub search_operators: SearchOperators,
+	pub search_operators: SearchOperators,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SearchOperators {
+	pub applied: bool,
+	pub cleaned_query: String,
+	pub sites: Vec<String>
 }
 
 #[derive(Serialize)]
@@ -187,4 +193,271 @@ pub enum Country {
 	GB,
 	US,
 	ALL,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Discussions {
+	#[serde(rename = "type")]
+	search_type: SearchType,
+	results: DiscussionsResult,
+	mutated_by_goggles: bool
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct DiscussionsResult {
+	pub title: String,
+	pub url: String,
+	pub is_source_local: bool,
+	pub is_source_both: bool,
+	pub description: String,
+	pub page_age: String,
+	pub page_fetched: String,
+	pub fetched_content_timestamp: i64,
+	pub profile: SearchResultsProfile,
+	pub language: String,
+	pub family_friendly: bool,
+	#[serde(rename = "type")]
+	pub search_type: SearchType,
+	pub subtype: String,
+	pub is_live: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct DeepResults {
+	pub news: DeepResultsNews,
+	pub buttons: DeepResultsButtons,
+	pub videos: DeepResultsVideos,
+	pub images: DeepResultsImages
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct DeepResultsNews {
+	pub title: String,
+	pub url: String,
+	pub is_source_local: bool,
+	pub is_source_both: bool,
+	pub description: String,
+	pub page_age: String,
+	pub page_fetched: String,
+	pub fetched_content_timestamp: i64,
+	pub profile: SearchResultsProfile,
+	pub language: String,
+	pub family_friendly: bool,
+	pub meta_url: Vec<String>,
+	pub source: String,
+	pub breaking: bool,
+	pub is_live: bool,
+	pub thumbnail: Thumbnail,
+	pub age: String,
+	pub extra_snippets: Vec<String>,
+	pub icons: Icons
+
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct FAQ {
+	#[serde(rename = "type")]
+	pub search_type: SearchType,
+	pub results: FAQResults
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct FAQResults {
+	pub question: String,
+	pub answer: String,
+	pub title: String,
+	pub url: String,
+	pub meta_url: MetaUrl
+}
+
+pub mod infobox {
+	pub use super::*;
+
+	#[derive(Serialize, Deserialize, Debug)]
+	pub struct InfoboxStruct {
+		#[serde(rename = "type")]
+		pub search_type: SearchType,
+		pub results: InfoboxResults
+	}
+
+	#[derive(Serialize, Deserialize, Debug)]
+	pub struct InfoboxResults {
+		pub title: String,
+		pub url: String,
+		pub is_source_local: bool,
+		pub is_source_both: bool,
+		pub description: String,
+		pub page_age: String,
+		pub page_fetched: String,
+		pub fetched_content_timestamp: i64,
+		pub profile: SearchResultsProfile,
+		pub language: String,
+		pub family_friendly: bool,
+		#[serde(rename = "type")]
+		pub search_type: SearchType,
+		pub position: i64,
+		pub label: String,
+		pub category: String,
+		pub long_desc: String,
+		pub thumbnail: Thumbnail,
+		pub attributes: Vec<String>,
+		pub profiles: Vec<SearchResultsProfile>,
+		pub website_url: String,
+		pub ratings: Ratings,
+		pub providers: Providers,
+		pub distance: Distance,
+	}
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Distance {
+	pub value: i64,
+	pub units: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Providers {
+	#[serde(rename = "type")]
+	pub search_type: SearchType,
+	pub name: String,
+	pub url: String,
+	pub long_name: String,
+	pub img: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Ratings {
+	#[serde(rename = "ratingValue")]
+	pub rating_value: i64,
+	#[serde(rename = "best_rating")]
+	pub best_rating: i64,
+	#[serde(rename = "review_count")]
+	pub review_count: i64,
+	pub profile: SearchResultsProfile,
+	pub is_tripadvisor: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Icons {
+	pub href: String,
+	pub sizes: String,
+	pub rel: String,
+	#[serde(rename = "type")]
+	pub icons_type: String,
+	pub ext: String,
+}
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Thumbnail {
+	pub src: String,
+	pub alt: String,
+	pub height: i64,
+	pub width: i64,
+	pub bg_color: String,
+	pub original: String,
+	pub logo: bool,
+	pub duplicated: bool,
+	pub theme: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct DeepResultsButtons {
+	pub button_type: DeepResultsType,
+	pub title: String,
+	pub url: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct DeepResultsVideos {
+	pub title: String,
+	pub url: String,
+	pub is_source_local: bool,
+	pub is_source_both: bool,
+	pub description: String,
+	pub page_age: String,
+	pub page_fetched: String,
+	pub fetched_content_timestamp: i64,
+	pub profile: SearchResultsProfile,
+	pub language: String,
+	pub family_friendly: bool,
+	#[serde(rename = "type")]
+	pub deep_results_type: DeepResultsType,
+	pub video: Video,
+	pub meta_url: MetaUrl,
+	pub age: String,
+	pub publisher: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct MetaUrl {
+	pub scheme: String,
+	pub netloc: String,
+	pub hostname: String,
+	pub favicon: String,
+	pub path: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Video {
+	pub duration: String,
+	pub views: String,
+	pub creator: String,
+	pub publisher: String,
+	pub thumbnail: Thumbnail,
+	pub tags: Vec<String>,
+	pub author: Author,
+	pub requires_subscription: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Author {
+	pub name: String,
+	pub url: String,
+	pub long_name: String,
+	pub img: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct DeepResultsImages {
+	pub thumbnail: Thumbnail,
+	pub url: String,
+	pub properties: ImageProperties
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct ImageProperties {
+	pub url: String,
+	pub resized: String,
+	pub placeholder: String,
+	pub height: i64,
+	pub width: i64,
+	pub format: String,
+	pub content_size: String,
+}
+
+
+#[derive(Serialize, Deserialize, Debug)]
+pub enum DeepResultsType {
+	Button
+}
+#[derive(Serialize, Deserialize, Debug)]
+pub struct SearchResultsProfile {
+	pub name: String,
+	pub url: String,
+	pub long_name: String,
+	pub img: String
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum SearchType {
+	Discussion,
+	Search,
+	Videos,
+	FAQ,
+	Infobox,
+	Locations,
+	Mixed,
+	News,
+	Summarizer,
+	Rich
 }
