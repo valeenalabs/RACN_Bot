@@ -31,7 +31,7 @@ pub mod config;
 pub mod drama;
 pub mod event;
 pub mod game;
-pub mod openrouter;
+pub mod llm;
 pub mod openrouter_sdk;
 pub mod util;
 pub mod brave_sdk;

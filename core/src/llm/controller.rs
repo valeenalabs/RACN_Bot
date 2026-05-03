@@ -57,6 +57,10 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &Message) -> Result<()>
 	Ok(())
 }
 
+async fn search_tool() {
+	
+}
+
 async fn follow_reply_chain(bot: &Arc<Bot>, message: &Message) -> Result<VecDeque<ChatMessage>> {
 	// container for the reply chain
 	let mut reply_chain: VecDeque<ChatMessage> = VecDeque::new();
