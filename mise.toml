@@ -1,0 +1,3 @@
+[tasks.update]
+description = "Update the Cargo.lock and Cargo.toml"
+run = "cargo upgrade -i allow && cargo update"

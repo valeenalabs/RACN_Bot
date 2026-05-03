@@ -8,5 +8,5 @@ name = "raccooneggs"
 
 [dependencies]
 vland-core = { path = "../../core" }
-tokio = "1.50.0"
+tokio = "1.52.1"
 
