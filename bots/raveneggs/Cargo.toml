@@ -1,0 +1,8 @@
+[package]
+name = "raveneggs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+vland-core = { path = "../../core" }
+tokio = "1.52.1"
