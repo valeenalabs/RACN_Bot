@@ -1,9 +1,12 @@
+use derive_builder::Builder;
+use derive_new::new;
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Debug, Builder, new, Clone)]
 pub struct SearchRequest {
 	/// The user’s search query term. Query can not be empty. Maximum of 400 characters and 50 words in the query.
-	pub q: String,
+	#[serde(rename = "q")]
+	pub query: String,
 	/// The 2 character country code where the search results come from.
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub country: Option<Country>,
@@ -64,7 +67,7 @@ pub struct SearchRequest {
 	pub operators: Option<bool>
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SearchHeaders {
 	/// The latitude of the client’s geographical location in degrees, to provide relevant local results.
 	/// The latitude must be greater than or equal to -90.0 degrees and less than or equal to +90.0 degrees.
@@ -94,20 +97,20 @@ pub struct SearchHeaders {
 	pub x_loc_postal_code: Option<String>
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone, new)]
 pub struct SearchResponse {
 	#[serde(rename = "type")]
 	pub response_type: String,
 	pub query: Query,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone, new)]
 pub struct Query {
 	pub original: String,
 	pub show_strict_warning: bool,
 	pub altered: String,
 	pub cleaned: String,
-	pub safesearch: bool,
+	pub safesearch: SafeSearch,
 	pub is_navigational: bool,
 	pub is_geolocal: bool,
 	pub local_decision: String,
@@ -117,7 +120,7 @@ pub struct Query {
 	pub ask_for_location: bool,
 	pub language: String,
 	pub spellcheck_off: bool,
-	pub country: String,
+	pub country: Country,
 	pub bad_results: bool,
 	pub should_fallback: bool,
 	pub lat: String,
@@ -133,27 +136,27 @@ pub struct Query {
 	pub search_operators: SearchOperators,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct SearchOperators {
 	pub applied: bool,
 	pub cleaned_query: String,
 	pub sites: Vec<String>
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "lowercase")]
 pub enum Units {
 	Imperial,
 	Metric
 }
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "lowercase")]
 pub enum SafeSearch {
 	Off,
 	Moderate,
 	Strict,
 }
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Country {
 	AR,
 	AU,
@@ -195,7 +198,7 @@ pub enum Country {
 	ALL,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Discussions {
 	#[serde(rename = "type")]
 	search_type: SearchType,
@@ -203,7 +206,7 @@ pub struct Discussions {
 	mutated_by_goggles: bool
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DiscussionsResult {
 	pub title: String,
 	pub url: String,
@@ -222,7 +225,7 @@ pub struct DiscussionsResult {
 	pub is_live: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DeepResults {
 	pub news: DeepResultsNews,
 	pub buttons: DeepResultsButtons,
@@ -230,7 +233,7 @@ pub struct DeepResults {
 	pub images: DeepResultsImages
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DeepResultsNews {
 	pub title: String,
 	pub url: String,
@@ -254,14 +257,14 @@ pub struct DeepResultsNews {
 
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct FAQ {
 	#[serde(rename = "type")]
 	pub search_type: SearchType,
 	pub results: FAQResults
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct FAQResults {
 	pub question: String,
 	pub answer: String,
@@ -273,14 +276,14 @@ pub struct FAQResults {
 pub mod infobox {
 	pub use super::*;
 
-	#[derive(Serialize, Deserialize, Debug)]
+	#[derive(Serialize, Deserialize, Debug, Clone)]
 	pub struct InfoboxStruct {
 		#[serde(rename = "type")]
 		pub search_type: SearchType,
 		pub results: InfoboxResults
 	}
 
-	#[derive(Serialize, Deserialize, Debug)]
+	#[derive(Serialize, Deserialize, Debug, Clone)]
 	pub struct InfoboxResults {
 		pub title: String,
 		pub url: String,
@@ -309,13 +312,13 @@ pub mod infobox {
 	}
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Distance {
 	pub value: i64,
 	pub units: String,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Providers {
 	#[serde(rename = "type")]
 	pub search_type: SearchType,
@@ -325,7 +328,7 @@ pub struct Providers {
 	pub img: String,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Ratings {
 	#[serde(rename = "ratingValue")]
 	pub rating_value: i64,
@@ -337,7 +340,7 @@ pub struct Ratings {
 	pub is_tripadvisor: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Icons {
 	pub href: String,
 	pub sizes: String,
@@ -346,7 +349,7 @@ pub struct Icons {
 	pub icons_type: String,
 	pub ext: String,
 }
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Thumbnail {
 	pub src: String,
 	pub alt: String,
@@ -359,14 +362,14 @@ pub struct Thumbnail {
 	pub theme: String,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DeepResultsButtons {
 	pub button_type: DeepResultsType,
 	pub title: String,
 	pub url: String,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DeepResultsVideos {
 	pub title: String,
 	pub url: String,
@@ -387,7 +390,7 @@ pub struct DeepResultsVideos {
 	pub publisher: String,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct MetaUrl {
 	pub scheme: String,
 	pub netloc: String,
@@ -396,7 +399,7 @@ pub struct MetaUrl {
 	pub path: String,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Video {
 	pub duration: String,
 	pub views: String,
@@ -408,7 +411,7 @@ pub struct Video {
 	pub requires_subscription: bool,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Author {
 	pub name: String,
 	pub url: String,
@@ -416,14 +419,14 @@ pub struct Author {
 	pub img: String,
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct DeepResultsImages {
 	pub thumbnail: Thumbnail,
 	pub url: String,
 	pub properties: ImageProperties
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct ImageProperties {
 	pub url: String,
 	pub resized: String,
@@ -435,11 +438,11 @@ pub struct ImageProperties {
 }
 
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub enum DeepResultsType {
 	Button
 }
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SearchResultsProfile {
 	pub name: String,
 	pub url: String,
@@ -447,7 +450,7 @@ pub struct SearchResultsProfile {
 	pub img: String
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "lowercase")]
 pub enum SearchType {
 	Discussion,
