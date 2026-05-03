@@ -1,8 +1,9 @@
 use derive_builder::Builder;
 use derive_new::new;
 use serde::{Deserialize, Serialize};
+use strum::{Display, EnumIter};
 
-#[derive(Serialize, Deserialize, Debug, Builder, new, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SearchRequest {
 	/// The user’s search query term. Query can not be empty. Maximum of 400 characters and 50 words in the query.
 	#[serde(rename = "q")]
@@ -12,7 +13,7 @@ pub struct SearchRequest {
 	pub country: Option<Country>,
 	/// The 2 or more character language code for which the search results are provided.
 	#[serde(skip_serializing_if = "Option::is_none")]
-	pub search_lang: Option<String>,
+	pub search_lang: Option<SearchLang>,
 	/// User interface language preferred in response. Usually of the format <language_code>-<country_code>
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub ui_lang: Option<String>,
@@ -156,7 +157,73 @@ pub enum SafeSearch {
 	Moderate,
 	Strict,
 }
-#[derive(Serialize, Deserialize, Clone, Debug)]
+
+#[derive(Serialize, Deserialize, Clone, Debug, EnumIter, Display)]
+#[serde(rename_all = "lowercase")]
+pub enum SearchLang {
+	AR,
+	EU,
+	Bn,
+	BG,
+	CA,
+	#[serde(rename = "zh-hans")]
+	#[strum(serialize = "zh-hans")]
+	ZhHans,
+	#[serde(rename = "zh-hant")]
+	#[strum(serialize = "zh-hant")]
+	ZhHant,
+	HR,
+	CS,
+	DA,
+	NL,
+	EN,
+	#[serde(rename = "en-gb")]
+	#[strum(serialize = "en-gb")]
+	EnGB,
+	ET,
+	FI,
+	FR,
+	GL,
+	DE,
+	EL,
+    GU,
+	HE,
+	HI,
+	HU,
+	IS,
+	IT,
+	JP,
+	KN,
+	KO,
+	LV,
+	LT,
+	MS,
+	ML,
+	MR,
+	NB,
+	PL,
+	#[strum(serialize = "pt-br")]
+	#[serde(rename = "pt-br")]
+	PtBR,
+	#[strum(serialize = "pt-bt")]
+	#[serde(rename = "pt-bt")]
+	PtBt,
+	PA,
+	RO,
+	RU,
+	SR,
+	SK,
+	SL,
+	ES,
+	SV,
+	TA,
+	TE,
+	TH,
+	TR,
+	UK,
+	VI
+}
+#[derive(Serialize, Deserialize, Clone, Debug, EnumIter, Display)]
 pub enum Country {
 	AR,
 	AU,
