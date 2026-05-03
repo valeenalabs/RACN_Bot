@@ -25,6 +25,7 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &Message) -> Result<()>
 	let parameters = match bot.identity {
 		BotIdentity::Raccooneggs => &bot.config.raccooneggs.parameters,
 		BotIdentity::Gooseeggs => &bot.config.gooseeggs.parameters,
+		BotIdentity::Raveneggs => &bot.config.raveneggs.parameters
 	};
 
 	let prompt = match bot.identity {
@@ -33,6 +34,9 @@ pub async fn handle_llm_request(bot: &Arc<Bot>, message: &Message) -> Result<()>
 		}
 		BotIdentity::Gooseeggs => {
 			SystemMessage::new(Role::System, bot.config.gooseeggs.prompt.clone(), None)
+		}
+		BotIdentity::Raveneggs => {
+			SystemMessage::new(Role::System, bot.config.raveneggs.prompt.clone(), None)
 		}
 	};
 

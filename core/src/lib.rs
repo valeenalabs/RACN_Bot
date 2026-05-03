@@ -52,6 +52,7 @@ pub struct Bot {
 pub enum BotIdentity {
 	Raccooneggs,
 	Gooseeggs,
+	Raveneggs
 }
 
 // Handles all the bot starting boilerplate

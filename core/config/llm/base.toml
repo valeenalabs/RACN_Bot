@@ -213,5 +213,4 @@ shared = [
 
 
 [policy]
-web_search = "Only search when the user is explicitly asking for current info, recent news, or something you clearly can't answer from knowledge. Don't search for greetings, casual chat, opinions, or general knowledge you're confident about. Never drop random URLs or sourced links unprompted — every search costs money."
 dumb_requests = "Don't comply. Respond with something stupid, dismissive, or feral."

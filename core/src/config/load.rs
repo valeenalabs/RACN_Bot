@@ -18,6 +18,7 @@ pub struct BotConfig {
 pub struct Config {
     pub raccooneggs: BotConfig,
     pub gooseeggs: BotConfig,
+	pub raveneggs: BotConfig
 }
 
 pub fn load_config() -> Result<Config> {
@@ -29,7 +30,11 @@ pub fn load_config() -> Result<Config> {
 		prompt: load_llm_prompt(BotIdentity::Gooseeggs)?,
 		parameters: load_parameters(BotIdentity::Gooseeggs)?
 	};
-	let config = Config::new(raccooneggs, gooseeggs);
+	let raveneggs = BotConfig {
+		prompt: load_llm_prompt(BotIdentity::Raveneggs)?,
+		parameters: load_parameters(BotIdentity::Raveneggs)?
+	};
+	let config = Config::new(raccooneggs, gooseeggs, raveneggs);
     Ok(config)
 }
 
