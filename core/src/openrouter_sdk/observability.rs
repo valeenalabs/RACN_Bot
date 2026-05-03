@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use serde_inline_default::serde_inline_default;
 
-#[derive(new, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde_inline_default]
 pub struct Observability {
 	/// Unique identifier for the end user
@@ -23,7 +23,7 @@ pub struct Observability {
 	pub metadata: Option<HashMap<String, String>>,
 }
 
-#[derive(new, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde_inline_default]
 pub struct Trace {
 	/// Trace identifier for distributed tracing

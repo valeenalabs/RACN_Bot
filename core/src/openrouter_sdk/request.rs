@@ -1,33 +1,36 @@
 use crate::openrouter_sdk::error::Error;
 use crate::openrouter_sdk::messages::ChatMessage;
 use crate::openrouter_sdk::observability::Observability;
-use crate::openrouter_sdk::responses::Response;
+use crate::openrouter_sdk::responses::{OpenRouterResponse};
 use anyhow::Result;
-use derive_new::new;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::sync::OnceLock;
 use derive_builder::Builder;
 use serde_inline_default::serde_inline_default;
 use tracing::{error, debug};
+use crate::openrouter_sdk::tools::Tool;
 
 const API_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 static OPENROUTER_API_KEY: OnceLock<String> = OnceLock::new();
 
 
 #[serde_inline_default]
-#[derive(new, Serialize)]
-pub struct Request {
+#[derive(Builder, Serialize, Clone)]
+pub struct OpenRouterRequest {
     pub messages: VecDeque<ChatMessage>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(setter(strip_option), default = None)]
+	pub tools: Option<Vec<Tool>>,
     #[serde(flatten)]
     pub parameters: Parameters,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[serde_inline_default(None)]
+    #[builder(setter(strip_option), default = None)]
     pub observability: Option<Observability>,
 }
 
-impl Request {
-    pub async fn send(&self, client: reqwest::Client) -> Result<Response, Error> {
+impl OpenRouterRequest {
+    pub async fn send(&self, client: reqwest::Client) -> Result<OpenRouterResponse, Error> {
         let api_key = OPENROUTER_API_KEY.get_or_init(|| {
             dotenvy::var("OPENROUTER_API_KEY").expect("OPENROUTER_API_KEY not set!")
         });
@@ -42,14 +45,14 @@ impl Request {
         self.handle_response(response).await
     }
 
-    async fn handle_response(&self, res: reqwest::Response) -> Result<Response, Error> {
+    async fn handle_response(&self, res: reqwest::Response) -> Result<OpenRouterResponse, Error> {
         let status = res.status();
         let body_text = res.text().await.unwrap_or_else(|_| "(failed to read body)".to_string());
 
         debug!("OpenRouter response: status={}, body={}", status, body_text);
 
         if status.is_success() {
-            serde_json::from_str::<Response>(&body_text)
+            serde_json::from_str::<OpenRouterResponse>(&body_text)
                 .map_err(|e| {
                     error!("Failed to deserialize Response: {}", e);
                     Error::new(Some(status.as_u16()), format!("Response deserialization failed: {}", e), None)

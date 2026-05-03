@@ -1,9 +1,9 @@
+use crate::openrouter_sdk::tools::ToolCall;
+use derive_builder::Builder;
 use derive_new::new;
 use serde::{Deserialize, Serialize};
-use serde_inline_default::serde_inline_default;
-use crate::openrouter_sdk::tools::ToolCalls;
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 #[serde(untagged)]
 pub enum ChatMessage {
 	User(UserMessage),
@@ -12,54 +12,52 @@ pub enum ChatMessage {
 	System(SystemMessage),
 }
 
-#[serde_inline_default]
-#[derive(new, Serialize)]
+#[derive(Builder, Serialize, Clone)]
 pub struct UserMessage {
-	#[serde_inline_default(Role::User)]
+	#[builder(default = "Role::User")]
 	pub role: Role,
 	pub content: Content,
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(setter(into, strip_option), default = "None")]
 	pub name: Option<String>,
 }
 
 // TODO: Audio, Images, Reasoning, ReasoningDetails
-#[serde_inline_default]
-#[derive(new, Serialize, Deserialize)]
+#[derive(Builder, Serialize, Deserialize, Clone)]
 pub struct AssistantMessage {
-	#[serde_inline_default(Role::Assistant)]
+	#[builder(default = "Role::Assistant")]
 	pub role: Role,
+	#[builder(setter(into))]
+	pub content: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[serde_inline_default(None)]
-	pub content: Option<Content>,
-	#[serde(skip_serializing_if = "Option::is_none")]
-	#[serde_inline_default(None)]
+	#[builder(setter(into, strip_option), default = None)]
 	pub name: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[serde_inline_default(None)]
+	#[builder(default = None)]
 	pub refusal: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[serde_inline_default(None)]
+	#[builder(default = None)]
 	pub reasoning: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[serde_inline_default(None)]
-	pub tool_calls: Option<Vec<ToolCalls>>
+	#[builder(setter(strip_option), default = "None")]
+	pub tool_calls: Option<Vec<ToolCall>>
 }
 
-#[derive(new, Serialize)]
+#[derive(Builder, Serialize, Clone)]
 pub struct ToolMessage {
+	#[builder(default = Role::Tool)]
 	pub role: Role,
 	pub content: String,
 	pub tool_call_id: String,
 }
 
-#[serde_inline_default]
-#[derive(new, Serialize)]
+#[derive(Builder, Serialize, Clone)]
 pub struct SystemMessage {
-	#[serde_inline_default(Role::System)]
+	#[builder(default = Role::System)]
 	pub role: Role,
 	pub content: String,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[serde_inline_default(None)]
+	#[builder(default = None)]
 	pub name: Option<String>,
 }
 
@@ -73,38 +71,20 @@ pub enum Role {
 	Tool,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Clone, Debug)]
-#[serde(untagged)]
-pub enum Content {
-	Text(String),
-	Parts(Vec<ContentPart>),
+#[derive(new, Serialize, Deserialize, PartialEq, Clone, Debug)]
+pub struct Content {
+	text: String,
+	parts: Vec<ContentPart>,
 }
 
-impl Content {
-	pub fn text(&self) -> &str {
-		match self {
-			Content::Text(t) => t,
-			_ => "",
-		}
-	}
-
-	pub fn parts(self) -> Vec<ContentPart> {
-		match self {
-			Content::Parts(p) => p,
-			_ => {
-				let vec: Vec<ContentPart> = Vec::new();
-				vec
-			}
-		}
-	}
-}
-
-#[derive(Serialize, Deserialize, PartialEq, Debug, Clone)]
-#[serde(tag = "type", rename_all = "snake_case")]
-pub enum ContentPart {
-	Text { text: String },
-	ImageUrl { image_url: ImageUrl },
-	VideoUrl { video_url: VideoUrl },
+#[derive(Builder, Serialize, Deserialize, PartialEq, Debug, Clone)]
+pub struct ContentPart {
+	#[builder(setter(strip_option, into), default = None)]
+	pub text: Option<String>,
+	#[builder(setter(strip_option, into), default = None)]
+	pub image_url: Option<ImageUrl>,
+	#[builder(setter(strip_option, into), default = None)]
+	pub video_url: Option<VideoUrl>,
 }
 
 #[derive(new, Serialize, Deserialize, PartialEq, Debug, Clone)]

@@ -1,9 +1,71 @@
-use derive_builder::Builder;
-use derive_new::new;
+use anyhow::{anyhow, bail, Result};
 use serde::{Deserialize, Serialize};
-use strum::{Display, EnumIter};
+use std::sync::OnceLock;
+use derive_builder::Builder;
+use strum::{Display, EnumIter, EnumString};
+use thiserror::Error;
+use crate::brave_sdk::web::WebResult;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+const API_URL: &str = "https://api.search.brave.com/res/v1/web/search";
+static BRAVE_API_KEY: OnceLock<String> = OnceLock::new();
+
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct SearchResponse {
+	#[serde(rename = "type")]
+	pub response_type: String,
+	pub query: Query,
+	pub web: Option<WebResult>
+}
+
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct Query {
+	pub original: String,
+	pub show_strict_warning: bool,
+	pub altered: String,
+	pub cleaned: String,
+	pub safesearch: SafeSearch,
+	pub is_navigational: bool,
+	pub is_geolocal: bool,
+	pub local_decision: String,
+	pub local_locations_idx: u32,
+	pub is_trending: bool,
+	pub is_news_breaking: bool,
+	pub ask_for_location: bool,
+	pub language: String,
+	pub spellcheck_off: bool,
+	pub country: Country,
+	pub bad_results: bool,
+	pub should_fallback: bool,
+	pub lat: String,
+	pub long: String,
+	pub postal_code: String,
+	pub city: String,
+	pub header_country: String,
+	pub more_results_available: bool,
+	pub state: String,
+	pub custom_location_label: String,
+	pub reddit_cluster: String,
+	pub summary_key: String,
+	pub search_operators: SearchOperators,
+}
+
+#[derive(Error, Debug, Deserialize)]
+pub enum SearchError {
+	#[error("SearchResponse deserialization failed with code {status:?}: {err:?}")]
+	DeserializeError {
+		status: Option<u16>,
+		err: String
+	},
+	#[error("Failed to deserialzie Error from response: {parse_err:?} (body: {body_text:?})")]
+	ParseError {
+		parse_err: String,
+		body_text: String
+	}
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Builder)]
 pub struct SearchRequest {
 	/// The user’s search query term. Query can not be empty. Maximum of 400 characters and 50 words in the query.
 	#[serde(rename = "q")]
@@ -98,45 +160,6 @@ pub struct SearchHeaders {
 	pub x_loc_postal_code: Option<String>
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone, new)]
-pub struct SearchResponse {
-	#[serde(rename = "type")]
-	pub response_type: String,
-	pub query: Query,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone, new)]
-pub struct Query {
-	pub original: String,
-	pub show_strict_warning: bool,
-	pub altered: String,
-	pub cleaned: String,
-	pub safesearch: SafeSearch,
-	pub is_navigational: bool,
-	pub is_geolocal: bool,
-	pub local_decision: String,
-	pub local_locations_idx: u32,
-	pub is_trending: bool,
-	pub is_news_breaking: bool,
-	pub ask_for_location: bool,
-	pub language: String,
-	pub spellcheck_off: bool,
-	pub country: Country,
-	pub bad_results: bool,
-	pub should_fallback: bool,
-	pub lat: String,
-	pub long: String,
-	pub postal_code: String,
-	pub city: String,
-	pub header_country: String,
-	pub more_results_available: bool,
-	pub state: String,
-	pub custom_location_label: String,
-	pub reddit_cluster: String,
-	pub summary_key: String,
-	pub search_operators: SearchOperators,
-}
-
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct SearchOperators {
 	pub applied: bool,
@@ -158,7 +181,22 @@ pub enum SafeSearch {
 	Strict,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, EnumIter, Display)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
+#[serde(rename_all = "lowercase")]
+pub enum SearchType {
+	Discussion,
+	Search,
+	Videos,
+	FAQ,
+	Infobox,
+	Locations,
+	Mixed,
+	News,
+	Summarizer,
+	Rich
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, EnumIter, EnumString, Display)]
 #[serde(rename_all = "lowercase")]
 pub enum SearchLang {
 	AR,
@@ -186,7 +224,7 @@ pub enum SearchLang {
 	GL,
 	DE,
 	EL,
-    GU,
+	GU,
 	HE,
 	HI,
 	HU,
@@ -223,7 +261,7 @@ pub enum SearchLang {
 	UK,
 	VI
 }
-#[derive(Serialize, Deserialize, Clone, Debug, EnumIter, Display)]
+#[derive(Serialize, Deserialize, Clone, Debug, EnumIter, EnumString, Display)]
 pub enum Country {
 	AR,
 	AU,
@@ -265,269 +303,47 @@ pub enum Country {
 	ALL,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Discussions {
-	#[serde(rename = "type")]
-	search_type: SearchType,
-	results: DiscussionsResult,
-	mutated_by_goggles: bool
-}
+impl SearchRequest {
+    pub async fn send(
+        &self,
+        client: reqwest::Client,
+    ) -> Result<SearchResponse, anyhow::Error> {
+	    let api_key = BRAVE_API_KEY.get_or_init(|| {
+		    dotenvy::var("BRAVE_API_KEY").expect("BRAVE_API_KEY not set!")
+	    });
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct DiscussionsResult {
-	pub title: String,
-	pub url: String,
-	pub is_source_local: bool,
-	pub is_source_both: bool,
-	pub description: String,
-	pub page_age: String,
-	pub page_fetched: String,
-	pub fetched_content_timestamp: i64,
-	pub profile: SearchResultsProfile,
-	pub language: String,
-	pub family_friendly: bool,
-	#[serde(rename = "type")]
-	pub search_type: SearchType,
-	pub subtype: String,
-	pub is_live: bool,
-}
+	    let response = client
+		    .post(API_URL)
+		    .header("Accept", "application/json")
+		    .header("Accept-Encoding", "gzip")
+		    .header("X-Subscription-Token", api_key)
+		    .header("Content-Type", "application/json")
+		    .json(&self)
+		    .send()
+		    .await?;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct DeepResults {
-	pub news: DeepResultsNews,
-	pub buttons: DeepResultsButtons,
-	pub videos: DeepResultsVideos,
-	pub images: DeepResultsImages
-}
+        self.handle_response(response).await
+    }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct DeepResultsNews {
-	pub title: String,
-	pub url: String,
-	pub is_source_local: bool,
-	pub is_source_both: bool,
-	pub description: String,
-	pub page_age: String,
-	pub page_fetched: String,
-	pub fetched_content_timestamp: i64,
-	pub profile: SearchResultsProfile,
-	pub language: String,
-	pub family_friendly: bool,
-	pub meta_url: Vec<String>,
-	pub source: String,
-	pub breaking: bool,
-	pub is_live: bool,
-	pub thumbnail: Thumbnail,
-	pub age: String,
-	pub extra_snippets: Vec<String>,
-	pub icons: Icons
+	pub async fn handle_response(&self, res: reqwest::Response) -> Result<SearchResponse,
+		anyhow::Error> {
+		let status = res.status();
+		let body_text = res.text().await.unwrap_or_else(|_| "(failed to read body".to_string());
 
-}
+		if status.is_success() {
+			serde_json::from_str::<SearchResponse>(&body_text)
+				.map_err(|err| {
+					anyhow!(SearchError::DeserializeError { status: Some(status.as_u16()), err:
+						err.to_string()})
+				})
+	 	} else {
+			match serde_json::from_str::<SearchError>(&body_text) {
+				Ok(err) => bail!(err),
+				Err(parse_err) => bail!(SearchError::ParseError { parse_err: parse_err.to_string(),
+					body_text })
+			}
+		}
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct FAQ {
-	#[serde(rename = "type")]
-	pub search_type: SearchType,
-	pub results: FAQResults
-}
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct FAQResults {
-	pub question: String,
-	pub answer: String,
-	pub title: String,
-	pub url: String,
-	pub meta_url: MetaUrl
-}
-
-pub mod infobox {
-	pub use super::*;
-
-	#[derive(Serialize, Deserialize, Debug, Clone)]
-	pub struct InfoboxStruct {
-		#[serde(rename = "type")]
-		pub search_type: SearchType,
-		pub results: InfoboxResults
 	}
-
-	#[derive(Serialize, Deserialize, Debug, Clone)]
-	pub struct InfoboxResults {
-		pub title: String,
-		pub url: String,
-		pub is_source_local: bool,
-		pub is_source_both: bool,
-		pub description: String,
-		pub page_age: String,
-		pub page_fetched: String,
-		pub fetched_content_timestamp: i64,
-		pub profile: SearchResultsProfile,
-		pub language: String,
-		pub family_friendly: bool,
-		#[serde(rename = "type")]
-		pub search_type: SearchType,
-		pub position: i64,
-		pub label: String,
-		pub category: String,
-		pub long_desc: String,
-		pub thumbnail: Thumbnail,
-		pub attributes: Vec<String>,
-		pub profiles: Vec<SearchResultsProfile>,
-		pub website_url: String,
-		pub ratings: Ratings,
-		pub providers: Providers,
-		pub distance: Distance,
-	}
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Distance {
-	pub value: i64,
-	pub units: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Providers {
-	#[serde(rename = "type")]
-	pub search_type: SearchType,
-	pub name: String,
-	pub url: String,
-	pub long_name: String,
-	pub img: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Ratings {
-	#[serde(rename = "ratingValue")]
-	pub rating_value: i64,
-	#[serde(rename = "best_rating")]
-	pub best_rating: i64,
-	#[serde(rename = "review_count")]
-	pub review_count: i64,
-	pub profile: SearchResultsProfile,
-	pub is_tripadvisor: bool,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Icons {
-	pub href: String,
-	pub sizes: String,
-	pub rel: String,
-	#[serde(rename = "type")]
-	pub icons_type: String,
-	pub ext: String,
-}
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Thumbnail {
-	pub src: String,
-	pub alt: String,
-	pub height: i64,
-	pub width: i64,
-	pub bg_color: String,
-	pub original: String,
-	pub logo: bool,
-	pub duplicated: bool,
-	pub theme: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct DeepResultsButtons {
-	pub button_type: DeepResultsType,
-	pub title: String,
-	pub url: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct DeepResultsVideos {
-	pub title: String,
-	pub url: String,
-	pub is_source_local: bool,
-	pub is_source_both: bool,
-	pub description: String,
-	pub page_age: String,
-	pub page_fetched: String,
-	pub fetched_content_timestamp: i64,
-	pub profile: SearchResultsProfile,
-	pub language: String,
-	pub family_friendly: bool,
-	#[serde(rename = "type")]
-	pub deep_results_type: DeepResultsType,
-	pub video: Video,
-	pub meta_url: MetaUrl,
-	pub age: String,
-	pub publisher: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct MetaUrl {
-	pub scheme: String,
-	pub netloc: String,
-	pub hostname: String,
-	pub favicon: String,
-	pub path: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Video {
-	pub duration: String,
-	pub views: String,
-	pub creator: String,
-	pub publisher: String,
-	pub thumbnail: Thumbnail,
-	pub tags: Vec<String>,
-	pub author: Author,
-	pub requires_subscription: bool,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct Author {
-	pub name: String,
-	pub url: String,
-	pub long_name: String,
-	pub img: String,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct DeepResultsImages {
-	pub thumbnail: Thumbnail,
-	pub url: String,
-	pub properties: ImageProperties
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct ImageProperties {
-	pub url: String,
-	pub resized: String,
-	pub placeholder: String,
-	pub height: i64,
-	pub width: i64,
-	pub format: String,
-	pub content_size: String,
-}
-
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub enum DeepResultsType {
-	Button
-}
-#[derive(Serialize, Deserialize, Debug, Clone)]
-pub struct SearchResultsProfile {
-	pub name: String,
-	pub url: String,
-	pub long_name: String,
-	pub img: String
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-#[serde(rename_all = "lowercase")]
-pub enum SearchType {
-	Discussion,
-	Search,
-	Videos,
-	FAQ,
-	Infobox,
-	Locations,
-	Mixed,
-	News,
-	Summarizer,
-	Rich
 }

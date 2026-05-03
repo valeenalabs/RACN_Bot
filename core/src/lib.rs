@@ -1,140 +1,180 @@
-use crate::cache::custom_cache::cache::{CustomCache};
+use crate::cache::custom_cache::cache::{Cacheable, CustomCache};
 use crate::cache::CustomInMemoryCache;
 use crate::command::register_commands;
-use crate::config::load::{load_config, Config};
+use crate::config::load::{load_config, BotConfig};
 use anyhow::{Context, Result};
 use derive_new::new;
 use opentelemetry::global;
 use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::trace::SdkTracerProvider;
 use opentelemetry_sdk::Resource;
-use std::collections::HashMap;
+use serde::Deserialize;
 use std::sync::Arc;
 use std::time::Duration;
 use strum::{Display, EnumIs};
-use tracing::warn;
+use tracing::{error, warn};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
 use twilight_model::channel::Message;
-use twilight_model::gateway::event::{EventType};
+use twilight_model::gateway::event::EventType;
 use twilight_model::gateway::{Intents, ShardId};
 use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 use twilight_model::id::Id;
 
 pub mod bookmark;
+pub mod brave_sdk;
 pub mod cache;
 pub mod command;
 pub mod config;
+pub mod db;
 pub mod drama;
 pub mod event;
 pub mod game;
 pub mod llm;
 pub mod openrouter_sdk;
 pub mod util;
-pub mod brave_sdk;
-pub mod db;
 
 #[derive(new)]
 pub struct Bot {
-	pub http: DiscordClient,
-	pub app_id: Id<ApplicationMarker>,
-	pub twilight_cache: CustomInMemoryCache,
-	pub custom_cache: CustomCache,
-	pub identity: BotIdentity,
-	pub config: Config,
-	pub reqwest: reqwest::Client,
+    pub http: DiscordClient,
+    pub app_id: Id<ApplicationMarker>,
+    pub twilight_cache: CustomInMemoryCache,
+    pub custom_cache: CustomCache,
+    pub config: BotConfig,
+    pub reqwest: reqwest::Client,
 }
 
-#[derive(Clone, Display, PartialEq, EnumIs, Copy)]
+impl Bot {
+    async fn send_message(&self, content: String, channel_id: Id<ChannelMarker>) -> Result<()> {
+        let _ = self
+            .http
+            .create_message(channel_id)
+            .content(&content)
+            .await?
+            .model()
+            .await
+            .map_err(|e| error!("There was an error sending the message: {e}"));
+
+        Ok(())
+    }
+
+    async fn get_message(
+        &self,
+        message_id: Id<MessageMarker>,
+        channel_id: Id<ChannelMarker>,
+    ) -> Result<Message> {
+        if let Some(cached_message) = self.custom_cache.get_message(message_id).await {
+            Ok(cached_message.into())
+        } else {
+            let message = self
+                .http
+                .message(channel_id, message_id)
+                .await?
+                .model()
+                .await?;
+            self.custom_cache.cache_message(message.clone()).await?;
+            let bulk_messages = self
+                .http
+                .channel_messages(channel_id)
+                .limit(10)
+                .await?
+                .model()
+                .await?;
+            self.custom_cache.bulk_cache_messages(bulk_messages).await?;
+            Ok(message.clone())
+        }
+    }
+}
+
+#[derive(Clone, Display, PartialEq, EnumIs, Copy, Deserialize)]
 pub enum BotIdentity {
-	Raccooneggs,
-	Gooseeggs,
-	Raveneggs
+    Raccooneggs,
+    Gooseeggs,
+    Raveneggs,
 }
 
 // Handles all the bot starting boilerplate
 pub async fn run(bot_identity: BotIdentity) -> Result<()> {
-	init_logging();
-	init_tracing();
-	rustls::crypto::ring::default_provider()
-		.install_default()
-		.expect("Failed to install rustls CryptoProvider");
+    init_logging();
+    init_tracing();
+    rustls::crypto::ring::default_provider()
+        .install_default()
+        .expect("Failed to install rustls CryptoProvider");
 
-	dotenvy::dotenv().expect("No DotEnv found!");
+    dotenvy::dotenv().expect("No DotEnv found!");
 
-	let env_var = format!("{}_DISCORD_TOKEN", &bot_identity.to_string().to_uppercase());
-	let discord_token = dotenvy::var(&env_var).with_context(|| {
-		format!(
-			"No \
+    let env_var = format!("{}_DISCORD_TOKEN", &bot_identity.to_string().to_uppercase());
+    let discord_token = dotenvy::var(&env_var).with_context(|| {
+        format!(
+            "No \
     token found to {bot_identity}"
-		)
-	})?;
+        )
+    })?;
 
-	let database_url = dotenvy::var("DATABASE_URL").expect("No DATABASE_URL set!");
-	let db_pool = db::connection::db_connection(database_url).await?;
-	let reqwest = reqwest::Client::new();
-	let http = DiscordClient::new(discord_token.clone());
-	let cache = CustomInMemoryCache::new();
-	let custom_cache = CustomCache::new(db_pool);
-	let app_id = http.current_user_application().await?.model().await?.id;
-	let config = load_config()?;
-	let bot = &Arc::new(Bot::new(http, app_id, cache, custom_cache, bot_identity, config,
-	                             reqwest));
+    let database_url = dotenvy::var("DATABASE_URL").expect("No DATABASE_URL set!");
+    let db_pool = db::connection::db_connection(database_url).await?;
+    let reqwest = reqwest::Client::new();
+    let http = DiscordClient::new(discord_token.clone());
+    let cache = CustomInMemoryCache::new();
+    let custom_cache = CustomCache::new(db_pool);
+    let app_id = http.current_user_application().await?.model().await?.id;
+    let config = load_config(bot_identity)?;
+    let bot = &Arc::new(Bot::new(http, app_id, cache, custom_cache, config, reqwest));
 
-	if bot_identity.is_raccooneggs() {
-		register_commands(bot).await?;
-	}
+    if bot_identity.is_raccooneggs() {
+        register_commands(bot).await?;
+    }
 
-	let intents = Intents::GUILD_MESSAGES
-		| Intents::MESSAGE_CONTENT
-		| Intents::GUILDS
-		| Intents::GUILD_MESSAGE_REACTIONS;
-	let mut shard = Shard::new(ShardId::ONE, discord_token.clone(), intents);
+    let intents = Intents::GUILD_MESSAGES
+        | Intents::MESSAGE_CONTENT
+        | Intents::GUILDS
+        | Intents::GUILD_MESSAGE_REACTIONS;
+    let mut shard = Shard::new(ShardId::ONE, discord_token.clone(), intents);
 
-	while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
-		let Ok(event) = item else {
-			warn!(source = ?item.unwrap_err(), "error receiving event");
+    while let Some(item) = shard.next_event(EventTypeFlags::all()).await {
+        let Ok(event) = item else {
+            warn!(source = ?item.unwrap_err(), "error receiving event");
 
-			continue;
-		};
+            continue;
+        };
 
-		if event.kind() != EventType::MessageCreate {
-			bot.twilight_cache.update(&event);
-		}
+        if event.kind() != EventType::MessageCreate {
+            bot.twilight_cache.update(&event);
+        }
 
-		tokio::spawn(event::dispatcher(bot.clone(), event));
-	}
+        tokio::spawn(event::dispatcher(bot.clone(), event));
+    }
 
-	Ok(())
+    Ok(())
 }
 
 fn init_logging() {
-	let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-	// Create a filter that silences wordcloud-rs
-	tracing_subscriber::registry()
-		.with(tracing_subscriber::fmt::layer())
-		.with(filter)
-		.init();
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    // Create a filter that silences wordcloud-rs
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer())
+        .with(filter)
+        .init();
 }
 
 pub fn init_tracing() -> SdkTracerProvider {
-	let exporter = opentelemetry_otlp::SpanExporter::builder()
-		.with_tonic()
-		.with_endpoint("http://localhost:4317")
-		.with_timeout(Duration::from_secs(3))
-		.build()
-		.expect("Failed to build OTLP span exporter");
+    let exporter = opentelemetry_otlp::SpanExporter::builder()
+        .with_tonic()
+        .with_endpoint("http://localhost:4317")
+        .with_timeout(Duration::from_secs(3))
+        .build()
+        .expect("Failed to build OTLP span exporter");
 
-	let resource = Resource::builder()
-		.with_attribute(opentelemetry::KeyValue::new("service.name", "valeenaland"))
-		.build();
-	let tracer_provider = SdkTracerProvider::builder()
-		.with_batch_exporter(exporter)
-		.with_resource(resource)
-		.build();
-	global::set_tracer_provider(tracer_provider.clone());
-	tracer_provider
+    let resource = Resource::builder()
+        .with_attribute(opentelemetry::KeyValue::new("service.name", "valeenaland"))
+        .build();
+    let tracer_provider = SdkTracerProvider::builder()
+        .with_batch_exporter(exporter)
+        .with_resource(resource)
+        .build();
+    global::set_tracer_provider(tracer_provider.clone());
+    tracer_provider
 }

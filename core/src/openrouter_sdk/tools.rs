@@ -9,7 +9,7 @@ use crate::brave_sdk::search::{Country, SearchLang};
 #[derive(Serialize, Deserialize, Builder, Clone)]
 pub struct Tool {
 	#[serde(rename = "type")]
-	#[builder(default = String::from("function"))]
+	#[builder(default = "function".to_string())]
 	pub tool_type: String,
 	pub function: ToolFunction,
 }
@@ -64,12 +64,12 @@ pub struct PropertyItems {
 /// Tool calls made by the assistant
 #[serde_inline_default]
 #[derive(Serialize, Deserialize, Builder, Clone)]
-pub struct ToolCalls {
-	function: ToolCallFunction,
-	id: String,
+pub struct ToolCall {
+	pub function: ToolCallFunction,
+	pub id: String,
 	#[serde(rename = "type")]
 	#[builder(default = String::from("function"))]
-	tool_call_type: String,
+	pub tool_call_type: String,
 }
 
 #[derive(Serialize, Deserialize, Builder, Clone)]
@@ -78,6 +78,13 @@ pub struct ToolCallFunction {
 	pub arguments: String,
 	/// Function name to call
 	pub name: String,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct SearchToolArgs {
+	pub query: String,
+	pub country: String,
+	pub search_lang: String,
 }
 
 pub fn get_search_tool() -> Result<Tool> {

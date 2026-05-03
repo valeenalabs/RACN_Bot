@@ -6,36 +6,41 @@ use serde::Deserialize;
 use std::fmt::Write;
 use std::fs::File;
 use std::io::Read;
+use derive_builder::Builder;
 
 const LLM_CONFIG_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/config/llm/");
 
-#[derive(Deserialize, new)]
+#[derive(Deserialize, Builder)]
 pub struct BotConfig {
+	pub identity: BotIdentity,
     pub prompt: String,
     pub parameters: Parameters,
 }
-#[derive(new, Deserialize)]
-pub struct Config {
-    pub raccooneggs: BotConfig,
-    pub gooseeggs: BotConfig,
-	pub raveneggs: BotConfig
-}
 
-pub fn load_config() -> Result<Config> {
-    let raccooneggs: BotConfig = BotConfig {
-        prompt: load_llm_prompt(BotIdentity::Raccooneggs)?,
-        parameters: load_parameters(BotIdentity::Raccooneggs)?,
-    };
-	let gooseeggs = BotConfig {
-		prompt: load_llm_prompt(BotIdentity::Gooseeggs)?,
-		parameters: load_parameters(BotIdentity::Gooseeggs)?
-	};
-	let raveneggs = BotConfig {
-		prompt: load_llm_prompt(BotIdentity::Raveneggs)?,
-		parameters: load_parameters(BotIdentity::Raveneggs)?
-	};
-	let config = Config::new(raccooneggs, gooseeggs, raveneggs);
-    Ok(config)
+pub fn load_config(bot_identity: BotIdentity) -> Result<BotConfig> {
+	let mut config = BotConfigBuilder::default();
+	match bot_identity {
+		BotIdentity::Raccooneggs => {
+			config
+				.prompt(load_llm_prompt(bot_identity)?)
+				.parameters(load_parameters(bot_identity)?)
+				.identity(bot_identity);
+		}
+		BotIdentity::Gooseeggs => {
+			config
+				.prompt(load_llm_prompt(bot_identity)?)
+				.parameters(load_parameters(bot_identity)?)
+				.identity(bot_identity);
+		}
+		BotIdentity::Raveneggs => {
+			config
+				.prompt(load_llm_prompt(bot_identity)?)
+				.parameters(load_parameters(bot_identity)?)
+				.identity(bot_identity);
+		}
+	}
+	
+	Ok(config.build()?)
 }
 
 fn load_llm_prompt(bot: BotIdentity) -> Result<String> {

@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 use crate::openrouter_sdk::messages::AssistantMessage;
 
 #[allow(clippy::too_many_arguments)]
-#[derive(new, Serialize, Deserialize)]
-pub struct Response {
+#[derive(new, Serialize, Deserialize, Clone)]
+ pub struct OpenRouterResponse  {
 	/// Unique completion identifier
 	pub id: String,
 	/// "chat.completion"
@@ -22,14 +22,14 @@ pub struct Response {
 	pub usage: ChatUsage,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 pub struct ChatChoice {
 	/// "stop" "length" "tool_calls" "content_filter" "error"
 	pub finish_reason: String,
 	pub message: AssistantMessage,
 }
 
-#[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
 pub struct ChatUsage {
 	pub prompt_tokens: u32,
 	pub completion_tokens: u32,
