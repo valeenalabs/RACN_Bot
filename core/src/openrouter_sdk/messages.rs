@@ -1,6 +1,7 @@
 use derive_new::new;
 use serde::{Deserialize, Serialize};
 use serde_inline_default::serde_inline_default;
+use crate::openrouter_sdk::tools::ToolCalls;
 
 #[derive(Serialize)]
 #[serde(untagged)]
@@ -21,6 +22,7 @@ pub struct UserMessage {
 	pub name: Option<String>,
 }
 
+// TODO: Audio, Images, Reasoning, ReasoningDetails
 #[serde_inline_default]
 #[derive(new, Serialize, Deserialize)]
 pub struct AssistantMessage {
@@ -38,6 +40,9 @@ pub struct AssistantMessage {
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[serde_inline_default(None)]
 	pub reasoning: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub tool_calls: Option<Vec<ToolCalls>>
 }
 
 #[derive(new, Serialize)]
