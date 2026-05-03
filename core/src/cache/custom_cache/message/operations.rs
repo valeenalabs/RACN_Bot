@@ -9,7 +9,7 @@ use crate::cache::custom_cache::message::message::CachedMessage;
 #[derive(sqlx::FromRow)]
 pub struct CachedMessageRow {
 	pub id: String,
-	pub timestamp: i64,
+	pub timestamp: String,
 	pub data: String,
 }
 
@@ -17,7 +17,7 @@ impl From<CachedMessage> for CachedMessageRow {
 	fn from(message: CachedMessage) -> Self {
 		Self {
 			id: message.id().get().to_string(),
-			timestamp: message.timestamp.as_micros(),
+			timestamp: message.timestamp.iso_8601().to_string(),
 			data: serde_json::to_string(&message).unwrap()
 		}
 	}
@@ -27,7 +27,7 @@ impl From<Message> for CachedMessageRow {
 	fn from(message: Message) -> Self {
 		Self {
 			id: message.id.get().to_string(),
-			timestamp: message.timestamp.as_micros(),
+			timestamp: message.timestamp.iso_8601().to_string(),
 			data: serde_json::to_string(&message).unwrap()
 		}
 	}
@@ -37,7 +37,7 @@ impl From<&Message> for CachedMessageRow {
 	fn from(message: &Message) -> Self {
         Self {
 	        id: message.id.to_string(),
-	        timestamp: message.timestamp.as_micros(),
+	        timestamp: message.timestamp.iso_8601().to_string(),
 	        data: serde_json::to_string(&message).unwrap()
         }
     }
