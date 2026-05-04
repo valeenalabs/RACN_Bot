@@ -192,6 +192,11 @@ id = "1397908718753943614"
 description = "A goose bot in the server, loyal to Eugene."
 name = "Gooseeggs"
 
+[bots.raveneggs]
+id = "720712895029182464"
+name = "Raveneggs"
+description = "A Raven bot in the server. It's the librarian."
+
 [rules]
 items = [
 	"Don't be an ass",
