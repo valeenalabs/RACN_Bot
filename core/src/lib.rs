@@ -61,6 +61,22 @@ impl Bot {
         Ok(())
     }
 
+	async fn send_response(&self, content: String, message_id: Id<MessageMarker>, channel_id:
+	Id<ChannelMarker>) -> Result<()> {
+		let _ = self
+			.http
+			.create_message(channel_id)
+			.content(&content)
+			.reply(message_id)
+			.await?
+			.model()
+			.await
+			.inspect_err(|e| error!("There was an error sending the reply: {e}"));
+
+		Ok(())
+
+	}
+
     async fn get_message(
         &self,
         message_id: Id<MessageMarker>,
