@@ -12,6 +12,7 @@ use anyhow::Result;
 use serde::Deserialize;
 use std::collections::VecDeque;
 use std::sync::Arc;
+use derive_new::new;
 use thiserror::Error;
 use tracing::error;
 use twilight_model::channel::Message;
@@ -60,12 +61,13 @@ enum HandlerError {
     SearchResponse { message_id: String, err: String },
 }
 
-pub struct Handler {
+#[derive(new)]
+pub struct LLMRequestHandler {
     bot: Arc<Bot>,
     message: Message,
 }
 
-impl Handler {
+impl LLMRequestHandler {
     pub async fn create(&self) -> Result<()> {
         let mut or_req = OpenRouterRequestBuilder::default();
         or_req.parameters(self.bot.config.parameters.clone());

@@ -18,6 +18,7 @@ use twilight_model::{
 };
 use twilight_model::channel::Message;
 use crate::cache::custom_cache::cache::Cacheable;
+use crate::llm::request::LLMRequestHandler;
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
@@ -81,7 +82,7 @@ async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
     fastrand::shuffle(&mut choice);
     match fastrand::choice(choice) {
         Some(1) => Ok(()),
-        Some(2) => Ok(handle_llm_request(bot, message).await?),
+        Some(2) => Ok(LLMRequestHandler::new(bot.clone(), message.clone()).create().await?),
         Some(3) => {
             let mut meow_msg = [
                 "meow",
@@ -120,7 +121,7 @@ async fn handle_message_update(bot: &Arc<Bot>, message: Box<MessageUpdate>) -> R
 }
 
 async fn bot_mentioned(bot: &Arc<Bot>, message: &Message) -> Result<()> {
-    handle_llm_request(bot, message).await?;
+    LLMRequestHandler::new(bot.clone(), message.clone()).create().await?;
     Ok(())
 }
 pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) -> Result<()> {
