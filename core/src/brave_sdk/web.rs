@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_inline_default::serde_inline_default;
 
 #[serde_inline_default]
-#[derive(Serialize, Debug, Deserialize, Clone)]
+#[derive(Serialize, Debug, Deserialize, Clone, Default)]
 pub struct WebResult {
 	#[serde(rename = "type")]
 	#[serde_inline_default(String::from("search"))]

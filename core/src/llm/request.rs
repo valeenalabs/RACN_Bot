@@ -212,8 +212,8 @@ impl LLMRequestHandler {
 
         let search = SearchRequestBuilder::default()
             .query(args.query)
-            .country(Some(Country::from(args.country.parse()?)))
-            .search_lang(Some(SearchLang::from(args.search_lang.parse()?)))
+            .country(args.country.parse()?)
+            .search_lang(args.search_lang.parse()?)
             .build()
             .map_err(|e| HandlerError::SearchRequestBuild {
                 message_id: self.message.id.to_string(),
@@ -235,21 +235,19 @@ impl LLMRequestHandler {
     }
 
     async fn format_search_results(&self, search: SearchResponse) -> Result<String> {
-        let results = search.web.unwrap().results;
+        let results = search.web.unwrap_or_default().results;
 
         let mut formatted_results: Vec<String> = Vec::new();
         formatted_results.push(format!("Search results for: {}", search.query.original));
 
-        let mut count = 0;
-        for res in results.iter() {
+        for (count, res) in results.into_iter().enumerate() {
             let string = format!(
-                "[] Title: {}\nURL: {}\nDescription: {}",
+                "[{count}] Title: {}\nURL: {}\nDescription: {}",
                 res.title,
                 res.url,
-                res.description.clone().unwrap()
+                res.description.unwrap_or_else(|| "None".to_string())
             );
             formatted_results.push(string);
-            count = count + 1;
         }
 
         Ok(formatted_results.join("\n"))

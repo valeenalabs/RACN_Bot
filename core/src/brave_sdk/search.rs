@@ -72,9 +72,11 @@ pub struct SearchRequest {
 	pub query: String,
 	/// The 2 character country code where the search results come from.
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(setter(strip_option), default = None)]
 	pub country: Option<Country>,
 	/// The 2 or more character language code for which the search results are provided.
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(setter(strip_option), default = None)]
 	pub search_lang: Option<SearchLang>,
 	/// User interface language preferred in response. Usually of the format <language_code>-<country_code>
 	#[serde(skip_serializing_if = "Option::is_none")]
