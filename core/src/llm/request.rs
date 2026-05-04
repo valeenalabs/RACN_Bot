@@ -193,11 +193,9 @@ impl LLMRequestHandler {
 
         let mut tool_message_builder = ToolMessageBuilder::default();
         if &function == "web_search" {
-	        info!("Entering web search tool...");
             let result = self
                 .handle_tool_web_search(tool.function.arguments.clone())
                 .await?;
-	        info!("{}", result.clone().unwrap_or("Empty search results!".to_string()));
             if let Some(res) = result {
                 tool_message_builder.content(res).tool_call_id(tool.id);
             }
@@ -220,7 +218,6 @@ impl LLMRequestHandler {
                 err: err.to_string(),
             }
         })?;
-	    info!("About to send a web request...");
 
         let search = SearchRequestBuilder::default()
             .query(args.query)
@@ -240,10 +237,7 @@ impl LLMRequestHandler {
                 err: e.to_string(),
             })?;
 
-	    info!("{:?}", search.query);
-
         let formatted_results = self.format_search_results(search).await?;
-	    info!("{}", formatted_results);
         if formatted_results.is_empty() {
             Ok(None)
         } else {
@@ -255,7 +249,7 @@ impl LLMRequestHandler {
         let results = search.web.unwrap_or_default().results;
 
         let mut formatted_results: Vec<String> = Vec::new();
-        formatted_results.push(format!("Search results for: {}", search.query.original));
+        formatted_results.push(format!("Search results for: {:?}", search.query.original));
 
         for (count, res) in results.into_iter().enumerate() {
             let string = format!(

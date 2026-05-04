@@ -387,7 +387,6 @@ impl SearchRequest {
 		    dotenvy::var("BRAVE_API_KEY").expect("BRAVE_API_KEY not set!")
 	    });
 
-	    info!("SearchRequest received!");
 	    let response = client
 		    .post(API_URL)
 		    .header("Accept", "application/json")
@@ -398,8 +397,6 @@ impl SearchRequest {
 		    .send()
 		    .await?;
 
-	    info!("{}", response.status());
-
         self.handle_response(response).await
     }
 
@@ -408,7 +405,6 @@ impl SearchRequest {
 		let status = res.status();
 		let body_text = res.text().await.unwrap_or_else(|_| "(failed to read body".to_string());
 
-		info!("{}", body_text);
 		if status.is_success() {
 			serde_json::from_str::<SearchResponse>(&body_text)
 				.map_err(|err| {
