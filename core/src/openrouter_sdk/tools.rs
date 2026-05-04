@@ -150,7 +150,8 @@ fn country_property() -> Result<ParameterProperties> {
 		ParameterPropertiesBuilder::default()
 		.property_type(PropertyType::String)
 		.description(format!("The 2 character country code where the search results come from. \
-		Available options: {}", countries.join(", ")))
+		Must be in uppercase. \
+		Available options: {}", countries.join(", ").to_uppercase()))
 		.build()?)
 }
 

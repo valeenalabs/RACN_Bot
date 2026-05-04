@@ -224,7 +224,7 @@ impl LLMRequestHandler {
 
         let search = SearchRequestBuilder::default()
             .query(args.query)
-            .country(Some(args.country).unwrap_or_default())
+            .country(args.country)
             .search_lang(args.search_lang)
             .build()
 	        .inspect_err(|e| error!("SearchRequest Build failed: {e}"))
@@ -234,6 +234,7 @@ impl LLMRequestHandler {
             })?
             .send(self.bot.reqwest.clone())
             .await
+	        .inspect_err(|e| error!("SearchResponse failed: {e}"))
             .map_err(|e| HandlerError::SearchResponse {
                 message_id: self.message.id.to_string(),
                 err: e.to_string(),

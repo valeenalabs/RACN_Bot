@@ -2,6 +2,7 @@ use anyhow::{anyhow, bail, Result};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use derive_builder::Builder;
+use serde_inline_default::serde_inline_default;
 use strum::{Display, EnumIter, EnumString};
 use thiserror::Error;
 use tracing::info;
@@ -20,36 +21,94 @@ pub struct SearchResponse {
 }
 
 
+#[serde_inline_default]
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Query {
-	pub original: String,
-	pub show_strict_warning: bool,
-	pub altered: String,
-	pub cleaned: String,
-	pub safesearch: SafeSearch,
-	pub is_navigational: bool,
-	pub is_geolocal: bool,
-	pub local_decision: String,
-	pub local_locations_idx: u32,
-	pub is_trending: bool,
-	pub is_news_breaking: bool,
-	pub ask_for_location: bool,
-	pub language: String,
-	pub spellcheck_off: bool,
-	pub country: Country,
-	pub bad_results: bool,
-	pub should_fallback: bool,
-	pub lat: String,
-	pub long: String,
-	pub postal_code: String,
-	pub city: String,
-	pub header_country: String,
-	pub more_results_available: bool,
-	pub state: String,
-	pub custom_location_label: String,
-	pub reddit_cluster: String,
-	pub summary_key: String,
-	pub search_operators: SearchOperators,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub original: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub show_strict_warning: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub altered: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub cleaned: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub safesearch: Option<SafeSearch>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub is_navigational: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub is_geolocal: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub local_decision: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub local_locations_idx: Option<u32>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub is_trending: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub is_news_breaking: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub ask_for_location: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub language: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub spellcheck_off: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	#[serde(rename = "lowercase")]
+	pub country: Option<Country>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub bad_results: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub should_fallback: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub lat: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub long: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub postal_code: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub city: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub header_country: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub more_results_available: Option<bool>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub state: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub custom_location_label: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub reddit_cluster: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub summary_key: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub search_operators: Option<SearchOperators>,
 }
 
 #[derive(Error, Debug, Deserialize)]
@@ -73,11 +132,11 @@ pub struct SearchRequest {
 	pub query: String,
 	/// The 2 character country code where the search results come from.
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[builder(default = None)]
+	#[builder(default = Some(Country::ALL))]
 	pub country: Option<Country>,
 	/// The 2 or more character language code for which the search results are provided.
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[builder(default = None)]
+	#[builder(default = Some(SearchLang::EN))]
 	pub search_lang: Option<SearchLang>,
 	/// User interface language preferred in response. Usually of the format <language_code>-<country_code>
 	#[serde(skip_serializing_if = "Option::is_none")]
@@ -87,7 +146,7 @@ pub struct SearchRequest {
 	/// The maximum is 20. The actual number delivered may be less than requested. Combine this
 	/// parameter with offset to paginate search results.
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[builder(default = None)]
+	#[builder(setter(into), default = Some(5))]
 	pub count: Option<i32>,
 	/// The zero based offset that indicates number of search result pages (count) to skip before returning the result.
 	/// The default is 0 and the maximum is 9. The actual number delivered may be less than requested.
@@ -146,33 +205,42 @@ pub struct SearchRequest {
 	pub operators: Option<bool>
 }
 
+#[serde_inline_default]
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SearchHeaders {
 	/// The latitude of the client’s geographical location in degrees, to provide relevant local results.
 	/// The latitude must be greater than or equal to -90.0 degrees and less than or equal to +90.0 degrees.
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-loc-last")]
+	#[serde_inline_default(None)]
 	pub x_loc_last: Option<f32>,
 	/// The longitude of the client’s geographical location in degrees, to provide relevant local results.
 	/// The longitude must be greater than or equal to -180.0 and less than or equal to +180.0 degrees.
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-loc-long")]
+	#[serde_inline_default(None)]
 	pub x_loc_long: Option<f32>,
 	/// The IANA timezone for the client’s device. For complete list of IANA timezones and location mappings see IANA Database and Geonames Database.
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-loc-timezone")]
+	#[serde_inline_default(None)]
 	pub x_loc_timezone: Option<String>,
 	/// The generic name of the client city.
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-log-city")]
+	#[serde_inline_default(None)]
 	pub x_loc_city: Option<String>,
 	/// A code which could be up to three characters, that represent the client’s state/region. The region is the first-level subdivision (the broadest or least specific) of the ISO 3166-2 code.
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-log-state")]
+	#[serde_inline_default(None)]
 	pub x_loc_state: Option<String>,
 	/// The name of the client’s state/region. The region is the first-level subdivision (the broadest or least specific) of the ISO 3166-2 code
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-log-state-name")]
+	#[serde_inline_default(None)]
 	pub x_loc_state_name: Option<String>,
 	/// The two letter country code for the client’s country. For a list of country codes, see ISO 3166-1 alpha-2.
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-log-country")]
+	#[serde_inline_default(None)]
 	pub x_loc_country: Option<String>,
 	/// The client's postal code
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-loc-postal-code")]
+	#[serde_inline_default(None)]
 	pub x_loc_postal_code: Option<String>
 }
 
@@ -277,7 +345,9 @@ pub enum SearchLang {
 	UK,
 	VI
 }
+
 #[derive(Serialize, Deserialize, Clone, Debug, EnumIter, EnumString, Display)]
+#[serde(rename_all = "UPPERCASE")]
 pub enum Country {
 	AR,
 	AU,
@@ -285,19 +355,8 @@ pub enum Country {
 	BE,
 	BR,
 	CA,
-	CL,
-	DK,
-	FI,
-	FR,
-	DE,
-	GR,
-	HK,
-	IN,
-	ID,
-	IT,
-	JP,
-	KR,
-	MY,
+	Cl,
+	Dk,
 	MX,
 	NL,
 	NZ,
@@ -316,7 +375,7 @@ pub enum Country {
 	TR,
 	GB,
 	US,
-	ALL,
+	ALL
 }
 
 impl SearchRequest {
@@ -349,6 +408,7 @@ impl SearchRequest {
 		let status = res.status();
 		let body_text = res.text().await.unwrap_or_else(|_| "(failed to read body".to_string());
 
+		info!("{}", body_text);
 		if status.is_success() {
 			serde_json::from_str::<SearchResponse>(&body_text)
 				.map_err(|err| {
@@ -362,7 +422,5 @@ impl SearchRequest {
 					body_text })
 			}
 		}
-
-
 	}
 }
