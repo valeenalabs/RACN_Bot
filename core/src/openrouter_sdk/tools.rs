@@ -80,11 +80,16 @@ pub struct ToolCallFunction {
 	pub name: String,
 }
 
+#[serde_inline_default]
 #[derive(Serialize, Deserialize, Debug)]
 pub struct SearchToolArgs {
 	pub query: String,
-	pub country: String,
-	pub search_lang: String,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub country: Option<String>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	#[serde_inline_default(None)]
+	pub search_lang: Option<String>,
 }
 
 pub fn get_search_tool() -> Result<Tool> {
