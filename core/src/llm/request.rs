@@ -213,18 +213,21 @@ impl LLMRequestHandler {
     }
 
     async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {
+	    info!("Entering tool web search...");
         let args = serde_json::from_str::<SearchToolArgs>(&args).map_err(|err| {
             HandlerError::SearchArgsDeserialize {
                 message_id: self.message.id.to_string(),
                 err: err.to_string(),
             }
         })?;
+	    info!("About to send a web request...");
 
         let search = SearchRequestBuilder::default()
             .query(args.query)
-            .country(args.country.unwrap_or_default().parse()?)
-            .search_lang(args.search_lang.unwrap_or_default().parse()?)
+            .country(Some(args.country).unwrap_or_default())
+            .search_lang(args.search_lang)
             .build()
+	        .inspect_err(|e| error!("SearchRequest Build failed: {e}"))
             .map_err(|e| HandlerError::SearchRequestBuild {
                 message_id: self.message.id.to_string(),
                 err: e.to_string(),
@@ -236,7 +239,10 @@ impl LLMRequestHandler {
                 err: e.to_string(),
             })?;
 
+	    info!("{:?}", search.query);
+
         let formatted_results = self.format_search_results(search).await?;
+	    info!("{}", formatted_results);
         if formatted_results.is_empty() {
             Ok(None)
         } else {

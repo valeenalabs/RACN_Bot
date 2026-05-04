@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 use derive_builder::Builder;
 use strum::{Display, EnumIter, EnumString};
 use thiserror::Error;
+use tracing::info;
 use crate::brave_sdk::web::WebResult;
 
 const API_URL: &str = "https://api.search.brave.com/res/v1/web/search";
@@ -72,19 +73,21 @@ pub struct SearchRequest {
 	pub query: String,
 	/// The 2 character country code where the search results come from.
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[builder(setter(strip_option), default = None)]
+	#[builder(default = None)]
 	pub country: Option<Country>,
 	/// The 2 or more character language code for which the search results are provided.
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[builder(setter(strip_option), default = None)]
+	#[builder(default = None)]
 	pub search_lang: Option<SearchLang>,
 	/// User interface language preferred in response. Usually of the format <language_code>-<country_code>
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub ui_lang: Option<String>,
 	/// The number of search results returned in response. T
 	/// The maximum is 20. The actual number delivered may be less than requested. Combine this
 	/// parameter with offset to paginate search results.
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub count: Option<i32>,
 	/// The zero based offset that indicates number of search result pages (count) to skip before returning the result.
 	/// The default is 0 and the maximum is 9. The actual number delivered may be less than requested.
@@ -92,6 +95,7 @@ pub struct SearchRequest {
 	/// For example, if your user interface displays 10 search results per page, set count to 10 and offset to 0 to get the first page of results.
 	/// For each subsequent page, increment offset by 1 (for example, 0, 1, 2). It is possible for multiple pages to include some overlap in results.
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub offset: Option<i32>,
 	/// Filters search results for adult content. The following values are supported:
 	//
@@ -99,6 +103,7 @@ pub struct SearchRequest {
 	//     moderate - Filters explicit content, like images and videos, but allows adult domains in the search results.
 	//     strict - Drops all adult content from search results.
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub safe_search: Option<SafeSearch>,
 	/// Filters search results by page age. The age of a page is determined by the most relevant date reported by the content, such as its published or last modified date.
 	/// The following values are supported:
@@ -109,26 +114,35 @@ pub struct SearchRequest {
 	/// YYYY-MM-DDtoYYYY-MM-DD - A custom date range is also supported by specifying start and
 	/// end dates e.g. 2022-04-01to2022-07-30.
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub freshness: Option<String>,
 	/// Whether display strings (e.g. result snippets) should include decoration markers (e.g. highlighting characters).
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub text_decorations: Option<bool>,
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub result_filter: Option<Vec<String>>,
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub units: Option<Units>,
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub extra_snippets: Option<bool>,
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub summary: Option<bool>,
 	/// Enable rich callback. Allows you to get real time rich results via a callback URL when they are relevant to your query.
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub enable_rich_callback: Option<bool>,
 	/// Include fetch metadata.
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub include_fetch_metadata: Option<bool>,
 	/// Whether to include search operators
 	#[serde(skip_serializing_if = "Option::is_none")]
+	#[builder(default = None)]
 	pub operators: Option<bool>
 }
 
@@ -314,6 +328,7 @@ impl SearchRequest {
 		    dotenvy::var("BRAVE_API_KEY").expect("BRAVE_API_KEY not set!")
 	    });
 
+	    info!("SearchRequest received!");
 	    let response = client
 		    .post(API_URL)
 		    .header("Accept", "application/json")
@@ -323,6 +338,8 @@ impl SearchRequest {
 		    .json(&self)
 		    .send()
 		    .await?;
+
+	    info!("{}", response.status());
 
         self.handle_response(response).await
     }
