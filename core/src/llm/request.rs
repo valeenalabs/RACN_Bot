@@ -9,10 +9,10 @@ use crate::openrouter_sdk::responses::ChatChoice;
 use crate::openrouter_sdk::tools::SearchToolArgs;
 use crate::Bot;
 use anyhow::Result;
+use derive_new::new;
 use serde::Deserialize;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use derive_new::new;
 use thiserror::Error;
 use tracing::error;
 use twilight_model::channel::Message;
@@ -98,7 +98,7 @@ impl LLMRequestHandler {
                     model: request.parameters.model.clone(),
                     identity: self.bot.config.identity.to_string(),
                     message_id: self.message.id.to_string(),
-                    status: e.code.map(|s| s),
+                    status: e.code,
                     err: e.message,
                 }
             })?;
@@ -117,7 +117,11 @@ impl LLMRequestHandler {
             if finish_reason == "tool_calls" {
                 chat_message_vec.push_back(self.handle_tool_call(choice).await?);
                 chat_message_vec.push_back(ChatMessage::Assistant(choice.message.clone()));
-            } else if finish_reason != "stop" {
+            } else if finish_reason == "stop" {
+                self.bot
+                    .send_message(choice.message.content.clone(), self.message.channel_id)
+                    .await?;
+            } else {
                 error!(
                     "OpenRouter Response finish reason was incorrect! Finish reason: {}",
                     finish_reason
@@ -144,25 +148,8 @@ impl LLMRequestHandler {
             if let Some(cached_message) = self.bot.custom_cache.get_message(ref_message.id).await {
                 reply_chain.push_back(cached_message.into());
             } else {
-                let messages = self
-                    .bot
-                    .http
-                    .channel_messages(ref_message.channel_id)
-                    .before(ref_message.id)
-                    .limit(50)
-                    .await?
-                    .model()
-                    .await?;
-                self.bot.custom_cache.bulk_cache_messages(messages).await?;
-                let fetched = self
-                    .bot
-                    .http
-                    .message(ref_message.channel_id, ref_message.id)
-                    .await
-                    .unwrap()
-                    .model()
-                    .await?;
-                self.bot.custom_cache.cache_message(fetched.clone()).await?;
+	            let msg = self.bot.get_message(ref_message.id, self.message.channel_id).await?;
+	            reply_chain.push_back(msg);
             }
             current_message = ref_message.as_ref().clone();
         }
@@ -205,9 +192,10 @@ impl LLMRequestHandler {
                 }
             } else {
                 // TODO: send the error
-                HandlerError::InvalidToolName {
-                    message_id: self.message.id.to_string(),
-                };
+                error!(
+                    "An invalid tool name was requested! Tool Name: {}",
+                    tool.function.name
+                );
             }
         }
 
