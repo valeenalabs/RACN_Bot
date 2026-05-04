@@ -125,7 +125,7 @@ impl LLMRequestHandler {
             } else if finish_reason == "stop" {
 	            if let Some(msg) = choice.message.content.clone() {
 		            self.bot
-		                .send_message(msg, self.message.channel_id)
+		                .send_response(msg, self.message.id, self.message.channel_id)
 		                .await?;
 	            } else {
 		            warn!("AssistantMessage was empty!");

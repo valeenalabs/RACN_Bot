@@ -1,3 +1,20 @@
 [tasks.update]
 description = "Update the Cargo.lock and Cargo.toml"
 run = "cargo upgrade -i allow && cargo update"
+
+[tasks.restart]
+usage = '''
+arg "[bot]" {
+	choices "raccoon" "goose" "raven"
+}
+'''
+run = '''
+#!/usr/bin/env fish
+if test -n "$usage_bot"
+	echo Restarting "$usage_bot"eggs!
+	systemctl --user restart "$usage_bot"eggs
+else
+  echo Restarting all bots!
+  systemctl --user restart raccooneggs gooseeggs raveneggs
+end
+'''
