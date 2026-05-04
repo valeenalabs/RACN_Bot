@@ -1,7 +1,7 @@
 use crate::openrouter_sdk::tools::ToolCall;
 use derive_builder::Builder;
 use derive_new::new;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 #[derive(Serialize, Clone)]
 #[serde(untagged)]
@@ -18,7 +18,7 @@ pub struct UserMessage {
 	pub role: Role,
 	pub content: Content,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[builder(setter(into, strip_option), default = "None")]
+	#[builder(default = "None")]
 	pub name: Option<String>,
 }
 
@@ -71,10 +71,22 @@ pub enum Role {
 	Tool,
 }
 
-#[derive(new, Serialize, Deserialize, PartialEq, Clone, Debug)]
+#[derive(new, Deserialize, PartialEq, Clone, Debug)]
 pub struct Content {
 	text: String,
 	parts: Vec<ContentPart>,
+}
+
+impl Serialize for Content {
+	fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+		if self.parts.is_empty() {
+			s.serialize_str(&self.text)
+		} else {
+			let mut parts = vec![ContentPart::text(self.text.clone())];
+			parts.extend(self.parts.clone());
+			parts.serialize(s)
+		}
+	}
 }
 
 #[derive(Builder, Serialize, Deserialize, PartialEq, Debug, Clone)]
@@ -85,6 +97,12 @@ pub struct ContentPart {
 	pub image_url: Option<ImageUrl>,
 	#[builder(setter(strip_option, into), default = None)]
 	pub video_url: Option<VideoUrl>,
+}
+
+impl ContentPart {
+	pub fn text(text: String) -> Self {
+		ContentPartBuilder::default().text(text).build().unwrap()
+	}
 }
 
 #[derive(new, Serialize, Deserialize, PartialEq, Debug, Clone)]

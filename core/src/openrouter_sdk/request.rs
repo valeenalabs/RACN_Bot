@@ -54,7 +54,7 @@ impl OpenRouterRequest {
         if status.is_success() {
             serde_json::from_str::<OpenRouterResponse>(&body_text)
                 .map_err(|e| {
-                    error!("Failed to deserialize Response: {}", e);
+                    error!("Failed to deserialize Response! BodyText: {body_text}\nError: {e}");
                     Error::new(Some(status.as_u16()), format!("Response deserialization failed: {}", e), None)
                 })
         } else {

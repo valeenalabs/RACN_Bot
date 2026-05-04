@@ -6,7 +6,7 @@ use crate::openrouter_sdk::messages::{
 };
 use crate::openrouter_sdk::request::OpenRouterRequestBuilder;
 use crate::openrouter_sdk::responses::ChatChoice;
-use crate::openrouter_sdk::tools::SearchToolArgs;
+use crate::openrouter_sdk::tools::{SearchToolArgs, ToolCall};
 use crate::Bot;
 use anyhow::Result;
 use derive_new::new;
@@ -115,12 +115,17 @@ impl LLMRequestHandler {
 
             let finish_reason = choice.finish_reason.as_str();
             if finish_reason == "tool_calls" {
-                chat_message_vec.push_back(self.handle_tool_call(choice).await?);
                 chat_message_vec.push_back(ChatMessage::Assistant(choice.message.clone()));
+                for (i, tool_call) in choice.message.tool_calls.iter().enumerate() {
+                    if let Some(tool) = tool_call.get(i) {
+                        chat_message_vec.push_back(self.handle_tool_call(tool).await?);
+                    }
+                }
             } else if finish_reason == "stop" {
                 self.bot
                     .send_message(choice.message.content.clone(), self.message.channel_id)
                     .await?;
+	            break;
             } else {
                 error!(
                     "OpenRouter Response finish reason was incorrect! Finish reason: {}",
@@ -133,8 +138,11 @@ impl LLMRequestHandler {
                             .build()?,
                     ));
                 }
+	            break;
             }
         }
+
+	    Ok(())
     }
 
     async fn build_reply_chain(&self) -> Result<VecDeque<ChatMessage>> {
@@ -148,8 +156,11 @@ impl LLMRequestHandler {
             if let Some(cached_message) = self.bot.custom_cache.get_message(ref_message.id).await {
                 reply_chain.push_back(cached_message.into());
             } else {
-	            let msg = self.bot.get_message(ref_message.id, self.message.channel_id).await?;
-	            reply_chain.push_back(msg);
+                let msg = self
+                    .bot
+                    .get_message(ref_message.id, self.message.channel_id)
+                    .await?;
+                reply_chain.push_back(msg);
             }
             current_message = ref_message.as_ref().clone();
         }
@@ -171,32 +182,24 @@ impl LLMRequestHandler {
         Ok(chat_message_vec)
     }
 
-    async fn handle_tool_call(&self, choice: &ChatChoice) -> Result<ChatMessage> {
-        let function = choice
-            .message
-            .tool_calls
-            .clone()
-            .ok_or_else(|| HandlerError::ToolCall {
-                identity: self.bot.config.identity.to_string(),
-                message_id: self.message.id.to_string(),
-            })?;
+    async fn handle_tool_call(&self, tool: &ToolCall) -> Result<ChatMessage> {
+        let tool = tool.clone();
+        let function = tool.function.name;
 
         let mut tool_message_builder = ToolMessageBuilder::default();
-        for tool in function.iter() {
-            if tool.function.name.as_str() == "web_search" {
-                let result = self
-                    .handle_tool_web_search(tool.function.arguments.clone())
-                    .await?;
-                if let Some(res) = result {
-                    tool_message_builder.content(res);
-                }
-            } else {
-                // TODO: send the error
-                error!(
-                    "An invalid tool name was requested! Tool Name: {}",
-                    tool.function.name
-                );
+        if &function == "web_search" {
+            let result = self
+                .handle_tool_web_search(tool.function.arguments.clone())
+                .await?;
+            if let Some(res) = result {
+                tool_message_builder.content(res).tool_call_id(tool.id);
             }
+        } else {
+            // TODO: send the error
+            error!(
+                "An invalid tool name was requested! Tool Name: {}",
+                function
+            );
         }
 
         Ok(ChatMessage::Tool(tool_message_builder.build()?))
