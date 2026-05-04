@@ -153,7 +153,6 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
 
 fn init_logging() {
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    // Create a filter that silences wordcloud-rs
     tracing_subscriber::registry()
         .with(tracing_subscriber::fmt::layer())
         .with(filter)

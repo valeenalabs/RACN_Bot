@@ -6,12 +6,6 @@ use std::collections::HashMap;
 use strum::IntoEnumIterator;
 use crate::brave_sdk::search::{Country, SearchLang};
 
-#[derive(Deserialize, Serialize, Clone)]
-pub enum AvailableTools {
-	#[serde(rename = "web_search")]
-	WebSearch
-}
-
 #[derive(Serialize, Deserialize, Builder, Clone)]
 pub struct Tool {
 	#[serde(rename = "type")]
@@ -127,7 +121,7 @@ fn search_lang_property() -> Result<ParameterProperties> {
 	Ok(ParameterPropertiesBuilder::default()
 		.property_type(PropertyType::String)
 		.description(format!("The 2 or more character language code for which the search results \
-		are provided. Available options: {}", lang.join("")))
+		are provided. Available options: {}", lang.join(",")))
 		   .build()?)
 
 }

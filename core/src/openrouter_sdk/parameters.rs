@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use derive_builder::Builder;
 use serde::{Deserialize, Serialize};
-use crate::openrouter_sdk::tools::AvailableTools;
+use crate::openrouter_sdk::tools::{Tool};
 
 #[allow(clippy::too_many_arguments)]
 #[derive(Builder, Serialize, Deserialize, Clone)]
@@ -86,5 +86,5 @@ pub struct Parameters {
 	pub top_logprobs: Option<f64>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[builder(setter(strip_option), default = None)]
-	pub tools: Option<Vec<AvailableTools>>
+	pub tools: Option<Vec<Tool>>
 }

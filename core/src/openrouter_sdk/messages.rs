@@ -18,7 +18,7 @@ pub struct UserMessage {
 	pub role: Role,
 	pub content: Content,
 	#[serde(skip_serializing_if = "Option::is_none")]
-	#[builder(default = "None")]
+	#[builder(setter(into, strip_option), default = "None")]
 	pub name: Option<String>,
 }
 
@@ -27,8 +27,8 @@ pub struct UserMessage {
 pub struct AssistantMessage {
 	#[builder(default = "Role::Assistant")]
 	pub role: Role,
-	#[builder(setter(into))]
-	pub content: String,
+	#[builder(setter(into, strip_option), default = None)]
+	pub content: Option<String>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[builder(setter(into, strip_option), default = None)]
 	pub name: Option<String>,

@@ -7,11 +7,19 @@ use regex::Regex;
 use twilight_model::channel::Message;
 
 pub fn create_user_message(message: Message) -> Result<UserMessage> {
-    Ok(UserMessageBuilder::default()
+	let name = message
+		.member
+		.clone()
+		.and_then(|m| m.nick)
+		.or(message.author.global_name.clone())
+		.unwrap_or(message.author.name.clone());
+	let user_id = message.author.id;
+	let content = format!("{} (ID: {}): {}", name, user_id, message.content);    Ok(UserMessageBuilder::default()
         .content(Content::new(
-            message.content.clone(),
+            content,
             collect_attachments(message.clone()),
         ))
+		.name(name)
         .build()?)
 }
 

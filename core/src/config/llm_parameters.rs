@@ -1,6 +1,6 @@
 use crate::openrouter_sdk::parameters::{Parameters, ParametersBuilder};
 use anyhow::Result;
-use crate::openrouter_sdk::tools::AvailableTools;
+use crate::openrouter_sdk::tools::{get_search_tool};
 
 const MODEL: &str = "google/gemini-3-flash-preview";
 
@@ -31,6 +31,6 @@ pub fn gooseeggs_parameters() -> Result<Parameters> {
 pub fn raveneggs_parameters() -> Result<Parameters> {
 	Ok(ParametersBuilder::default()
 		.model(MODEL)
-		.tools(vec![AvailableTools::WebSearch])
+		.tools(vec![get_search_tool()?])
 		.build()?)
 }
