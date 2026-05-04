@@ -81,7 +81,7 @@ pub struct ToolCallFunction {
 }
 
 #[serde_inline_default]
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Default)]
 pub struct SearchToolArgs {
 	pub query: String,
 	#[serde(skip_serializing_if = "Option::is_none")]

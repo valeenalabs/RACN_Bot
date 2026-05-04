@@ -222,8 +222,8 @@ impl LLMRequestHandler {
 
         let search = SearchRequestBuilder::default()
             .query(args.query)
-            .country(args.country.parse()?)
-            .search_lang(args.search_lang.parse()?)
+            .country(args.country.unwrap_or_default().parse()?)
+            .search_lang(args.search_lang.unwrap_or_default().parse()?)
             .build()
             .map_err(|e| HandlerError::SearchRequestBuild {
                 message_id: self.message.id.to_string(),
