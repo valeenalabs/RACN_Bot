@@ -11,3 +11,4 @@ what do i wanna store in the config?
 - people
  */
 pub mod load;
+pub mod llm_parameters;

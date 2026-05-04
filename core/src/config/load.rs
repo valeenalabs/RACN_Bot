@@ -1,12 +1,12 @@
-use crate::openrouter_sdk::request::Parameters;
+use crate::openrouter_sdk::parameters::Parameters;
 use crate::BotIdentity;
 use anyhow::Result;
-use derive_new::new;
+use derive_builder::Builder;
 use serde::Deserialize;
 use std::fmt::Write;
 use std::fs::File;
 use std::io::Read;
-use derive_builder::Builder;
+use crate::config::llm_parameters;
 
 const LLM_CONFIG_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/config/llm/");
 
@@ -23,23 +23,23 @@ pub fn load_config(bot_identity: BotIdentity) -> Result<BotConfig> {
 		BotIdentity::Raccooneggs => {
 			config
 				.prompt(load_llm_prompt(bot_identity)?)
-				.parameters(load_parameters(bot_identity)?)
+				.parameters(llm_parameters::raccooneggs_parameters()?)
 				.identity(bot_identity);
 		}
 		BotIdentity::Gooseeggs => {
 			config
 				.prompt(load_llm_prompt(bot_identity)?)
-				.parameters(load_parameters(bot_identity)?)
+				.parameters(llm_parameters::gooseeggs_parameters()?)
 				.identity(bot_identity);
 		}
 		BotIdentity::Raveneggs => {
 			config
 				.prompt(load_llm_prompt(bot_identity)?)
-				.parameters(load_parameters(bot_identity)?)
+				.parameters(llm_parameters::raveneggs_parameters()?)
 				.identity(bot_identity);
 		}
 	}
-	
+
 	Ok(config.build()?)
 }
 
@@ -66,14 +66,4 @@ fn load_llm_prompt(bot: BotIdentity) -> Result<String> {
     )?;
 
     Ok(prompt)
-}
-
-fn load_parameters(bot: BotIdentity) -> Result<Parameters> {
-    let mut file = File::open(format!("{LLM_CONFIG_PATH}/llm_parameters.toml"))?;
-    let mut content = String::new();
-    file.read_to_string(&mut content)?;
-    let value: toml::Value = toml::from_str(&*content)?;
-    let param_value = &value[bot.to_string().to_lowercase()];
-    let parameters: Parameters = param_value.clone().try_into()?;
-    Ok(parameters)
 }

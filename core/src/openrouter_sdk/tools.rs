@@ -6,6 +6,12 @@ use std::collections::HashMap;
 use strum::IntoEnumIterator;
 use crate::brave_sdk::search::{Country, SearchLang};
 
+#[derive(Deserialize, Serialize, Clone)]
+pub enum AvailableTools {
+	#[serde(rename = "web_search")]
+	WebSearch
+}
+
 #[derive(Serialize, Deserialize, Builder, Clone)]
 pub struct Tool {
 	#[serde(rename = "type")]
