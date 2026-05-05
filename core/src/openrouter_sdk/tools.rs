@@ -3,20 +3,29 @@ use derive_builder::Builder;
 use serde::{Deserialize, Serialize};
 use serde_inline_default::serde_inline_default;
 use std::collections::HashMap;
+use derive_new::new;
 use strum::IntoEnumIterator;
 use crate::brave_sdk::search::{Country, SearchLang};
 
-#[derive(Serialize, Deserialize, Builder, Clone)]
-pub struct Tool {
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(untagged)]
+pub enum Tool {
+	Function(FunctionTool),
+	OpenRouter(OpenRouterTool)
+}
+
+#[derive(Clone, Serialize, Deserialize, new)]
+pub struct OpenRouterTool {
 	#[serde(rename = "type")]
-	#[builder(default = "function".to_string())]
 	pub tool_type: String,
-	pub function: ToolFunction,
+	pub parameters: HashMap<String, String>
 }
 
 #[derive(Serialize, Deserialize, Builder, Clone)]
-pub struct ToolFunction {
+pub struct FunctionTool {
+	#[builder(setter(into))]
 	pub name: String,
+	#[builder(setter(into))]
 	pub description: String,
 	pub parameters: ToolParameters,
 }
@@ -92,14 +101,16 @@ pub struct SearchToolArgs {
 	pub search_lang: Option<SearchLang>,
 }
 
-impl Default for SearchToolArgs {
-	fn default() -> Self {
-        Self {
-	        query: String::new(),
-	        country: None,
-	        search_lang: None,
-        }
-    }
+
+pub fn get_datetime_tool() -> Result<Tool> {
+	let mut parameters: HashMap<String, String> = HashMap::new();
+	parameters.insert("timezone".to_string(), "UTC".to_string());
+	Ok(Tool::OpenRouter(
+		OpenRouterTool::new(
+			"openrouter:datetime".to_string(),
+			parameters
+		)
+	))
 }
 
 pub fn get_search_tool() -> Result<Tool> {
@@ -107,15 +118,13 @@ pub fn get_search_tool() -> Result<Tool> {
 		.properties(search_tool_parameters_properties()?)
 		.required(vec!["query".to_string()])
 		.build()?;
-	let tool_function = ToolFunctionBuilder::default()
+	let tool_function = FunctionToolBuilder::default()
 		.name(String::from("web_search"))
 		.description(String::from("Make a web search"))
 		.parameters(tool_parameters)
 		.build()?;
 
-	Ok(ToolBuilder::default()
-		.function(tool_function)
-		.build()?)
+	Ok(Tool::Function(tool_function))
 }
 
 pub fn search_tool_parameters_properties() -> Result<HashMap<String, ParameterProperties>> {
