@@ -18,7 +18,7 @@ fn function() -> FunctionTool {
 	FunctionTool::new(
 		String::from(TOOL_NAME),
 		String::from(TOOL_DESC),
-		Option::from(parameters())
+		parameters()
 	)
 }
 

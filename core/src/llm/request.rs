@@ -13,10 +13,9 @@ use serde::Deserialize;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use thiserror::Error;
-use tracing::{error, info};
 use tracing::log::warn;
+use tracing::{error, info};
 use twilight_model::channel::Message;
-use crate::llm::tool::cat_fact::request_cat_fact;
 
 #[derive(Debug, Error, Deserialize)]
 enum HandlerError {
@@ -82,11 +81,11 @@ impl LLMRequestHandler {
             chat_message_vec.push_front(msg);
         }
 
-	    chat_message_vec.push_front(ChatMessage::System(
-		    SystemMessageBuilder::default()
-			    .content(self.bot.config.prompt.clone())
-			    .build()?,
-	    ));
+        chat_message_vec.push_front(ChatMessage::System(
+            SystemMessageBuilder::default()
+                .content(self.bot.config.prompt.clone())
+                .build()?,
+        ));
 
         loop {
             let request = OpenRouterRequestBuilder::default()
@@ -119,18 +118,17 @@ impl LLMRequestHandler {
             if finish_reason == "tool_calls" {
                 chat_message_vec.push_back(ChatMessage::Assistant(choice.message.clone()));
                 for tool_call in choice.message.tool_calls.iter().flatten() {
-	                chat_message_vec.push_back(self.handle_tool_call(tool_call).await?);
-
+                    chat_message_vec.push_back(self.handle_tool_call(tool_call).await?);
                 }
             } else if finish_reason == "stop" {
-	            if let Some(msg) = choice.message.content.clone() {
-		            self.bot
-		                .send_response(msg, self.message.id, self.message.channel_id)
-		                .await?;
-	            } else {
-		            warn!("AssistantMessage was empty!");
-	            }
-	            break;
+                if let Some(msg) = choice.message.content.clone() {
+                    self.bot
+                        .send_response(msg, self.message.id, self.message.channel_id)
+                        .await?;
+                } else {
+                    warn!("AssistantMessage was empty!");
+                }
+                break;
             } else {
                 error!(
                     "OpenRouter Response finish reason was incorrect! Finish reason: {}",
@@ -143,11 +141,11 @@ impl LLMRequestHandler {
                             .build()?,
                     ));
                 }
-	            break;
+                break;
             }
         }
 
-	    Ok(())
+        Ok(())
     }
 
     async fn build_reply_chain(&self) -> Result<VecDeque<ChatMessage>> {
@@ -193,17 +191,14 @@ impl LLMRequestHandler {
 
         let mut tool_message_builder = ToolMessageBuilder::default();
         if &function == "web_search" {
-	        let result = self
-		        .handle_tool_web_search(tool.function.arguments.clone())
-		        .await?;
-	        if let Some(res) = result {
-		        tool_message_builder.content(res).tool_call_id(tool.id);
-	        }
-        } else if &function == "cat_facts" {
-			let result = request_cat_fact(self.bot.reqwest.clone()).await?;
-	        tool_message_builder.content(result).tool_call_id(tool.id);
+            let result = self
+                .handle_tool_web_search(tool.function.arguments.clone())
+                .await?;
+            if let Some(res) = result {
+                tool_message_builder.content(res).tool_call_id(tool.id);
+            }
         } else {
-	// TODO: send the error
+            // TODO: send the error
             error!(
                 "An invalid tool name was requested! Tool Name: {}",
                 function
@@ -214,7 +209,7 @@ impl LLMRequestHandler {
     }
 
     async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {
-	    info!("Entering tool web search...");
+        info!("Entering tool web search...");
         let args = serde_json::from_str::<SearchToolArgs>(&args).map_err(|err| {
             HandlerError::SearchArgsDeserialize {
                 message_id: self.message.id.to_string(),
@@ -227,14 +222,14 @@ impl LLMRequestHandler {
             .country(args.country)
             .search_lang(args.search_lang)
             .build()
-	        .inspect_err(|e| error!("SearchRequest Build failed: {e}"))
+            .inspect_err(|e| error!("SearchRequest Build failed: {e}"))
             .map_err(|e| HandlerError::SearchRequestBuild {
                 message_id: self.message.id.to_string(),
                 err: e.to_string(),
             })?
             .send(self.bot.reqwest.clone())
             .await
-	        .inspect_err(|e| error!("SearchResponse failed: {e}"))
+            .inspect_err(|e| error!("SearchResponse failed: {e}"))
             .map_err(|e| HandlerError::SearchResponse {
                 message_id: self.message.id.to_string(),
                 err: e.to_string(),

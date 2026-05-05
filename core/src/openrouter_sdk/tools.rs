@@ -1,11 +1,9 @@
-use anyhow::Result;
+use crate::brave_sdk::shared::{Country, SearchLang};
 use derive_builder::Builder;
+use derive_new::new;
 use serde::{Deserialize, Serialize};
 use serde_inline_default::serde_inline_default;
 use std::collections::HashMap;
-use derive_new::new;
-use strum::IntoEnumIterator;
-use crate::brave_sdk::shared::{Country, SearchLang};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(untagged)]
@@ -21,14 +19,11 @@ pub struct OpenRouterTool {
 	pub parameters: HashMap<String, String>
 }
 
-#[derive(Serialize, Deserialize, Builder, Clone, new)]
+#[derive(Serialize, Deserialize, Clone, new)]
 pub struct FunctionTool {
-	#[builder(setter(into))]
 	pub name: String,
-	#[builder(setter(into))]
 	pub description: String,
-	#[serde(skip_serializing_if = "Option::is_none")]
-	pub parameters: Option<ToolParameters>,
+	pub parameters: ToolParameters,
 }
 
 #[serde_inline_default]

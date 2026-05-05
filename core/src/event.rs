@@ -17,6 +17,7 @@ use twilight_model::{
 use twilight_model::channel::Message;
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::request::LLMRequestHandler;
+use crate::misc::request_cat_fact;
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
@@ -76,7 +77,7 @@ async fn handle_reaction_add(bot: Arc<Bot>, reaction: Box<ReactionAdd>) -> Resul
 async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
     // Just do a random check and if the value is false, return
 
-    let mut choice = [1, 2, 3];
+    let mut choice = [1, 2, 3, 4];
     fastrand::shuffle(&mut choice);
     match fastrand::choice(choice) {
         Some(1) => Ok(()),
@@ -107,7 +108,12 @@ async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
                 .content(msg)
                 .await?;
             Ok(())
-        }
+        },
+	    Some(4) => {
+		    let cat_fact = request_cat_fact(bot.reqwest.clone()).await;
+		    let _ = bot.send_message(cat_fact, message.channel_id).await;
+		    Ok(())
+	    }
         None => Ok(()),
         Some(i32::MIN..=0_i32) | Some(4_i32..=i32::MAX) => Ok(()),
     }

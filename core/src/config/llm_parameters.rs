@@ -1,5 +1,6 @@
 use crate::openrouter_sdk::parameters::{Parameters, ParametersBuilder};
 use anyhow::Result;
+use crate::llm::tool::cat_fact::cat_fact_tool;
 use crate::llm::tool::openrouter::datetime_tool;
 use crate::llm::tool::search::search_tool;
 
