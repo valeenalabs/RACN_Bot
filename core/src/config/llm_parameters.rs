@@ -1,7 +1,7 @@
 use crate::openrouter_sdk::parameters::{Parameters, ParametersBuilder};
 use anyhow::Result;
-use crate::openrouter_sdk::_tools::openrouter::datetime_tool;
-use crate::openrouter_sdk::_tools::search::search_tool;
+use crate::llm::tool::openrouter::datetime_tool;
+use crate::llm::tool::search::search_tool;
 
 const MODEL: &str = "google/gemini-3-flash-preview";
 

@@ -27,7 +27,8 @@ pub struct FunctionTool {
 	pub name: String,
 	#[builder(setter(into))]
 	pub description: String,
-	pub parameters: ToolParameters,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub parameters: Option<ToolParameters>,
 }
 
 #[serde_inline_default]
