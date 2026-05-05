@@ -36,7 +36,6 @@ pub mod game;
 pub mod llm;
 pub mod openrouter_sdk;
 pub mod util;
-pub mod api;
 
 #[derive(new)]
 pub struct Bot {

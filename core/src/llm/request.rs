@@ -16,6 +16,7 @@ use thiserror::Error;
 use tracing::{error, info};
 use tracing::log::warn;
 use twilight_model::channel::Message;
+use crate::llm::tool::cat_fact::request_cat_fact;
 
 #[derive(Debug, Error, Deserialize)]
 enum HandlerError {
@@ -192,14 +193,17 @@ impl LLMRequestHandler {
 
         let mut tool_message_builder = ToolMessageBuilder::default();
         if &function == "web_search" {
-            let result = self
-                .handle_tool_web_search(tool.function.arguments.clone())
-                .await?;
-            if let Some(res) = result {
-                tool_message_builder.content(res).tool_call_id(tool.id);
-            }
+	        let result = self
+		        .handle_tool_web_search(tool.function.arguments.clone())
+		        .await?;
+	        if let Some(res) = result {
+		        tool_message_builder.content(res).tool_call_id(tool.id);
+	        }
+        } else if &function == "cat_facts" {
+			let result = request_cat_fact(self.bot.reqwest.clone()).await?;
+	        tool_message_builder.content(result).tool_call_id(tool.id);
         } else {
-            // TODO: send the error
+	// TODO: send the error
             error!(
                 "An invalid tool name was requested! Tool Name: {}",
                 function
