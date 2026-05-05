@@ -1,11 +1,10 @@
-use crate::brave_sdk::search::{Country, SearchLang, SearchRequestBuilder, SearchResponse};
+use crate::brave_sdk::search::{SearchRequestBuilder, SearchResponse};
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::user_message_handler::create_user_message;
 use crate::openrouter_sdk::messages::{
 	AssistantMessageBuilder, ChatMessage, SystemMessageBuilder, ToolMessageBuilder,
 };
 use crate::openrouter_sdk::request::OpenRouterRequestBuilder;
-use crate::openrouter_sdk::responses::ChatChoice;
 use crate::openrouter_sdk::tools::{SearchToolArgs, ToolCall};
 use crate::Bot;
 use anyhow::Result;
@@ -14,7 +13,7 @@ use serde::Deserialize;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use thiserror::Error;
-use tracing::{debug, error, info};
+use tracing::{error, info};
 use tracing::log::warn;
 use twilight_model::channel::Message;
 

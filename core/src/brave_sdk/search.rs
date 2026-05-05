@@ -1,12 +1,11 @@
-use anyhow::{anyhow, bail, Result};
-use serde::{Deserialize, Serialize};
-use std::sync::OnceLock;
-use derive_builder::Builder;
-use serde_inline_default::serde_inline_default;
-use strum::{Display, EnumIter, EnumString};
-use thiserror::Error;
-use tracing::info;
+use crate::brave_sdk::error::SearchError;
+use crate::brave_sdk::shared::{Country, SafeSearch, SearchLang, SearchOperators, Units};
 use crate::brave_sdk::web::WebResult;
+use anyhow::{anyhow, bail, Result};
+use derive_builder::Builder;
+use serde::{Deserialize, Serialize};
+use serde_inline_default::serde_inline_default;
+use std::sync::OnceLock;
 
 const API_URL: &str = "https://api.search.brave.com/res/v1/web/search";
 static BRAVE_API_KEY: OnceLock<String> = OnceLock::new();
@@ -109,20 +108,6 @@ pub struct Query {
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[serde_inline_default(None)]
 	pub search_operators: Option<SearchOperators>,
-}
-
-#[derive(Error, Debug, Deserialize)]
-pub enum SearchError {
-	#[error("SearchResponse deserialization failed with code {status:?}: {err:?}")]
-	DeserializeError {
-		status: Option<u16>,
-		err: String
-	},
-	#[error("Failed to deserialzie Error from response: {parse_err:?} (body: {body_text:?})")]
-	ParseError {
-		parse_err: String,
-		body_text: String
-	}
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Builder)]
@@ -242,140 +227,6 @@ pub struct SearchHeaders {
 	#[serde(skip_serializing_if = "Option::is_none", rename = "x-loc-postal-code")]
 	#[serde_inline_default(None)]
 	pub x_loc_postal_code: Option<String>
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct SearchOperators {
-	pub applied: bool,
-	pub cleaned_query: String,
-	pub sites: Vec<String>
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-#[serde(rename_all = "lowercase")]
-pub enum Units {
-	Imperial,
-	Metric
-}
-#[derive(Serialize, Deserialize, Debug, Clone)]
-#[serde(rename_all = "lowercase")]
-pub enum SafeSearch {
-	Off,
-	Moderate,
-	Strict,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone)]
-#[serde(rename_all = "lowercase")]
-pub enum SearchType {
-	Discussion,
-	Search,
-	Videos,
-	FAQ,
-	Infobox,
-	Locations,
-	Mixed,
-	News,
-	Summarizer,
-	Rich
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, EnumIter, EnumString, Display)]
-#[serde(rename_all = "lowercase")]
-pub enum SearchLang {
-	AR,
-	EU,
-	Bn,
-	BG,
-	CA,
-	#[serde(rename = "zh-hans")]
-	#[strum(serialize = "zh-hans")]
-	ZhHans,
-	#[serde(rename = "zh-hant")]
-	#[strum(serialize = "zh-hant")]
-	ZhHant,
-	HR,
-	CS,
-	DA,
-	NL,
-	EN,
-	#[serde(rename = "en-gb")]
-	#[strum(serialize = "en-gb")]
-	EnGB,
-	ET,
-	FI,
-	FR,
-	GL,
-	DE,
-	EL,
-	GU,
-	HE,
-	HI,
-	HU,
-	IS,
-	IT,
-	JP,
-	KN,
-	KO,
-	LV,
-	LT,
-	MS,
-	ML,
-	MR,
-	NB,
-	PL,
-	#[strum(serialize = "pt-br")]
-	#[serde(rename = "pt-br")]
-	PtBR,
-	#[strum(serialize = "pt-bt")]
-	#[serde(rename = "pt-bt")]
-	PtBt,
-	PA,
-	RO,
-	RU,
-	SR,
-	SK,
-	SL,
-	ES,
-	SV,
-	TA,
-	TE,
-	TH,
-	TR,
-	UK,
-	VI
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, EnumIter, EnumString, Display)]
-#[serde(rename_all = "UPPERCASE")]
-pub enum Country {
-	AR,
-	AU,
-	AT,
-	BE,
-	BR,
-	CA,
-	Cl,
-	Dk,
-	MX,
-	NL,
-	NZ,
-	NO,
-	CN,
-	PL,
-	PT,
-	PH,
-	RU,
-	SA,
-	ZA,
-	ES,
-	SE,
-	CH,
-	TW,
-	TR,
-	GB,
-	US,
-	ALL
 }
 
 impl SearchRequest {

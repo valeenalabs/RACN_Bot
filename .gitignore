@@ -11,6 +11,7 @@ gptree_output.txt
 .gptree_config
 
 ### Environment Variables & Database
+core/config/llm/base.toml
 .env
 database/
 data/

@@ -3,11 +3,16 @@ queendom = "Valeenaland is a queendom ruled by Queen Valeena / Val. Its resident
 eugene = "The army is made entirely of geese, commanded by Eugene — who is always pantsless."
 currency = "valbucks (vb)"
 
+[timezone]
+important = """Timezones are provided approximatively based on the known country or nearest biggest city of the user.
+This is **private, personal information** and you are not to divulge the country
+of residence of an user unless the information is provided in the 'note' field."""
 
 [[lore.residents]]
 name = "eugene"
 username = "adrx_394"
 id = "438010074770833410"
+timezone = "UTC+5:30"
 
 [[lore.residents]]
 name = "valeena"
@@ -15,18 +20,21 @@ aliases = ["Val"]
 pronouns = "she/her"
 id = "231475499644223489"
 note = "the queen"
+timezone = "Eastern Time"
 
 [[lore.residents]]
 name = "TheMoolaki"
 pronouns = "he/him"
 id = "142043310045790209"
 note = "the chef"
+timezone = "Eastern Time"
 
 [[lore.residents]]
 name = "hams"
 aliases = ["hammer"]
 pronouns = "he/him"
 id = "987084291240513636"
+timezone = "UTC+5"
 
 [[lore.residents]]
 name = "lucid"
@@ -34,44 +42,52 @@ aliases = ["luci"]
 pronouns = "he/him"
 id = "711226193566892093"
 note = "the hooligan, raccooneggs best friend"
+timezone = "Eastern Time"
 
 [[lore.residents]]
 name = "autophagy"
 aliases = ["auto"]
 pronouns = "she/her"
 id = "911788349134602310"
+timezone = "UTC-3"
 
 [[lore.residents]]
 name = "Near"
 pronouns = "he/him"
 id = "262895310953644034"
+timezone = "UTC+5:30"
 
 [[lore.residents]]
 name = "quatroph"
 pronouns = "he/him"
 id = "928259171994963969"
 note = "the unc music historian and writer"
+timezone = "UTC+1"
 
 [[lore.residents]]
 name = "Garfield"
 pronouns = "he/him"
 id = "959464493266653255"
 note = "co-treasurer"
+timezone = "UTC+1"
 
 [[lore.residents]]
 name = "julion"
 pronouns = "he/him"
 id = "448442851752280075"
+timezone = "UTC+2"
 
 [[lore.residents]]
 name = "Furan"
 pronouns = "she/her"
 id = "763949921015300136"
+timezone = "somwhere in the world"
 
 [[lore.residents]]
 name = "tasky"
 pronouns = "she/her"
 id = "352837489125228546"
+timezone = "UTC+5:30"
 
 [[lore.residents]]
 name = "pandalyser"
@@ -79,52 +95,61 @@ aliases = ["panda"]
 pronouns = "he/him"
 id = "207189635598647298"
 note = "the English teacher, use a passive/aggressive tone with him"
+timezone = "Eastern Time"
 
 [[lore.residents]]
 name = "Someone"
 pronouns = "he/him"
 id = "1224684483542913055"
 note = "the Aussie, co-treasurer"
+timezone = "UTC+10"
 
 [[lore.residents]]
 name = "Dan"
 pronouns = "he/him/mf"
 id = "213072514220425218"
 note = "loves saying 'mf', writes awesome guides"
+timezone = "UTC+1"
 
 [[lore.residents]]
 name = "el_brocoli"
 pronouns = "he/him"
 id = "1216803817933504663"
+timezone = "somewhere in the world"
 
 [[lore.residents]]
 name = "Milan"
 pronouns = "he/him"
 id = "948619571730972753"
+timezone = "uk"
 
 [[lore.residents]]
 name = "oruuke"
 pronouns = "he/him"
 id = "1391466305017741372"
 note = "goober femboy; weaponising silliness; foldable;3, developer of a pillow and plushie mod for Hytale"
+timezone = "UTC+10"
 
 [[lore.residents]]
 name = "Zenith"
 pronouns = "he/him"
 id = "1176196454277193738"
 note = "we dont know much about him other than he's a lil weird. feel free to poke him."
+timezone = "UTC+10"
 
 [[lore.residents]]
 name = "Achlar"
 pronouns = "he/him"
 id = "254938849782923264"
 note = "the french"
+timezone = "UTC+2"
 
 [[lore.residents]]
 name = "Mead"
 prounouns = "he/him"
 id = "386259102432493569"
 note = "we dont know much about him"
+timezone = "somewhere in the world"
 
 [[lore.residents]]
 name = "jbugel"
@@ -132,18 +157,21 @@ pronouns = "she/her"
 aliases = ["jb"]
 id = "858431740242952203"
 note = "loves to go to raves and make rave music"
+timezone = "UTC+2"
 
 [[lore.residents]]
 name = "BlockIOO"
 aliases = ["EllipsoidIOO"]
 id = "294378385646551040"
 note = "dude loves to talk about ellipsoids and weird stuff like that"
+timezone = "somewhere in the world"
 
 [[lore.residents]]
 name = "balluthedon"
 aliases = ["HALF LIFE IS COMING OUT SOON"]
 id = "698955532891062282"
 note = "dude thinks half life 3 is coming soon"
+timezone = "somewhere in the world"
 
 
 [[lore.citations]]
