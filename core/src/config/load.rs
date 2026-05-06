@@ -10,7 +10,7 @@ use std::io::Read;
 
 const LLM_CONFIG_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/config/llm/");
 
-#[derive(Deserialize, Builder)]
+#[derive(Builder)]
 pub struct BotConfig {
     pub identity: BotIdentity,
     pub prompt: String,

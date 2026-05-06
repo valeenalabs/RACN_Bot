@@ -51,36 +51,40 @@ pub struct Bot {
 }
 
 impl Bot {
-    async fn send_message(&self, content: String, channel_id: Id<ChannelMarker>) -> Result<()> {
-        let _ = self
+    async fn send_message(
+        &self,
+        content: impl Into<String>,
+        channel_id: Id<ChannelMarker>,
+    ) -> Result<Id<MessageMarker>> {
+        let msg = self
             .http
             .create_message(channel_id)
-            .content(&content)
+            .content(&content.into())
             .await?
             .model()
             .await
-            .map_err(|e| error!("There was an error sending the message: {e}"));
+            .inspect_err(|e| error!("There was an error sending the message: {e}"))?;
 
-        Ok(())
+        Ok(msg.id)
     }
 
     async fn send_response(
         &self,
-        content: String,
+        content: impl Into<String>,
         message_id: Id<MessageMarker>,
         channel_id: Id<ChannelMarker>,
-    ) -> Result<()> {
-        let _ = self
+    ) -> Result<Id<MessageMarker>> {
+        let msg = self
             .http
             .create_message(channel_id)
-            .content(&content)
+            .content(&content.into())
             .reply(message_id)
             .await?
             .model()
             .await
-            .inspect_err(|e| error!("There was an error sending the reply: {e}"));
+            .inspect_err(|e| error!("There was an error sending the reply: {e}"))?;
 
-        Ok(())
+        Ok(msg.id)
     }
 
     async fn get_message(
@@ -108,6 +112,21 @@ impl Bot {
             self.custom_cache.bulk_cache_messages(bulk_messages).await?;
             Ok(message.clone())
         }
+    }
+
+    async fn edit_message(
+        &self,
+        content: impl Into<String>,
+        message_id: Id<MessageMarker>,
+        channel_id: Id<ChannelMarker>,
+    ) -> Result<()> {
+        self.http
+            .update_message(channel_id, message_id)
+            .content(Some(&content.into()))
+            .await
+            .inspect_err(|e| error!("there was an error while editing the message: {e}"))?;
+
+        Ok(())
     }
 }
 
@@ -177,6 +196,7 @@ fn init_logging() -> Result<()> {
     let fmt_layer = layer()
         .with_target(false)
         .with_span_events(FmtSpan::FULL)
+        .without_time()
         .compact();
 
     let filter_layer = EnvFilter::try_new(dotenvy::var("RUST_LOG").unwrap_or("info".parse()?))?;

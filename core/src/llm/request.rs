@@ -1,9 +1,5 @@
 use crate::Bot;
-use crate::brave_sdk::llm_context::request::{
-    LLMContextRequest,
-    LLMContextRequestBody,
-    LLMContextRequestBodyBuilder,
-};
+use crate::brave_sdk::llm_context::request::{LLMContextRequest, LLMContextRequestBodyBuilder};
 use crate::brave_sdk::llm_context::response::LLMContextResponse;
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::user_message_handler::create_user_message;
@@ -14,11 +10,12 @@ use crate::openrouter_sdk::messages::{
     ToolMessageBuilder,
 };
 use crate::openrouter_sdk::request::OpenRouterRequestBuilder;
+use crate::openrouter_sdk::responses::FinishReason;
 use crate::openrouter_sdk::tools::ToolCall;
 use anyhow::Result;
 use derive_new::new;
 use serde::Deserialize;
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::sync::Arc;
 use thiserror::Error;
 use tracing::log::warn;
@@ -76,7 +73,8 @@ pub struct LLMRequestHandler {
 }
 
 impl LLMRequestHandler {
-    pub async fn create(&self) -> Result<()> {
+    pub async fn create(&mut self) -> Result<()> {
+        let mut response_sent = false;
         let mut or_req = OpenRouterRequestBuilder::default();
         or_req.parameters(self.bot.config.parameters.clone());
 
@@ -122,18 +120,33 @@ impl LLMRequestHandler {
                     message_id: self.message.id.to_string(),
                 })?;
 
-            let finish_reason = choice.finish_reason.as_str();
-            debug!("Finish reason: {finish_reason}");
-            if finish_reason == "tool_calls" {
+            debug!("Finish reason: {}", choice.finish_reason.to_string());
+            if choice.finish_reason == FinishReason::ToolCalls {
+                self.message.id = self
+                    .bot
+                    .send_response(
+                        "*cooking your answer...*",
+                        self.message.id,
+                        self.message.channel_id,
+                    )
+                    .await?;
+                response_sent = true;
+
                 chat_message_vec.push_back(ChatMessage::Assistant(choice.message.clone()));
                 for tool_call in choice.message.tool_calls.iter().flatten() {
                     chat_message_vec.push_back(self.handle_tool_call(tool_call).await?);
                 }
-            } else if finish_reason == "stop" {
+            } else if choice.finish_reason == FinishReason::Stop {
                 if let Some(msg) = choice.message.content.clone() {
-                    self.bot
-                        .send_response(msg, self.message.id, self.message.channel_id)
-                        .await?;
+                    if response_sent {
+                        self.bot
+                            .edit_message(msg, self.message.id, self.message.channel_id)
+                            .await?;
+                    } else {
+                        self.bot
+                            .send_response(msg, self.message.id, self.message.channel_id)
+                            .await?;
+                    }
                 } else {
                     warn!("AssistantMessage was empty!");
                 }
@@ -141,7 +154,7 @@ impl LLMRequestHandler {
             } else {
                 error!(
                     "OpenRouter Response finish reason was incorrect! Finish reason: {}",
-                    finish_reason
+                    choice.finish_reason.to_string()
                 );
                 if choice.message.content.is_none() {
                     chat_message_vec.push_back(ChatMessage::Assistant(
@@ -229,8 +242,6 @@ impl LLMRequestHandler {
         debug!(args.query);
         let request = LLMContextRequestBodyBuilder::default()
             .query(args.query.unwrap_or_default())
-            .country(Option::from(args.country).unwrap_or_default())
-            .search_lang(Option::from(args.search_lang).unwrap_or_default())
             .build()?;
 
         debug!("Sending the search request...");
@@ -263,7 +274,7 @@ impl LLMRequestHandler {
                 parts.push("Empty results!".to_string());
             }
             let result = parts.join("\n\n");
-            debug!("Formatted results: {result}");
+            // debug!("Formatted results: {result}");
             Ok(result)
         } else {
             error!("Error while formatting the search results!");
