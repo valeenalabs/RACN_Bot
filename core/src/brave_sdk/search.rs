@@ -5,10 +5,8 @@ use anyhow::{anyhow, bail, Result};
 use derive_builder::Builder;
 use serde::{Deserialize, Serialize};
 use serde_inline_default::serde_inline_default;
-use std::sync::OnceLock;
 
 const API_URL: &str = "https://api.search.brave.com/res/v1/web/search";
-static BRAVE_API_KEY: OnceLock<String> = OnceLock::new();
 
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -234,7 +232,7 @@ impl SearchRequest {
         &self,
         client: reqwest::Client,
     ) -> Result<SearchResponse, anyhow::Error> {
-	    let api_key = BRAVE_API_KEY.get_or_init(|| {
+	    let api_key = super::shared::BRAVE_API_KEY.get_or_init(|| {
 		    dotenvy::var("BRAVE_API_KEY").expect("BRAVE_API_KEY not set!")
 	    });
 

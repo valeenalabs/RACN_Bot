@@ -1,5 +1,9 @@
+use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIter, EnumString};
+
+pub(crate) static BRAVE_API_KEY: OnceLock<String> = OnceLock::new();
+
 
 #[derive(Serialize, Deserialize, Clone, Debug, EnumIter, EnumString, Display)]
 #[serde(rename_all = "lowercase")]
