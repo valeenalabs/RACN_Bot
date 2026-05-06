@@ -1,11 +1,10 @@
-use crate::brave_sdk::search::{SearchRequestBuilder, SearchResponse};
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::user_message_handler::create_user_message;
 use crate::openrouter_sdk::messages::{
 	AssistantMessageBuilder, ChatMessage, SystemMessageBuilder, ToolMessageBuilder,
 };
 use crate::openrouter_sdk::request::OpenRouterRequestBuilder;
-use crate::openrouter_sdk::tools::{SearchToolArgs, ToolCall};
+use crate::openrouter_sdk::tools::{ToolCall};
 use crate::Bot;
 use anyhow::Result;
 use derive_new::new;
@@ -16,6 +15,8 @@ use thiserror::Error;
 use tracing::log::warn;
 use tracing::{error, info};
 use twilight_model::channel::Message;
+use crate::brave_sdk::llm_context::request::LLMContextRequest;
+use crate::brave_sdk::llm_context::response::{BraveContextResult};
 
 #[derive(Debug, Error, Deserialize)]
 enum HandlerError {
@@ -190,7 +191,7 @@ impl LLMRequestHandler {
         let function = tool.function.name;
 
         let mut tool_message_builder = ToolMessageBuilder::default();
-        if &function == "web_search" {
+        if function.contains("search") {
             let result = self
                 .handle_tool_web_search(tool.function.arguments.clone())
                 .await?;
@@ -210,31 +211,14 @@ impl LLMRequestHandler {
 
     async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {
         info!("Entering tool web search...");
-        let args = serde_json::from_str::<SearchToolArgs>(&args).map_err(|err| {
+        let request = serde_json::from_str::<LLMContextRequest>(&args).map_err(|err| {
             HandlerError::SearchArgsDeserialize {
                 message_id: self.message.id.to_string(),
                 err: err.to_string(),
             }
         })?;
 
-        let search = SearchRequestBuilder::default()
-            .query(args.query)
-            .country(args.country)
-            .search_lang(args.search_lang)
-            .build()
-            .inspect_err(|e| error!("SearchRequest Build failed: {e}"))
-            .map_err(|e| HandlerError::SearchRequestBuild {
-                message_id: self.message.id.to_string(),
-                err: e.to_string(),
-            })?
-            .send(self.bot.reqwest.clone())
-            .await
-            .inspect_err(|e| error!("SearchResponse failed: {e}"))
-            .map_err(|e| HandlerError::SearchResponse {
-                message_id: self.message.id.to_string(),
-                err: e.to_string(),
-            })?;
-
+		let search = request.send(self.bot.reqwest.clone()).await?;
         let formatted_results = self.format_search_results(search).await?;
         if formatted_results.is_empty() {
             Ok(None)
@@ -243,22 +227,20 @@ impl LLMRequestHandler {
         }
     }
 
-    async fn format_search_results(&self, search: SearchResponse) -> Result<String> {
-        let results = search.web.unwrap_or_default().results;
-
-        let mut formatted_results: Vec<String> = Vec::new();
-        formatted_results.push(format!("Search results for: {:?}", search.query.original));
-
-        for (count, res) in results.into_iter().enumerate() {
-            let string = format!(
-                "[{count}] Title: {}\nURL: {}\nDescription: {}",
-                res.title,
-                res.url,
-                res.description.unwrap_or_else(|| "None".to_string())
-            );
-            formatted_results.push(string);
-        }
-
-        Ok(formatted_results.join("\n"))
+    async fn format_search_results(&self, results: BraveContextResult) -> Result<String> {
+	    if let BraveContextResult::Success(body) = results {
+		    let mut parts = Vec::new();
+		    if let Some(items) = body.grounding.unwrap().generic {
+			    for i in items {
+				    let title = i.title.as_deref().unwrap_or("Unknown");
+				    let url = i.url.as_deref().unwrap_or("");
+				    let snippets = i.snippets.as_deref().unwrap_or(&[]);
+				    parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
+			    }
+		    }
+		    Ok(parts.join("\n\n"))
+	    } else {
+		    Ok(String::from("There was an error with the request. Please inform the user."))
+	    }
     }
 }
