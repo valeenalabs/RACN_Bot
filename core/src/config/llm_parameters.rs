@@ -1,6 +1,12 @@
 use crate::llm::tool::openrouter::datetime_tool;
 use crate::llm::tool::search::search_tool;
-use crate::openrouter_sdk::parameters::{Parameters, ParametersBuilder};
+use crate::openrouter_sdk::parameters::{
+    Parameters,
+    ParametersBuilder,
+    Reasoning,
+    ReasoningEffort,
+    ReasoningSummary,
+};
 use anyhow::Result;
 
 const MODEL: &str = "google/gemini-3-flash-preview";
@@ -34,6 +40,10 @@ pub fn gooseeggs_parameters() -> Result<Parameters> {
 pub fn raveneggs_parameters() -> Result<Parameters> {
     Ok(ParametersBuilder::default()
         .model(MODEL)
+        .reasoning(Reasoning::new(
+            Some(ReasoningEffort::Low),
+            Some(ReasoningSummary::Auto),
+        ))
         .tools(vec![search_tool(), datetime_tool()])
         .build()?)
 }
