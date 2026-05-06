@@ -3,6 +3,7 @@ use twilight_model::{
     guild::{Permissions, Role},
     id::{Id, marker::RoleMarker},
 };
+use twilight_model::guild::RoleColors;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MinimalCachedRole {
@@ -10,7 +11,7 @@ pub struct MinimalCachedRole {
     pub permissions: Permissions,
     pub position: i64,
     pub name: String,
-    pub color: u32,
+    pub color: RoleColors,
 }
 
 impl From<Role> for MinimalCachedRole {
@@ -20,7 +21,7 @@ impl From<Role> for MinimalCachedRole {
             permissions: role.permissions,
             position: role.position,
             name: role.name,
-            color: role.color,
+            color: role.colors,
         }
     }
 }

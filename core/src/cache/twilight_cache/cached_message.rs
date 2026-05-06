@@ -123,6 +123,7 @@ impl From<TwilightCachedMessage> for Message {
 			flags: message.flags,
 			guild_id: message.guild_id,
 			id: message.id,
+			#[allow(deprecated)]
 			interaction: None,
 			interaction_metadata: message.interaction_metadata,
 			kind: message.kind,
@@ -165,6 +166,7 @@ impl From<&TwilightCachedMessage> for Message {
 			flags: message.flags,
 			guild_id: message.guild_id,
 			id: message.id,
+			#[allow(deprecated)]
 			interaction: None,
 			interaction_metadata: message.interaction_metadata,
 			kind: message.kind,

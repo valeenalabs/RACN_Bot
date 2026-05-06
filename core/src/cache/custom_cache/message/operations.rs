@@ -1,4 +1,3 @@
-use crate::Bot;
 use std::sync::Arc;
 use sqlx::{Pool, QueryBuilder, Sqlite};
 use twilight_model::channel::Message;

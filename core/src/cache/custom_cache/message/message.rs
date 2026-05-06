@@ -3,7 +3,7 @@ use super::operations;
 
 use serde::{Deserialize, Serialize};
 use sqlx::{Pool, Sqlite};
-use twilight_model::channel::{Attachment, Channel, Message};
+use twilight_model::channel::{Attachment, Message};
 use twilight_model::channel::message::{Embed, Mention, MessageReference, MessageSticker, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
@@ -106,7 +106,8 @@ impl From<Message> for CachedMessage {
 			flags,
 			guild_id,
 			id,
-			interaction: _interaction,
+			#[allow(deprecated)]
+			interaction,
 			interaction_metadata,
 			kind,
 			member,
@@ -163,6 +164,7 @@ impl From<CachedMessage> for Message {
 	        flags: None,
 	        guild_id: None,
 	        id: message.id,
+	        #[allow(deprecated)]
 	        interaction: None,
 	        interaction_metadata: None,
 	        kind: message.kind,
