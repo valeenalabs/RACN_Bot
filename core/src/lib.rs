@@ -16,6 +16,8 @@ use tracing::{error, warn};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
+use tracing_subscriber::fmt::format::FmtSpan;
+use tracing_subscriber::fmt::layer;
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
 use twilight_model::channel::Message;
@@ -115,13 +117,14 @@ pub enum BotIdentity {
 
 // Handles all the bot starting boilerplate
 pub async fn run(bot_identity: BotIdentity) -> Result<()> {
-    init_logging();
+	dotenvy::dotenv().expect("No DotEnv found!");
+
+	init_logging();
     init_tracing();
     rustls::crypto::ring::default_provider()
         .install_default()
         .expect("Failed to install rustls CryptoProvider");
 
-    dotenvy::dotenv().expect("No DotEnv found!");
 
     let env_var = format!("{}_DISCORD_TOKEN", &bot_identity.to_string().to_uppercase());
     let discord_token = dotenvy::var(&env_var).with_context(|| {
@@ -168,12 +171,21 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
     Ok(())
 }
 
-fn init_logging() {
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
-    tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer())
-        .with(filter)
-        .init();
+fn init_logging()  -> Result<()> {
+	let fmt_layer = layer()
+		.with_target(false)
+		.with_span_events(FmtSpan::FULL)
+		.compact();
+
+	let filter_layer = EnvFilter::try_new(dotenvy::var("RUST_LOG").unwrap_or("info".parse()?))?;
+
+	tracing_subscriber::registry()
+		.with(filter_layer)
+		.with(fmt_layer)
+		.init();
+
+	Ok(())
+
 }
 
 pub fn init_tracing() -> SdkTracerProvider {
