@@ -1,5 +1,9 @@
 use crate::Bot;
-use crate::brave_sdk::llm_context::request::LLMContextRequest;
+use crate::brave_sdk::llm_context::request::{
+    LLMContextRequest,
+    LLMContextRequestBody,
+    LLMContextRequestBodyBuilder,
+};
 use crate::brave_sdk::llm_context::response::LLMContextResponse;
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::user_message_handler::create_user_message;
@@ -14,7 +18,7 @@ use crate::openrouter_sdk::tools::ToolCall;
 use anyhow::Result;
 use derive_new::new;
 use serde::Deserialize;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use thiserror::Error;
 use tracing::log::warn;
@@ -215,8 +219,19 @@ impl LLMRequestHandler {
     async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {
         debug!("Entering handle_tool_web_search...");
         debug!(args);
-        let request = serde_json::from_str::<LLMContextRequest>(&args)
+        let mut args = serde_json::from_str::<LLMContextRequest>(&args)
             .inspect_err(|e| error!("There was an error while serializing the search ags: {e}"))?;
+
+        if args.query.is_none() {
+            args.query = args.queries.take().unwrap_or_default().into_iter().next();
+        }
+
+        debug!(args.query);
+        let request = LLMContextRequestBodyBuilder::default()
+            .query(args.query.unwrap_or_default())
+            .country(Option::from(args.country).unwrap_or_default())
+            .search_lang(Option::from(args.search_lang).unwrap_or_default())
+            .build()?;
 
         debug!("Sending the search request...");
         let search = request.send(self.bot.reqwest.clone()).await?;
@@ -231,14 +246,22 @@ impl LLMRequestHandler {
 
     async fn format_search_results(&self, results: LLMContextResponse) -> Result<String> {
         let mut parts = Vec::new();
-        if let Some(items) = results.grounding.unwrap().generic {
-            for i in items {
-                let title = i.title.as_deref().unwrap_or("Unknown");
-                let url = i.url.as_deref().unwrap_or("");
-                let snippets = i.snippets.as_deref().unwrap_or(&[]);
-                parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
+        /* let mut source: HashMap<String, serde_json::Value> = HashMap::new();
+        if let Some(_source) = results.sources {
+            source = _source;
+        }*/
+        if let Some(items) = results.grounding {
+            if let Some(generic) = items.generic {
+                for i in generic {
+                    let title = i.title.as_deref().unwrap_or("Unknown");
+                    let url = i.url.as_deref().unwrap_or("");
+                    let snippets = i.snippets.as_deref().unwrap_or(&[]);
+                    parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
+                }
+            } else {
+                warn!("Empty 'generic' results received!");
+                parts.push("Empty results!".to_string());
             }
-
             let result = parts.join("\n\n");
             debug!("Formatted results: {result}");
             Ok(result)

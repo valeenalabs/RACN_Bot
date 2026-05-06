@@ -7,8 +7,9 @@ use crate::openrouter_sdk::tools::{
 };
 use std::collections::HashMap;
 
-const TOOL_NAME: &str = "web_search";
-const TOOL_DESC: &str = "Make a web search";
+const TOOL_NAME: &str = "brave_search";
+const TOOL_DESC: &str = "Make a single web search. Call this tool multiple times \
+    if you need to research different aspects of a question.";
 const SEARCH_LANG_DESC: &str = "The 2 or more character language code for which the search results \
 		are provided. Available options:";
 const COUNTRY_DESC: &str = "The 2 character country code where the search results come from. Must\

@@ -3,11 +3,6 @@ queendom = "Valeenaland is a queendom ruled by Queen Valeena / Val. Its resident
 eugene = "The army is made entirely of geese, commanded by Eugene — who is always pantsless."
 currency = "valbucks (vb)"
 
-[timezone]
-important = """Timezones are provided approximatively based on the known country or nearest biggest city of the user.
-This is **private, personal information** and you are not to divulge the country
-of residence of an user unless the information is provided in the 'note' field."""
-
 [[lore.residents]]
 name = "eugene"
 username = "adrx_394"

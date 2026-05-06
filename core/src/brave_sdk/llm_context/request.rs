@@ -18,10 +18,10 @@ pub enum ContextThresholdMode {
 pub struct LLMContextRequestBody {
     #[serde(rename = "q")]
     pub query: String,
-    #[builder(default = Country::ALL)]
-    pub country: Country,
-    #[builder(default = SearchLang::EN)]
-    pub search_lang: SearchLang,
+    #[builder(default = Some(Country::ALL))]
+    pub country: Option<Country>,
+    #[builder(default = Some(SearchLang::EN))]
+    pub search_lang: Option<SearchLang>,
     #[builder(default = 20)]
     pub count: i32,
     #[builder(default = false)]
@@ -54,8 +54,10 @@ pub struct LLMContextRequestBody {
 #[serde_inline_default]
 #[derive(Debug, new, Clone, Serialize, Deserialize)]
 pub struct LLMContextRequest {
-    #[serde(rename = "q")]
-    pub queries: String,
+    #[serde(rename = "q", default)]
+    pub query: Option<String>,
+    #[serde(default)]
+    pub queries: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde_inline_default(None)]
     pub country: Option<Country>,
@@ -64,9 +66,19 @@ pub struct LLMContextRequest {
     pub search_lang: Option<SearchLang>,
 }
 
+impl LLMContextRequest {
+    pub fn into_queries(self) -> Vec<String> {
+        if let Some(q) = self.query {
+            vec![q]
+        } else {
+            self.queries.unwrap_or_default()
+        }
+    }
+}
+
 const API_URL: &str = "https://api.search.brave.com/res/v1/llm/context";
 
-impl LLMContextRequest {
+impl LLMContextRequestBody {
     pub async fn send(&self, client: Client) -> anyhow::Result<LLMContextResponse> {
         tracing::debug!("Entering LLMContextRequest::send!");
         let api_key = super::super::shared::BRAVE_API_KEY
@@ -82,7 +94,17 @@ impl LLMContextRequest {
             .send()
             .await?;
 
-        tracing::debug!("Response received! Status: {}", response.status());
-        Ok(response.json().await?)
+        let body_text = response.text().await?;
+
+        let result = serde_json::from_str::<LLMContextResponse>(&body_text).inspect_err(|e| {
+            tracing::error!(
+                "there was an error while deserializing the LLm \
+		    Context \
+		    response: \
+		    {e}"
+            )
+        })?;
+
+        Ok(result)
     }
 }
