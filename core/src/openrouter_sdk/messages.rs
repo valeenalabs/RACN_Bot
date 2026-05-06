@@ -43,6 +43,8 @@ pub struct AssistantMessage {
     pub tool_calls: Option<Vec<ToolCall>>,
 }
 
+pub struct AssistantMessageContent {}
+
 #[derive(Builder, Serialize, Clone)]
 pub struct ToolMessage {
     #[builder(default = Role::Tool)]

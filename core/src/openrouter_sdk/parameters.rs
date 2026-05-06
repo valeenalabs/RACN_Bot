@@ -1,14 +1,18 @@
 use crate::openrouter_sdk::tools::Tool;
 use derive_builder::Builder;
+use derive_new::new;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 #[allow(clippy::too_many_arguments)]
-#[derive(Builder, Serialize, Deserialize, Clone)]
+#[derive(Builder, Serialize, Clone)]
 pub struct Parameters {
     /// The model id
     #[builder(setter(into))]
     pub model: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[builder(setter(strip_option), default = None)]
+    pub parallel_tool_calls: Option<bool>,
     /// Sampling randomness
     /// Range: 0-2
     /// Default: 1
@@ -36,6 +40,10 @@ pub struct Parameters {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[builder(setter(into, strip_option), default = None)]
     pub presence_penalty: Option<f64>,
+    /// Configuration options for reasoning models
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[builder(setter(into, strip_option), default = None)]
+    pub reasoning: Option<Reasoning>,
     /// For deterministic outputs when possible
     #[serde(skip_serializing_if = "Option::is_none")]
     #[builder(setter(into, strip_option), default = None)]
@@ -44,6 +52,9 @@ pub struct Parameters {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[builder(setter(into, strip_option), default = None)]
     pub stop: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[builder(setter(strip_option), default = None)]
+    pub stream: Option<bool>,
     /// Limits token choices at each step.
     /// 1 = always pick most likely token.
     /// 0 = disabled (consider all tokens).
@@ -87,4 +98,31 @@ pub struct Parameters {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[builder(setter(strip_option), default = None)]
     pub tools: Option<Vec<Tool>>,
+}
+
+#[derive(Serialize, new, Clone, Debug)]
+pub struct Reasoning {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effort: Option<ReasoningEffort>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<ReasoningSummary>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "lowercase", untagged)]
+pub enum ReasoningEffort {
+    None,
+    Minimal,
+    Low,
+    Medium,
+    High,
+    XHigh,
+}
+
+#[derive(Serialize, Debug, Clone)]
+#[serde(rename_all = "lowercase", untagged)]
+pub enum ReasoningSummary {
+    Auto,
+    Concise,
+    Detailed,
 }
