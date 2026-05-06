@@ -1,7 +1,6 @@
-use derive_new::new;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use serde_inline_default::serde_inline_default;
+use std::collections::HashMap;
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde_inline_default]
