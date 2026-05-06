@@ -2,6 +2,10 @@
 description = "Update the Cargo.lock and Cargo.toml"
 run = "cargo upgrade -i allow && cargo update"
 
+[tasks.format]
+description = "Format the project using nightly rustfmt"
+run = "cargo +nightly fmt"
+
 [tasks.restart]
 usage = '''
 arg "[bot]" {
