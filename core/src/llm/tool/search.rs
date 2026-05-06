@@ -1,4 +1,10 @@
-use crate::openrouter_sdk::tools::{FunctionTool, ParameterProperties, PropertyType, Tool, ToolParameters};
+use crate::openrouter_sdk::tools::{
+    FunctionTool,
+    ParameterProperties,
+    PropertyType,
+    Tool,
+    ToolParameters,
+};
 use std::collections::HashMap;
 
 const TOOL_NAME: &str = "web_search";
@@ -11,23 +17,23 @@ const QUERY_DESC: &str = "The search query term. Maximum of 400 characters and 5
 query.";
 
 pub fn search_tool() -> Tool {
-	Tool::Function(function())
+    Tool::Function(function())
 }
 
 fn function() -> FunctionTool {
-	FunctionTool::new(
-		String::from(TOOL_NAME),
-		String::from(TOOL_DESC),
-		parameters()
-	)
+    FunctionTool::new(
+        String::from(TOOL_NAME),
+        String::from(TOOL_DESC),
+        parameters(),
+    )
 }
 
 fn parameters() -> ToolParameters {
-	ToolParameters::new(
-		String::from("object"),
-		properties(),
-		vec![String::from("query")]
-	)
+    ToolParameters::new(
+        String::from("object"),
+        properties(),
+        vec![String::from("query")],
+    )
 }
 
 fn properties() -> HashMap<String, ParameterProperties> {

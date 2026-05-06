@@ -1,9 +1,9 @@
 use twilight_cache_inmemory::CacheableRole;
+use twilight_model::guild::RoleColors;
 use twilight_model::{
     guild::{Permissions, Role},
     id::{Id, marker::RoleMarker},
 };
-use twilight_model::guild::RoleColors;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MinimalCachedRole {

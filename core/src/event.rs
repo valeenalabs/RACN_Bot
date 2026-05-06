@@ -1,23 +1,23 @@
-use crate::{bookmark, command, Bot};
+use crate::cache::custom_cache::cache::Cacheable;
+use crate::llm::request::LLMRequestHandler;
+use crate::misc::request_cat_fact;
+use crate::{Bot, bookmark, command};
 use anyhow::Result;
 use regex::Regex;
 use std::sync::Arc;
 use tracing::info;
+use twilight_model::channel::Message;
 use twilight_model::gateway::payload::incoming::MessageUpdate;
 use twilight_model::id::Id;
 use twilight_model::{
-	application::interaction::{InteractionData, InteractionType},
-	channel::message::EmojiReactionType,
-	gateway::{
-		event::Event,
-		payload::incoming::MessageCreate,
-		payload::incoming::{InteractionCreate, ReactionAdd, Ready},
-	},
+    application::interaction::{InteractionData, InteractionType},
+    channel::message::EmojiReactionType,
+    gateway::{
+        event::Event,
+        payload::incoming::MessageCreate,
+        payload::incoming::{InteractionCreate, ReactionAdd, Ready},
+    },
 };
-use twilight_model::channel::Message;
-use crate::cache::custom_cache::cache::Cacheable;
-use crate::llm::request::LLMRequestHandler;
-use crate::misc::request_cat_fact;
 
 pub async fn dispatcher(bot: Arc<Bot>, event: Event) -> Result<()> {
     //info!("Received event: {:?}", event);
@@ -81,7 +81,9 @@ async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
     fastrand::shuffle(&mut choice);
     match fastrand::choice(choice) {
         Some(1) => Ok(()),
-        Some(2) => Ok(LLMRequestHandler::new(bot.clone(), message.clone()).create().await?),
+        Some(2) => Ok(LLMRequestHandler::new(bot.clone(), message.clone())
+            .create()
+            .await?),
         Some(3) => {
             let mut meow_msg = [
                 "meow",
@@ -108,12 +110,12 @@ async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
                 .content(msg)
                 .await?;
             Ok(())
-        },
-	    Some(4) => {
-		    let cat_fact = request_cat_fact(bot.reqwest.clone()).await;
-		    let _ = bot.send_message(cat_fact, message.channel_id).await;
-		    Ok(())
-	    }
+        }
+        Some(4) => {
+            let cat_fact = request_cat_fact(bot.reqwest.clone()).await;
+            let _ = bot.send_message(cat_fact, message.channel_id).await;
+            Ok(())
+        }
         None => Ok(()),
         Some(i32::MIN..=0_i32) | Some(4_i32..=i32::MAX) => Ok(()),
     }
@@ -125,13 +127,15 @@ async fn handle_message_update(bot: &Arc<Bot>, message: Box<MessageUpdate>) -> R
 }
 
 async fn bot_mentioned(bot: &Arc<Bot>, message: &Message) -> Result<()> {
-    LLMRequestHandler::new(bot.clone(), message.clone()).create().await?;
+    LLMRequestHandler::new(bot.clone(), message.clone())
+        .create()
+        .await?;
     Ok(())
 }
 pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) -> Result<()> {
-	let message: Message = message.0;
-	bot.custom_cache.cache_message(message.clone()).await?;
- //   let message = bot.twilight_cache.message(message.id).unwrap();
+    let message: Message = message.0;
+    bot.custom_cache.cache_message(message.clone()).await?;
+    //   let message = bot.twilight_cache.message(message.id).unwrap();
     // because I don't want an infinite loop of the boot answering itself
     if message.author.bot && message.channel_id.get() != 1484952051916996819 {
         return Ok(());

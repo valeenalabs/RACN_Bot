@@ -4,10 +4,10 @@ use std::sync::Arc;
 use std::time::Duration;
 use strum::{Display, EnumIter, IntoEnumIterator};
 use twilight_model::{
-    channel::message::{Embed},
-    gateway::payload::incoming::{InteractionCreate},
+    channel::message::Embed,
+    gateway::payload::incoming::InteractionCreate,
     id::Id,
-    id::marker::{UserMarker},
+    id::marker::UserMarker,
 };
 use twilight_util::builder::embed::{EmbedBuilder, EmbedFieldBuilder};
 
@@ -29,7 +29,6 @@ impl Game {
         interaction: &InteractionCreate,
         user: Id<UserMarker>,
     ) -> Result<Self> {
-
         let enemy = Enemy::new();
         let player = Player::new(user);
         let interaction = interaction.to_owned();
@@ -46,8 +45,7 @@ impl Game {
         })
     }
 
-	
-	/// Manages the game
+    /// Manages the game
     pub async fn play(&mut self) {
         self.send_start_embed().await;
         loop {
@@ -68,7 +66,7 @@ impl Game {
         }
     }
 
-	/// Called at the start of the game to update the interaction message with the embed
+    /// Called at the start of the game to update the interaction message with the embed
     async fn send_start_embed(&mut self) {
         let description = format!(
             "The game is starting! {} [{} HP] VS {} [{} HP]",
@@ -91,8 +89,8 @@ impl Game {
             .await;
     }
 
-	/// Checks if either the player or the enemy has their health at or below 0
-	/// If so, returns who
+    /// Checks if either the player or the enemy has their health at or below 0
+    /// If so, returns who
     fn is_character_dead(&self) -> Option<Character> {
         if self.enemy.health <= 0 {
             Some(Character::Enemy)
@@ -103,19 +101,22 @@ impl Game {
         }
     }
 
-	/// When someone wins
+    /// When someone wins
     async fn game_over(&self, dead: Character) {
         let desc = self.embed.description.as_deref().unwrap();
 
-		// Checks who is dead and sets the opponent as winner
+        // Checks who is dead and sets the opponent as winner
         let winner_name = match dead {
             Character::Enemy => self.player.name.to_owned(),
             Character::Player => self.enemy.name.to_owned(),
         };
 
         let message = format!("{desc}\nGame over! Winner: {winner_name}");
-        let embed = EmbedBuilder::new().description(message).field(self.embed.fields[0].clone()).field
-        (self.embed.fields[1].clone()).build();
+        let embed = EmbedBuilder::new()
+            .description(message)
+            .field(self.embed.fields[0].clone())
+            .field(self.embed.fields[1].clone())
+            .build();
         let _ = self
             .interaction
             .clone()
@@ -125,7 +126,7 @@ impl Game {
             .await;
     }
 
-	/// Manages the turn of the player
+    /// Manages the turn of the player
     async fn player_turn(&mut self) {
         let damage = self.enemy.attack();
         self.enemy.health -= damage;
@@ -133,7 +134,7 @@ impl Game {
         self.attack_message(Character::Player, damage).await;
     }
 
-	/// Manages the turn of the enemy
+    /// Manages the turn of the enemy
     async fn enemy_turn(&mut self) {
         let damage = self.enemy.attack();
         self.player.health -= damage;

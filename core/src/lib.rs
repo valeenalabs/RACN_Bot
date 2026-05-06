@@ -1,30 +1,30 @@
-use crate::cache::custom_cache::cache::{Cacheable, CustomCache};
 use crate::cache::CustomInMemoryCache;
+use crate::cache::custom_cache::cache::{Cacheable, CustomCache};
 use crate::command::register_commands;
-use crate::config::load::{load_config, BotConfig};
+use crate::config::load::{BotConfig, load_config};
 use anyhow::{Context, Result};
 use derive_new::new;
 use opentelemetry::global;
 use opentelemetry_otlp::WithExportConfig;
-use opentelemetry_sdk::trace::SdkTracerProvider;
 use opentelemetry_sdk::Resource;
+use opentelemetry_sdk::trace::SdkTracerProvider;
 use serde::Deserialize;
 use std::sync::Arc;
 use std::time::Duration;
 use strum::{Display, EnumIs};
 use tracing::{error, warn};
-use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::fmt::layer;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
 use twilight_model::channel::Message;
 use twilight_model::gateway::event::EventType;
 use twilight_model::gateway::{Intents, ShardId};
-use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 use twilight_model::id::Id;
+use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 
 pub mod bookmark;
 pub mod brave_sdk;
@@ -36,9 +36,9 @@ pub mod drama;
 pub mod event;
 pub mod game;
 pub mod llm;
+pub mod misc;
 pub mod openrouter_sdk;
 pub mod util;
-pub mod misc;
 
 #[derive(new)]
 pub struct Bot {
@@ -64,21 +64,24 @@ impl Bot {
         Ok(())
     }
 
-	async fn send_response(&self, content: String, message_id: Id<MessageMarker>, channel_id:
-	Id<ChannelMarker>) -> Result<()> {
-		let _ = self
-			.http
-			.create_message(channel_id)
-			.content(&content)
-			.reply(message_id)
-			.await?
-			.model()
-			.await
-			.inspect_err(|e| error!("There was an error sending the reply: {e}"));
+    async fn send_response(
+        &self,
+        content: String,
+        message_id: Id<MessageMarker>,
+        channel_id: Id<ChannelMarker>,
+    ) -> Result<()> {
+        let _ = self
+            .http
+            .create_message(channel_id)
+            .content(&content)
+            .reply(message_id)
+            .await?
+            .model()
+            .await
+            .inspect_err(|e| error!("There was an error sending the reply: {e}"));
 
-		Ok(())
-
-	}
+        Ok(())
+    }
 
     async fn get_message(
         &self,
@@ -117,14 +120,13 @@ pub enum BotIdentity {
 
 // Handles all the bot starting boilerplate
 pub async fn run(bot_identity: BotIdentity) -> Result<()> {
-	dotenvy::dotenv().expect("No DotEnv found!");
+    dotenvy::dotenv().expect("No DotEnv found!");
 
-	init_logging();
+    init_logging();
     init_tracing();
     rustls::crypto::ring::default_provider()
         .install_default()
         .expect("Failed to install rustls CryptoProvider");
-
 
     let env_var = format!("{}_DISCORD_TOKEN", &bot_identity.to_string().to_uppercase());
     let discord_token = dotenvy::var(&env_var).with_context(|| {
@@ -171,21 +173,20 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
     Ok(())
 }
 
-fn init_logging()  -> Result<()> {
-	let fmt_layer = layer()
-		.with_target(false)
-		.with_span_events(FmtSpan::FULL)
-		.compact();
+fn init_logging() -> Result<()> {
+    let fmt_layer = layer()
+        .with_target(false)
+        .with_span_events(FmtSpan::FULL)
+        .compact();
 
-	let filter_layer = EnvFilter::try_new(dotenvy::var("RUST_LOG").unwrap_or("info".parse()?))?;
+    let filter_layer = EnvFilter::try_new(dotenvy::var("RUST_LOG").unwrap_or("info".parse()?))?;
 
-	tracing_subscriber::registry()
-		.with(filter_layer)
-		.with(fmt_layer)
-		.init();
+    tracing_subscriber::registry()
+        .with(filter_layer)
+        .with(fmt_layer)
+        .init();
 
-	Ok(())
-
+    Ok(())
 }
 
 pub fn init_tracing() -> SdkTracerProvider {

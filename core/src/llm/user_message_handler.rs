@@ -1,25 +1,29 @@
 use crate::openrouter_sdk::messages::{
-	Content, ContentPart, ContentPartBuilder, ImageDetail, ImageUrl, UserMessage,
-	UserMessageBuilder, VideoUrl,
+    Content,
+    ContentPart,
+    ContentPartBuilder,
+    ImageDetail,
+    ImageUrl,
+    UserMessage,
+    UserMessageBuilder,
+    VideoUrl,
 };
 use anyhow::Result;
 use regex::Regex;
 use twilight_model::channel::Message;
 
 pub fn create_user_message(message: Message) -> Result<UserMessage> {
-	let name = message
-		.member
-		.clone()
-		.and_then(|m| m.nick)
-		.or(message.author.global_name.clone())
-		.unwrap_or(message.author.name.clone());
-	let user_id = message.author.id;
-	let content = format!("{} (ID: {}): {}", name, user_id, message.content);    Ok(UserMessageBuilder::default()
-        .content(Content::new(
-            content,
-            collect_attachments(message.clone()),
-        ))
-		.name(name)
+    let name = message
+        .member
+        .clone()
+        .and_then(|m| m.nick)
+        .or(message.author.global_name.clone())
+        .unwrap_or(message.author.name.clone());
+    let user_id = message.author.id;
+    let content = format!("{} (ID: {}): {}", name, user_id, message.content);
+    Ok(UserMessageBuilder::default()
+        .content(Content::new(content, collect_attachments(message.clone())))
+        .name(name)
         .build()?)
 }
 

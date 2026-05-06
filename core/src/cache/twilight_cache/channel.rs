@@ -1,4 +1,3 @@
-
 use twilight_cache_inmemory::CacheableChannel;
 use twilight_model::channel::forum::ForumTag;
 use twilight_model::channel::thread::ThreadMember;

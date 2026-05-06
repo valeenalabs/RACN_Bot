@@ -1,21 +1,33 @@
 use twilight_cache_inmemory::CacheableMessage;
 use twilight_model::application::interaction::InteractionMetadata;
-use twilight_model::channel::message::{Component, Embed, Mention, MessageActivity, MessageApplication, MessageCall, MessageFlags, MessageReference, MessageSnapshot, MessageSticker, MessageType, RoleSubscriptionData};
+use twilight_model::channel::message::{
+    Component,
+    Embed,
+    Mention,
+    MessageActivity,
+    MessageApplication,
+    MessageCall,
+    MessageFlags,
+    MessageReference,
+    MessageSnapshot,
+    MessageSticker,
+    MessageType,
+    RoleSubscriptionData,
+};
 use twilight_model::channel::{Attachment, Channel, ChannelMention};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::marker::{
-	ApplicationMarker,
-	ChannelMarker,
-	GuildMarker,
-	RoleMarker
-	,
-	WebhookMarker,
+    ApplicationMarker,
+    ChannelMarker,
+    GuildMarker,
+    RoleMarker,
+    WebhookMarker,
 };
 use twilight_model::user::User;
 use twilight_model::util::Timestamp;
 use twilight_model::{
-	channel::{message::Reaction, Message},
-	id::{marker::MessageMarker, Id},
+    channel::{Message, message::Reaction},
+    id::{Id, marker::MessageMarker},
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -64,168 +76,168 @@ pub struct TwilightCachedMessage {
     pub guild_id: Option<Id<GuildMarker>>,
     /// Id of the message.
     pub id: Id<MessageMarker>,
-	/// Contains metadata related to the interacting if the message is sent as a result of an interaction.
+    /// Contains metadata related to the interacting if the message is sent as a result of an interaction.
     pub interaction_metadata: Option<Box<InteractionMetadata>>,
-	/// Type of message.
+    /// Type of message.
     pub kind: MessageType,
-	/// Member properties of the author.
+    /// Member properties of the author.
     pub member: Option<PartialMember>,
-	/// Channels mentioned in the message.
-	// Note: only textual channels visible to everyone mentioned in crossposted
-	// messages (via channel following) will be included.
+    /// Channels mentioned in the message.
+    // Note: only textual channels visible to everyone mentioned in crossposted
+    // messages (via channel following) will be included.
     pub mention_channels: Vec<ChannelMention>,
-	/// Whether the message mentions @everyone.
+    /// Whether the message mentions @everyone.
     pub mention_everyone: bool,
-	/// Roles mentioned in the message.
+    /// Roles mentioned in the message.
     pub mention_roles: Vec<Id<RoleMarker>>,
-	/// Users mentioned in the message.
+    /// Users mentioned in the message.
     pub mentions: Vec<Mention>,
-	/// The message associated with the MessageReference. This is a minimal subset of fields in a message (e.g. author is excluded.).
+    /// The message associated with the MessageReference. This is a minimal subset of fields in a message (e.g. author is excluded.).
     pub message_snapshots: Vec<MessageSnapshot>,
-	/// Whether the message is pinned.
+    /// Whether the message is pinned.
     pub pinned: bool,
-	/// List of reactions to the message.
+    /// List of reactions to the message.
     pub reactions: Vec<Reaction>,
-	/// Crosspost, channel follow add, pin and reply source message data.
+    /// Crosspost, channel follow add, pin and reply source message data.
     pub reference: Option<MessageReference>,
-	/// The message associated with the reference.
+    /// The message associated with the reference.
     pub referenced_message: Option<Box<Message>>,
-	/// Information about the role subscription purchase or renewal that prompted this message.
-	//
-	// Applies to RoleSubscriptionPurchase messages.
+    /// Information about the role subscription purchase or renewal that prompted this message.
+    //
+    // Applies to RoleSubscriptionPurchase messages.
     pub role_subscription_data: Option<RoleSubscriptionData>,
-	/// Stickers within the message.
+    /// Stickers within the message.
     pub sticker_items: Vec<MessageSticker>,
-	/// Timestamp of when the message was created.
+    /// Timestamp of when the message was created.
     pub timestamp: Timestamp,
-	/// Thread started from this message, includes Channel::member.
+    /// Thread started from this message, includes Channel::member.
     pub thread: Option<Channel>,
-	/// Whether the message was a TTS message.
+    /// Whether the message was a TTS message.
     pub tts: bool,
-	/// ID of the webhook that generated the message.
+    /// ID of the webhook that generated the message.
     pub webhook_id: Option<Id<WebhookMarker>>,
 }
 
 impl From<TwilightCachedMessage> for Message {
-	fn from(message: TwilightCachedMessage) -> Self {
-		Self {
-			activity: message.activity,
-			application: message.application,
-			application_id: message.application_id,
-			attachments: message.attachments,
-			author: message.author,
-			call: message.call,
-			channel_id: message.channel_id,
-			components: message.components,
-			content: message.content,
-			edited_timestamp: message.edited_timestamp,
-			embeds: message.embeds,
-			flags: message.flags,
-			guild_id: message.guild_id,
-			id: message.id,
-			#[allow(deprecated)]
-			interaction: None,
-			interaction_metadata: message.interaction_metadata,
-			kind: message.kind,
-			member: message.member,
-			mention_channels: message.mention_channels,
-			mention_everyone: message.mention_everyone,
-			mention_roles: message.mention_roles,
-			mentions: message.mentions,
-			message_snapshots: message.message_snapshots,
-			pinned: message.pinned,
-			poll: None,
-			reactions: message.reactions,
-			reference: message.reference,
-			referenced_message: message.referenced_message,
-			role_subscription_data: message.role_subscription_data,
-			sticker_items: message.sticker_items,
-			timestamp: message.timestamp,
-			thread: message.thread,
-			tts: message.tts,
-			webhook_id: message.webhook_id,
-		}
-	}
+    fn from(message: TwilightCachedMessage) -> Self {
+        Self {
+            activity: message.activity,
+            application: message.application,
+            application_id: message.application_id,
+            attachments: message.attachments,
+            author: message.author,
+            call: message.call,
+            channel_id: message.channel_id,
+            components: message.components,
+            content: message.content,
+            edited_timestamp: message.edited_timestamp,
+            embeds: message.embeds,
+            flags: message.flags,
+            guild_id: message.guild_id,
+            id: message.id,
+            #[allow(deprecated)]
+            interaction: None,
+            interaction_metadata: message.interaction_metadata,
+            kind: message.kind,
+            member: message.member,
+            mention_channels: message.mention_channels,
+            mention_everyone: message.mention_everyone,
+            mention_roles: message.mention_roles,
+            mentions: message.mentions,
+            message_snapshots: message.message_snapshots,
+            pinned: message.pinned,
+            poll: None,
+            reactions: message.reactions,
+            reference: message.reference,
+            referenced_message: message.referenced_message,
+            role_subscription_data: message.role_subscription_data,
+            sticker_items: message.sticker_items,
+            timestamp: message.timestamp,
+            thread: message.thread,
+            tts: message.tts,
+            webhook_id: message.webhook_id,
+        }
+    }
 }
 
 impl From<&TwilightCachedMessage> for Message {
-	fn from(message: &TwilightCachedMessage) -> Self {
-		let message = message.clone();
-		Self {
-			activity: message.activity,
-			application: message.application,
-			application_id: message.application_id,
-			attachments: message.attachments,
-			author: message.author,
-			call: message.call,
-			channel_id: message.channel_id,
-			components: message.components,
-			content: message.content,
-			edited_timestamp: message.edited_timestamp,
-			embeds: message.embeds,
-			flags: message.flags,
-			guild_id: message.guild_id,
-			id: message.id,
-			#[allow(deprecated)]
-			interaction: None,
-			interaction_metadata: message.interaction_metadata,
-			kind: message.kind,
-			member: message.member,
-			mention_channels: message.mention_channels,
-			mention_everyone: message.mention_everyone,
-			mention_roles: message.mention_roles,
-			mentions: message.mentions,
-			message_snapshots: message.message_snapshots,
-			pinned: message.pinned,
-			poll: None,
-			reactions: message.reactions,
-			reference: message.reference,
-			referenced_message: message.referenced_message,
-			role_subscription_data: message.role_subscription_data,
-			sticker_items: message.sticker_items,
-			timestamp: message.timestamp,
-			thread: message.thread,
-			tts: message.tts,
-			webhook_id: message.webhook_id,
-		}
-	}
+    fn from(message: &TwilightCachedMessage) -> Self {
+        let message = message.clone();
+        Self {
+            activity: message.activity,
+            application: message.application,
+            application_id: message.application_id,
+            attachments: message.attachments,
+            author: message.author,
+            call: message.call,
+            channel_id: message.channel_id,
+            components: message.components,
+            content: message.content,
+            edited_timestamp: message.edited_timestamp,
+            embeds: message.embeds,
+            flags: message.flags,
+            guild_id: message.guild_id,
+            id: message.id,
+            #[allow(deprecated)]
+            interaction: None,
+            interaction_metadata: message.interaction_metadata,
+            kind: message.kind,
+            member: message.member,
+            mention_channels: message.mention_channels,
+            mention_everyone: message.mention_everyone,
+            mention_roles: message.mention_roles,
+            mentions: message.mentions,
+            message_snapshots: message.message_snapshots,
+            pinned: message.pinned,
+            poll: None,
+            reactions: message.reactions,
+            reference: message.reference,
+            referenced_message: message.referenced_message,
+            role_subscription_data: message.role_subscription_data,
+            sticker_items: message.sticker_items,
+            timestamp: message.timestamp,
+            thread: message.thread,
+            tts: message.tts,
+            webhook_id: message.webhook_id,
+        }
+    }
 }
 
 impl From<Message> for TwilightCachedMessage {
     fn from(message: Message) -> Self {
         Self {
-	        activity: message.activity,
-	        application: message.application,
-	        application_id: message.application_id,
-	        attachments: message.attachments,
-	        author: message.author,
-	        call: message.call,
-	        channel_id: message.channel_id,
-	        components: message.components,
-	        content: message.content,
-	        edited_timestamp: message.edited_timestamp,
-	        embeds: message.embeds,
-	        flags: message.flags,
-	        guild_id: message.guild_id,
-	        id: message.id,
-	        interaction_metadata: message.interaction_metadata,
-	        kind: message.kind,
-	        member: message.member,
-	        mention_channels: message.mention_channels,
-	        mention_everyone: message.mention_everyone,
-	        mention_roles: message.mention_roles,
-	        mentions: message.mentions,
-	        message_snapshots: message.message_snapshots,
-	        pinned: message.pinned,
-	        reactions: message.reactions,
-	        reference: message.reference,
-	        referenced_message: message.referenced_message,
-	        role_subscription_data: message.role_subscription_data,
-	        sticker_items: message.sticker_items,
-	        timestamp: message.timestamp,
-	        thread: message.thread,
-	        tts: message.tts,
-	        webhook_id: message.webhook_id,
+            activity: message.activity,
+            application: message.application,
+            application_id: message.application_id,
+            attachments: message.attachments,
+            author: message.author,
+            call: message.call,
+            channel_id: message.channel_id,
+            components: message.components,
+            content: message.content,
+            edited_timestamp: message.edited_timestamp,
+            embeds: message.embeds,
+            flags: message.flags,
+            guild_id: message.guild_id,
+            id: message.id,
+            interaction_metadata: message.interaction_metadata,
+            kind: message.kind,
+            member: message.member,
+            mention_channels: message.mention_channels,
+            mention_everyone: message.mention_everyone,
+            mention_roles: message.mention_roles,
+            mentions: message.mentions,
+            message_snapshots: message.message_snapshots,
+            pinned: message.pinned,
+            reactions: message.reactions,
+            reference: message.reference,
+            referenced_message: message.referenced_message,
+            role_subscription_data: message.role_subscription_data,
+            sticker_items: message.sticker_items,
+            timestamp: message.timestamp,
+            thread: message.thread,
+            tts: message.tts,
+            webhook_id: message.webhook_id,
         }
     }
 }

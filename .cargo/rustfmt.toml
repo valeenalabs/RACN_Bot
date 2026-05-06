@@ -1,0 +1,18 @@
+edition = "2024"
+style_edition = "2024"
+newline_style = "Unix"
+# Format string literals where necessary
+format_strings = true
+imports_granularity = "Crate"
+group_imports = "StdExternalCrate"
+# Put single-expression functions on a single line
+fn_single_line = true
+# Force multiline closure and match arm bodies to be wrapped in a block
+force_multiline_blocks = true
+# When structs, slices, arrays, and block/array-like macros are used as the last argument in an expression list, allow them to overflow (like blocks/closures) instead of being indented on a new line.
+overflow_delimited_expr = true
+# Reorder impl items. type and const are put first, then macros and methods.
+reorder_impl_items = true
+# Use field initialize shorthand if possible.
+use_field_init_shorthand = true
+unstable_features = true

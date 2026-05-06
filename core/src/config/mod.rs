@@ -10,5 +10,5 @@ what do i wanna store in the config?
 - citations
 - people
  */
-pub mod load;
 pub mod llm_parameters;
+pub mod load;

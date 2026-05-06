@@ -1,11 +1,16 @@
+use crate::Bot;
+use crate::brave_sdk::llm_context::request::LLMContextRequest;
+use crate::brave_sdk::llm_context::response::LLMContextResponse;
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::user_message_handler::create_user_message;
 use crate::openrouter_sdk::messages::{
-	AssistantMessageBuilder, ChatMessage, SystemMessageBuilder, ToolMessageBuilder,
+    AssistantMessageBuilder,
+    ChatMessage,
+    SystemMessageBuilder,
+    ToolMessageBuilder,
 };
 use crate::openrouter_sdk::request::OpenRouterRequestBuilder;
-use crate::openrouter_sdk::tools::{ToolCall};
-use crate::Bot;
+use crate::openrouter_sdk::tools::ToolCall;
 use anyhow::Result;
 use derive_new::new;
 use serde::Deserialize;
@@ -13,10 +18,8 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use thiserror::Error;
 use tracing::log::warn;
-use tracing::{error, info};
+use tracing::{debug, error};
 use twilight_model::channel::Message;
-use crate::brave_sdk::llm_context::request::LLMContextRequest;
-use crate::brave_sdk::llm_context::response::{BraveContextResult};
 
 #[derive(Debug, Error, Deserialize)]
 enum HandlerError {
@@ -116,6 +119,7 @@ impl LLMRequestHandler {
                 })?;
 
             let finish_reason = choice.finish_reason.as_str();
+            debug!("Finish reason: {finish_reason}");
             if finish_reason == "tool_calls" {
                 chat_message_vec.push_back(ChatMessage::Assistant(choice.message.clone()));
                 for tool_call in choice.message.tool_calls.iter().flatten() {
@@ -191,56 +195,58 @@ impl LLMRequestHandler {
         let function = tool.function.name;
 
         let mut tool_message_builder = ToolMessageBuilder::default();
+        debug!("Tool Name: {function}");
         if function.contains("search") {
             let result = self
                 .handle_tool_web_search(tool.function.arguments.clone())
                 .await?;
             if let Some(res) = result {
                 tool_message_builder.content(res).tool_call_id(tool.id);
+            } else {
+                error!("Cannot send empty search results!");
             }
         } else {
-            // TODO: send the error
-            error!(
-                "An invalid tool name was requested! Tool Name: {}",
-                function
-            );
+            error!("An invalid tool name was requested: {function}");
         }
 
         Ok(ChatMessage::Tool(tool_message_builder.build()?))
     }
 
     async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {
-        info!("Entering tool web search...");
-        let request = serde_json::from_str::<LLMContextRequest>(&args).map_err(|err| {
-            HandlerError::SearchArgsDeserialize {
-                message_id: self.message.id.to_string(),
-                err: err.to_string(),
-            }
-        })?;
+        debug!("Entering handle_tool_web_search...");
+        debug!(args);
+        let request = serde_json::from_str::<LLMContextRequest>(&args)
+            .inspect_err(|e| error!("There was an error while serializing the search ags: {e}"))?;
 
-		let search = request.send(self.bot.reqwest.clone()).await?;
+        debug!("Sending the search request...");
+        let search = request.send(self.bot.reqwest.clone()).await?;
         let formatted_results = self.format_search_results(search).await?;
         if formatted_results.is_empty() {
+            warn!("Formatted Results for Search are empty!");
             Ok(None)
         } else {
             Ok(Option::from(formatted_results))
         }
     }
 
-    async fn format_search_results(&self, results: BraveContextResult) -> Result<String> {
-	    if let BraveContextResult::Success(body) = results {
-		    let mut parts = Vec::new();
-		    if let Some(items) = body.grounding.unwrap().generic {
-			    for i in items {
-				    let title = i.title.as_deref().unwrap_or("Unknown");
-				    let url = i.url.as_deref().unwrap_or("");
-				    let snippets = i.snippets.as_deref().unwrap_or(&[]);
-				    parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
-			    }
-		    }
-		    Ok(parts.join("\n\n"))
-	    } else {
-		    Ok(String::from("There was an error with the request. Please inform the user."))
-	    }
+    async fn format_search_results(&self, results: LLMContextResponse) -> Result<String> {
+        let mut parts = Vec::new();
+        if let Some(items) = results.grounding.unwrap().generic {
+            for i in items {
+                let title = i.title.as_deref().unwrap_or("Unknown");
+                let url = i.url.as_deref().unwrap_or("");
+                let snippets = i.snippets.as_deref().unwrap_or(&[]);
+                parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
+            }
+
+            let result = parts.join("\n\n");
+            debug!("Formatted results: {result}");
+            Ok(result)
+        } else {
+            error!("Error while formatting the search results!");
+            Ok(String::from(
+                "There was an error with the request. Please inform the user.",
+            ))
+        }
     }
 }
