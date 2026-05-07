@@ -1,12 +1,9 @@
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use thiserror::Error;
 
-// TODO: switch to thiserror and complete it
-#[derive(Serialize, Deserialize, Debug, PartialEq)]
-pub struct Error {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub code: Option<u16>,
-    pub message: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub metadata: Option<Value>,
+#[derive(Error, Debug)]
+pub(crate) enum OpenRouterError {
+    #[error("There was an error serving the request: {0}")]
+    Request(#[from] reqwest::Error),
+    #[error("There was an error with the (de)serialization")]
+    Json(#[from] serde_json::Error),
 }
