@@ -15,17 +15,7 @@ pub enum Tool {
 pub struct OpenRouterTool {
     #[serde(rename = "type")]
     pub tool_type: String,
-    #[builder(setters(vis = ""))]
     pub parameters: HashMap<String, String>,
-}
-
-#[bon]
-impl OpenRouterTool {
-    #[builder]
-    fn parameters(mut self, name: impl Into<String>, arg: impl Into<String>) -> Self {
-        self.parameters.insert(name.into(), arg.into());
-        self
-    }
 }
 
 #[derive(Builder, Serialize, Deserialize, Debug, Clone)]

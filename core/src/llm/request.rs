@@ -3,24 +3,19 @@ use crate::brave_sdk::llm_context::request::{LLMContextRequest, LLMContextReques
 use crate::brave_sdk::llm_context::response::LLMContextResponse;
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::user_message_handler::create_user_message;
-use crate::openrouter_sdk::messages::{
-    AssistantMessageBuilder,
-    ChatMessage,
-    SystemMessageBuilder,
-    ToolMessageBuilder,
-};
-use crate::openrouter_sdk::request::OpenRouterRequestBuilder;
-use crate::openrouter_sdk::responses::FinishReason;
-use crate::openrouter_sdk::tools::ToolCall;
 use anyhow::Result;
 use derive_new::new;
+use openrouter_sdk::client::OpenRouterClient;
+use openrouter_sdk::message::{Message, MessageContent};
+use openrouter_sdk::response::FinishReason;
+use openrouter_sdk::tool::ToolCall;
 use serde::Deserialize;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use thiserror::Error;
 use tracing::log::warn;
 use tracing::{debug, error};
-use twilight_model::channel::Message;
+use twilight_model::channel::Message as DiscordMessage;
 
 #[derive(Debug, Error, Deserialize)]
 enum HandlerError {
@@ -69,45 +64,37 @@ enum HandlerError {
 #[derive(new)]
 pub struct LLMRequestHandler {
     bot: Arc<Bot>,
-    message: Message,
+    message: DiscordMessage,
 }
 
 impl LLMRequestHandler {
     pub async fn create(&mut self) -> Result<()> {
         let mut response_sent = false;
-        let mut or_req = OpenRouterRequestBuilder::default();
-        or_req.parameters(self.bot.config.parameters.clone());
 
-        let mut chat_message_vec: VecDeque<ChatMessage> = VecDeque::new();
-        chat_message_vec.push_back(ChatMessage::User(create_user_message(
-            self.message.clone(),
-        )?));
+        let mut chat_message_vec: VecDeque<Message> = VecDeque::new();
+        chat_message_vec.push_back(Message::user(self.message.content.clone()));
 
         for msg in self.build_reply_chain().await? {
             chat_message_vec.push_front(msg);
         }
 
-        chat_message_vec.push_front(ChatMessage::System(
-            SystemMessageBuilder::default()
-                .content(self.bot.config.prompt.clone())
-                .build()?,
-        ));
+        chat_message_vec.push_front(Message::system(self.bot.config.prompt.clone()));
 
         loop {
-            let request = OpenRouterRequestBuilder::default()
-                .parameters(self.bot.config.parameters.clone())
+            let client = OpenRouterClient::builder()
                 .messages(chat_message_vec.clone())
-                .build()?;
+                .model_parameters(self.bot.config.parameters.clone())
+                .reqwest(self.bot.reqwest.clone())
+                .api_key(String::new()) // TODO: implement API key retrieval
+                .build();
 
             // Response received from OpenRouter.
-            let response = request.send(self.bot.reqwest.clone()).await.map_err(|e| {
-                HandlerError::RequestFailed {
-                    model: request.parameters.model.clone(),
-                    identity: self.bot.config.identity.to_string(),
-                    message_id: self.message.id.to_string(),
-                    status: e.code,
-                    err: e.message,
-                }
+            let response = client.send().await.map_err(|e| HandlerError::RequestFailed {
+                model: self.bot.config.parameters.model.clone(),
+                identity: self.bot.config.identity.to_string(),
+                message_id: self.message.id.to_string(),
+                status: None,
+                err: e.to_string(),
             })?;
 
             // The LLM choice. Will always be the first.
@@ -115,7 +102,7 @@ impl LLMRequestHandler {
                 .choices
                 .first()
                 .ok_or_else(|| HandlerError::NoChoice {
-                    model: request.parameters.model.clone(),
+                    model: self.bot.config.parameters.model.clone(),
                     identity: self.bot.config.identity.to_string(),
                     message_id: self.message.id.to_string(),
                 })?;
@@ -132,19 +119,25 @@ impl LLMRequestHandler {
                     .await?;
                 response_sent = true;
 
-                chat_message_vec.push_back(ChatMessage::Assistant(choice.message.clone()));
-                for tool_call in choice.message.tool_calls.iter().flatten() {
-                    chat_message_vec.push_back(self.handle_tool_call(tool_call).await?);
+                chat_message_vec.push_back(choice.message.clone());
+                if let Message::Assistant { tool_calls, .. } = &choice.message {
+                    for tool_call in tool_calls.iter().flatten() {
+                        chat_message_vec.push_back(self.handle_tool_call(tool_call).await?);
+                    }
                 }
             } else if choice.finish_reason == FinishReason::Stop {
-                if let Some(msg) = choice.message.content.clone() {
+                if let Message::Assistant {
+                    content: Some(MessageContent::Text(msg)),
+                    ..
+                } = &choice.message
+                {
                     if response_sent {
                         self.bot
-                            .edit_message(msg, self.message.id, self.message.channel_id)
+                            .edit_message(msg.clone(), self.message.id, self.message.channel_id)
                             .await?;
                     } else {
                         self.bot
-                            .send_response(msg, self.message.id, self.message.channel_id)
+                            .send_response(msg.clone(), self.message.id, self.message.channel_id)
                             .await?;
                     }
                 } else {
@@ -156,12 +149,8 @@ impl LLMRequestHandler {
                     "OpenRouter Response finish reason was incorrect! Finish reason: {}",
                     choice.finish_reason.to_string()
                 );
-                if choice.message.content.is_none() {
-                    chat_message_vec.push_back(ChatMessage::Assistant(
-                        AssistantMessageBuilder::default()
-                            .content("I'm a bot and I borked! :D")
-                            .build()?,
-                    ));
+                if let Message::Assistant { content: None, .. } = &choice.message {
+                    chat_message_vec.push_back(Message::assistant("I'm a bot and I borked! :D"));
                 }
                 break;
             }
@@ -170,10 +159,10 @@ impl LLMRequestHandler {
         Ok(())
     }
 
-    async fn build_reply_chain(&self) -> Result<VecDeque<ChatMessage>> {
+    async fn build_reply_chain(&self) -> Result<VecDeque<Message>> {
         // container for the reply chain
-        let mut reply_chain: VecDeque<Message> = VecDeque::new();
-        let mut chat_message_vec: VecDeque<ChatMessage> = VecDeque::new();
+        let mut reply_chain: VecDeque<DiscordMessage> = VecDeque::new();
+        let mut chat_message_vec: VecDeque<Message> = VecDeque::new();
 
         let mut current_message = self.message.clone();
         // will loop through the reply chain
@@ -192,33 +181,26 @@ impl LLMRequestHandler {
 
         for msg in reply_chain {
             if msg.author.bot {
-                let assistant_message = ChatMessage::Assistant(
-                    AssistantMessageBuilder::default()
-                        .content(msg.content)
-                        .build()?,
-                );
-                chat_message_vec.push_back(assistant_message);
+                chat_message_vec.push_back(Message::assistant(msg.content));
             } else {
-                let user_message = ChatMessage::User(create_user_message(msg)?);
-                chat_message_vec.push_back(user_message);
+                chat_message_vec.push_back(Message::user(create_user_message(msg)?));
             }
         }
 
         Ok(chat_message_vec)
     }
 
-    async fn handle_tool_call(&self, tool: &ToolCall) -> Result<ChatMessage> {
+    async fn handle_tool_call(&self, tool: &ToolCall) -> Result<Message> {
         let tool = tool.clone();
         let function = tool.function.name;
 
-        let mut tool_message_builder = ToolMessageBuilder::default();
         debug!("Tool Name: {function}");
         if function.contains("search") {
             let result = self
                 .handle_tool_web_search(tool.function.arguments.clone())
                 .await?;
             if let Some(res) = result {
-                tool_message_builder.content(res).tool_call_id(tool.id);
+                return Ok(Message::tool_result(tool.id, res));
             } else {
                 error!("Cannot send empty search results!");
             }
@@ -226,7 +208,11 @@ impl LLMRequestHandler {
             error!("An invalid tool name was requested: {function}");
         }
 
-        Ok(ChatMessage::Tool(tool_message_builder.build()?))
+        Err(HandlerError::ToolCall {
+            identity: self.bot.config.identity.to_string(),
+            message_id: self.message.id.to_string(),
+        }
+        .into())
     }
 
     async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {

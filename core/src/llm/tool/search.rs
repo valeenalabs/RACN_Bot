@@ -1,10 +1,4 @@
-use crate::openrouter_sdk::tools::{
-    FunctionTool,
-    ParameterProperties,
-    PropertyType,
-    Tool,
-    ToolParameters,
-};
+use openrouter_sdk::tool::{FunctionTool, ParameterProperty, PropertyType, Tool};
 use std::collections::HashMap;
 
 const TOOL_NAME: &str = "brave_search";
@@ -20,35 +14,32 @@ const QUERY_DESC: &str = "The search query term. Maximum of 400 characters and 5
 query.";
 
 pub fn search_tool() -> Tool {
-    Tool::Function(function())
-}
-
-fn function() -> FunctionTool {
-    FunctionTool::new(
-        String::from(TOOL_NAME),
-        String::from(TOOL_DESC),
-        parameters(),
-    )
-}
-
-fn parameters() -> ToolParameters {
-    ToolParameters::new(
-        String::from("object"),
-        properties(),
-        vec![String::from("query")],
-    )
-}
-
-fn properties() -> HashMap<String, ParameterProperties> {
-    let query_property =
-        ParameterProperties::new(PropertyType::String, String::from(QUERY_DESC), None);
-    let country_property =
-        ParameterProperties::new(PropertyType::String, String::from(COUNTRY_DESC), None);
-    let search_lang_property =
-        ParameterProperties::new(PropertyType::String, String::from(SEARCH_LANG_DESC), None);
-    HashMap::from([
-        (String::from("query"), query_property),
-        (String::from("country"), country_property),
-        (String::from("search_lang"), search_lang_property),
-    ])
+    Tool::Function(FunctionTool {
+        name: TOOL_NAME.into(),
+        description: TOOL_DESC.into(),
+        required: vec!["query".into()],
+        properties: HashMap::from([
+            (
+                "query".into(),
+                ParameterProperty::builder()
+                    .property_type(PropertyType::String)
+                    .description(QUERY_DESC)
+                    .build(),
+            ),
+            (
+                "country".into(),
+                ParameterProperty::builder()
+                    .property_type(PropertyType::String)
+                    .description(COUNTRY_DESC)
+                    .build(),
+            ),
+            (
+                "search_lang".into(),
+                ParameterProperty::builder()
+                    .property_type(PropertyType::String)
+                    .description(SEARCH_LANG_DESC)
+                    .build(),
+            ),
+        ]),
+    })
 }

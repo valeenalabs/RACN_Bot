@@ -94,6 +94,7 @@ impl Message {
         }
     }
 }
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub enum MessageContent {
     Text(String),

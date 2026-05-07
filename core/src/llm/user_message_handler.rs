@@ -1,18 +1,9 @@
-use crate::openrouter_sdk::messages::{
-    Content,
-    ContentPart,
-    ContentPartBuilder,
-    ImageDetail,
-    ImageUrl,
-    UserMessage,
-    UserMessageBuilder,
-    VideoUrl,
-};
 use anyhow::Result;
+use openrouter_sdk::message::{ContentPart, ImageDetail, ImageUrlContent, MessageContent, VideoInputContent};
 use regex::Regex;
 use twilight_model::channel::Message;
 
-pub fn create_user_message(message: Message) -> Result<UserMessage> {
+pub fn create_user_message(message: Message) -> Result<MessageContent> {
     let name = message
         .member
         .clone()
@@ -21,10 +12,11 @@ pub fn create_user_message(message: Message) -> Result<UserMessage> {
         .unwrap_or(message.author.name.clone());
     let user_id = message.author.id;
     let content = format!("{} (ID: {}): {}", name, user_id, message.content);
-    Ok(UserMessageBuilder::default()
-        .content(Content::new(content, collect_attachments(message.clone())))
-        .name(name)
-        .build()?)
+
+    let mut parts: Vec<ContentPart> = vec![ContentPart::Text { text: content }];
+    parts.extend(collect_attachments(message));
+
+    Ok(MessageContent::Parts(parts))
 }
 
 fn collect_attachments(message: Message) -> Vec<ContentPart> {
@@ -36,29 +28,33 @@ fn collect_attachments(message: Message) -> Vec<ContentPart> {
     let re = Regex::new(r"https?://(?:www\.)?(?:youtube\.com/(?:watch\?(?:.*&)?v=|shorts/|live/|embed/)|youtu\.be/)([a-zA-Z0-9_-]{11})").unwrap();
 
     for att in message.attachments.clone() {
-        let mut builder = ContentPartBuilder::default();
         if let Some(content_type) = att.content_type {
-            #[allow(clippy::collapsible_if)]
             if content_type.contains("image") {
-                builder.image_url(ImageUrl::new(att.url.clone(), Some(ImageDetail::Auto)));
+                content_part_vec.push(ContentPart::ImageUrl {
+                    image_url: ImageUrlContent::builder()
+                        .url(att.url)
+                        .detail(ImageDetail::Auto)
+                        .build(),
+                });
             } else if content_type.contains("video") {
                 if re.is_match(&att.url) {
-                    builder.video_url(VideoUrl::new(att.url.clone()));
+                    content_part_vec.push(ContentPart::VideoUrl {
+                        video_url: VideoInputContent { url: att.url },
+                    });
                 }
             }
         }
-        content_part_vec.push(builder.build().unwrap());
     }
 
     for emb in message.embeds.clone() {
-        let mut builder = ContentPartBuilder::default();
         if emb.kind == "gifv" {
-            builder.image_url(ImageUrl::new(
-                emb.thumbnail.unwrap().url,
-                Some(ImageDetail::Auto),
-            ));
+            content_part_vec.push(ContentPart::ImageUrl {
+                image_url: ImageUrlContent::builder()
+                    .url(emb.thumbnail.unwrap().url)
+                    .detail(ImageDetail::Auto)
+                    .build(),
+            });
         }
-        content_part_vec.push(builder.build().unwrap())
     }
 
     content_part_vec
