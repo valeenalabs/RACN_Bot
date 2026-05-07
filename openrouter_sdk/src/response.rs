@@ -1,10 +1,9 @@
-use crate::openrouter_sdk::messages::AssistantMessage;
-use derive_new::new;
+use crate::message::Message;
 use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, Display, EnumIs};
 
 #[allow(clippy::too_many_arguments)]
-#[derive(new, Deserialize, Clone)]
+#[derive(Deserialize, Clone)]
 pub struct OpenRouterResponse {
     /// List of completion choices
     pub choices: Vec<ChatChoice>,
@@ -27,7 +26,7 @@ pub struct OpenRouterResponse {
 pub struct ChatChoice {
     /// "stop" "length" "tool_calls" "content_filter" "error"
     pub finish_reason: FinishReason,
-    pub message: AssistantMessage,
+    pub message: Message,
 }
 
 #[derive(Deserialize, Clone, Debug, Display, PartialEq, AsRefStr, EnumIs)]
