@@ -37,7 +37,6 @@ pub mod event;
 pub mod game;
 pub mod llm;
 pub mod misc;
-pub mod openrouter_sdk;
 pub mod util;
 
 #[derive(new)]
