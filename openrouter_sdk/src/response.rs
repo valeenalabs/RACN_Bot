@@ -18,7 +18,6 @@ pub struct OpenRouterResponse {
     pub system_fingerprint: Option<String>,
     /// Tier used by upstream provider
     pub service_tier: Option<String>,
-    pub usage: ChatUsage,
 }
 
 /// List of completion choices
@@ -39,11 +38,4 @@ pub enum FinishReason {
     #[serde(rename = "content_filter")]
     ContentFilter,
     Error,
-}
-
-#[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
-pub struct ChatUsage {
-    pub prompt_tokens: u32,
-    pub completion_tokens: u32,
-    pub total_tokens: u32,
 }
