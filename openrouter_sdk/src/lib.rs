@@ -1,3 +1,4 @@
+pub mod client;
 mod error;
 mod message;
 mod parameter;
