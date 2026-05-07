@@ -1,3 +1,4 @@
+use crate::tool::ToolCall;
 use bon::Builder;
 use serde::{Deserialize, Serialize};
 use strum::{
