@@ -3,6 +3,9 @@ name = "openrouter_sdk"
 version = "0.1.0"
 edition = "2024"
 
+[lib]
+crate-type = ["rlib", "dylib"]
+
 [dependencies]
 strum = { version = "0.28.0", features = ["strum_macros", "derive"] }
 reqwest = { version = "0.13.3", features = ["json", "stream", "query", "gzip"] }
