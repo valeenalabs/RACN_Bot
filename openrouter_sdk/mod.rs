@@ -1,7 +1,6 @@
-pub mod error;
-pub mod messages;
-pub mod observability;
-pub mod parameters;
+pub(crate) mod error;
+pub mod message;
+pub mod parameter;
 pub mod request;
-pub mod responses;
-pub mod tools;
+pub mod response;
+pub mod tool;

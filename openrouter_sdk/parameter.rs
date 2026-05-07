@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 #[allow(clippy::too_many_arguments)]
 #[derive(Builder, Serialize, Clone)]
-pub struct Parameters {
+pub struct ModelParameters {
     /// The model id
     #[builder(setter(into))]
     pub model: String,
