@@ -7,20 +7,20 @@ edition = "2024"
 crate-type = ["rlib", "dylib"]
 
 [dependencies]
-anyhow = { version = "1.0.102"}
-tracing = { version = "0.1.44"}
-twilight-http = { version = "0.17.1"}
-twilight-model = { version = "0.17.1"}
-twilight-interactions = { version = "0.17.0"}
-twilight-util = {version = "0.17.0", features = ["full"]}
+anyhow = { version = "1.0.102" }
+tracing = { version = "0.1.44" }
+twilight-http = { version = "0.17.1" }
+twilight-model = { version = "0.17.1" }
+twilight-interactions = { version = "0.17.0" }
+twilight-util = { version = "0.17.0", features = ["full"] }
 twilight-cache-inmemory = "0.17.1"
 chrono = "0.4.44"
-confique = { version = "0.4.0", features = ["toml"]}
+confique = { version = "0.4.0", features = ["toml"] }
 regex = "1.12.3"
 fastrand = "2.4.1"
 strum = { version = "0.28.0", features = ["strum_macros", "derive"] }
 tokio = { version = "1.52.2", features = ["full"] }
-reqwest = { version = "0.13.3", features = ["json", "stream", "query", "gzip"]}
+reqwest = { version = "0.13.3", features = ["json", "stream", "query", "gzip"] }
 serde_json = "1.0.149"
 dotenvy = "0.15.7"
 derive-new = "0.7.0"
@@ -39,3 +39,4 @@ opentelemetry-stdout = "0.31.0"
 sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio-rustls", "derive", "macros", "migrate", "chrono",
 	"json"] }
 thiserror = "2.0.18"
+openrouter_sdk = { path = "../openrouter_sdk" }
