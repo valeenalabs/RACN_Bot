@@ -1,10 +1,10 @@
 use crate::tool::Tool;
 use bon::Builder;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::HashMap;
 
 #[allow(clippy::too_many_arguments)]
-#[derive(Builder, Serialize, Clone)]
+#[derive(Builder, Serialize, Clone, Debug)]
 #[builder(on(String, into))]
 pub struct ModelParameters {
     /// The model id
