@@ -81,8 +81,8 @@ async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
     fastrand::shuffle(&mut choice);
     match fastrand::choice(choice) {
         Some(1) => Ok(()),
-        Some(2) => Ok(LLMRequestHandler::new(bot.clone(), message.clone())
-            .create()
+        Some(2) => Ok(LLMRequestHandler::new(bot.clone())
+            .create(message.clone())
             .await?),
         Some(3) => {
             let mut meow_msg = [
@@ -127,8 +127,8 @@ async fn handle_message_update(bot: &Arc<Bot>, message: Box<MessageUpdate>) -> R
 }
 
 async fn bot_mentioned(bot: &Arc<Bot>, message: &Message) -> Result<()> {
-    LLMRequestHandler::new(bot.clone(), message.clone())
-        .create()
+    LLMRequestHandler::new(bot.clone())
+        .create(message.clone())
         .await?;
     Ok(())
 }
