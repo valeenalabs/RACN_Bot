@@ -43,7 +43,7 @@ impl BraveClient {
             .header("Accept-Encoding", "gzip")
             .header("x-subscription-token", &self.api_key)
             .header("Content-Type", "application/json")
-            .json(&self.brave_request)
+            .json(req)
             .send()
             .await
             .map_err(BraveAPIError::Request)?;

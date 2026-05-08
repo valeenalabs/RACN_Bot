@@ -27,7 +27,7 @@ pub mod request {
     /// ```
     use super::*;
 
-    #[derive(Serialize, Builder, Debug)]
+    #[derive(Serialize, Deserialize, Builder, Debug)]
     #[builder(on(String, into), on(f32, into))]
     pub struct QueryParameters {
         #[serde(rename = "q")]
@@ -46,7 +46,7 @@ pub mod request {
         pub freshness: Option<Freshness>,
     }
 
-    #[derive(Serialize, Builder, Debug)]
+    #[derive(Serialize, Deserialize, Builder, Debug)]
     #[builder(on(i8, into), on(i16, into))]
     pub struct SizeParameters {
         /// Maximum URLs in the response
@@ -66,7 +66,7 @@ pub mod request {
         pub maximum_number_of_snippets_per_url: Option<i8>,
     }
 
-    #[derive(Builder, Serialize, Debug)]
+    #[derive(Builder, Deserialize, Serialize, Debug)]
     pub struct FilterParameters {
         /// Relevance threshold for including content
         /// [`ContextThresholdMode`]
@@ -89,7 +89,7 @@ pub mod request {
         pub goggles: Option<Vec<String>>,
     }
 
-    #[derive(Serialize, Builder, Debug)]
+    #[derive(Serialize, Deserialize, Builder, Debug)]
     #[builder(on(String, into), on(f32, into))]
     pub struct LocationHeaders {
         #[serde(skip_serializing_if = "Option::is_none", rename = "X-Loc-Lat")]
@@ -159,7 +159,7 @@ pub mod response {
 /// lenient   Lower threshold — more results, may include less relevant content
 /// disabled  No threshold filtering — return all extracted content
 /// ```
-#[derive(Default, Debug, Serialize, EnumString, EnumIs, Display)]
+#[derive(Default, Debug, Serialize, Deserialize, EnumString, EnumIs, Display)]
 #[serde(untagged, rename_all = "lowercase")]
 pub enum ContextThresholdMode {
     /// Higher threshold — fewer but more relevant results
@@ -274,7 +274,7 @@ pub enum Country {
 
 /// The freshness parameter filters results used for context by their freshness.
 /// The freshness of a page is determined by the most relevant date reported by the content, such as its published or last modified date.
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(untagged, rename_all = "lowercase")]
 pub enum Freshness {
     /// Pages aged 24 hours or less
