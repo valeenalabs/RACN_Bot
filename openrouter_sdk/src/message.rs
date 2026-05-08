@@ -109,24 +109,6 @@ impl MessageContent {
     }
 }
 
-impl From<&str> for MessageContent {
-    fn from(s: &str) -> Self {
-        Self::Text(s.to_owned())
-    }
-}
-
-impl From<String> for MessageContent {
-    fn from(s: String) -> Self {
-        Self::Text(s)
-    }
-}
-
-impl From<Vec<ContentPart>> for MessageContent {
-    fn from(p: Vec<ContentPart>) -> Self {
-        Self::Parts(p)
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, EnumDiscriminants)]
 #[strum_discriminants(name(ContentKind))]
 #[strum_discriminants(derive(
