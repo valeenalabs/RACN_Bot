@@ -1,25 +1,17 @@
 use crate::Bot;
-use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::error::HandlerError;
 use anyhow::Result;
-use derive_new::new;
 use openrouter_sdk::client::OpenRouterClient;
 use openrouter_sdk::message::{
     ContentPart,
-    ImageUrlContent,
     Message as OpenRouterMessage,
     MessageContent,
     VideoInputContent,
 };
 use openrouter_sdk::response::FinishReason;
-use openrouter_sdk::tool::ToolCall;
-use racn_brave_sdk::client::{BraveClient, BraveRequest};
-use racn_brave_sdk::llm_context::{request::QueryParameters, response::Grounding};
-use serde::Deserialize;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use tracing::log::warn;
-use tracing::{debug, error};
+use tracing::debug;
 use twilight_model::channel::Message as DiscordMessage;
 use twilight_model::id::Id;
 use twilight_model::id::marker::MessageMarker;
@@ -27,29 +19,27 @@ use twilight_model::id::marker::MessageMarker;
 #[derive(Debug)]
 pub struct LLMRequestHandler {
     bot: Arc<Bot>,
-    message: DiscordMessage,
     placeholder_response: Option<Id<MessageMarker>>,
     chat_message: VecDeque<OpenRouterMessage>,
 }
 
 impl LLMRequestHandler {
-    pub fn new(bot: Arc<Bot>, message: DiscordMessage) -> Self {
+    pub fn new(bot: Arc<Bot>) -> Self {
         Self {
             bot,
-            message,
             placeholder_response: None,
             chat_message: VecDeque::new(),
         }
     }
 
-    pub async fn create(&mut self) -> Result<()> {
+    pub async fn create(&mut self, message: DiscordMessage) -> Result<()> {
         self.add_system_message();
-        self.add_user_message(&self.message);
-        self.build_reply_chain().await?;
+        self.add_user_message(&message);
+        self.build_reply_chain(message.clone()).await?;
 
         loop {
             let client = OpenRouterClient::builder()
-                .messages(self.chat_message)
+                .messages(self.chat_message.clone())
                 .model_parameters(self.bot.config.parameters.clone())
                 .reqwest(self.bot.reqwest.clone())
                 .api_key(String::new()) // TODO: implement API key retrieval
@@ -62,7 +52,7 @@ impl LLMRequestHandler {
                 .map_err(|e| HandlerError::RequestFailed {
                     model: self.bot.config.parameters.model.clone(),
                     identity: self.bot.config.identity.to_string(),
-                    message_id: self.message.id.to_string(),
+                    message_id: message.id.to_string(),
                     status: None,
                     err: e.to_string(),
                 })?;
@@ -74,7 +64,7 @@ impl LLMRequestHandler {
                 .ok_or_else(|| HandlerError::NoChoice {
                     model: self.bot.config.parameters.model.clone(),
                     identity: self.bot.config.identity.to_string(),
-                    message_id: self.message.id.to_string(),
+                    message_id: message.id.to_string(),
                 })?;
 
             debug!("Finish reason: {}", choice.finish_reason.to_string());
@@ -101,33 +91,28 @@ impl LLMRequestHandler {
 
     fn finish_reason_length(&mut self) {}
 
-    async fn build_reply_chain(&mut self) -> Result<()> {
-        let mut current_message = &self.message.clone();
+    async fn build_reply_chain(&mut self, message: DiscordMessage) -> Result<()> {
+        let mut current_message = message;
         // will loop through the reply chain
-        while let Some(ref_message) = current_message.referenced_message.as_ref() {
+        while let Some(ref_message) = current_message.referenced_message.as_ref().to_owned() {
             let message = self
                 .bot
                 .get_message(ref_message.id, ref_message.channel_id)
                 .await?;
-            current_message = &message;
             self.add_user_message(&message);
+            current_message = message;
         }
 
         Ok(())
     }
 
     fn add_user_message(&mut self, message: &DiscordMessage) {
-        let name = &message
-            .member
-            .and_then(|m| m.nick)
-            .or(message.author.global_name)
-            .unwrap_or(message.author.name);
-        let user_id = &self.message.author.id;
-        let text = format!("{} (ID: {}): {}", name, user_id, message.content);
+        let name = self.bot.get_user_nickname(message.author.id);
+        let text = format!("{} (ID: {}): {}", name, message.author.id, message.content);
         let mut content_part_vec: Vec<ContentPart> = Vec::new();
 
         for att in &message.attachments {
-            if let Some(content_type) = att.content_type {
+            if let Some(content_type) = att.content_type.as_ref() {
                 if content_type.contains("image") {
                     content_part_vec.push(ContentPart::image(&att.url));
                 }
@@ -139,7 +124,7 @@ impl LLMRequestHandler {
 
         for emb in &message.embeds {
             if emb.kind == "gifv" {
-                content_part_vec.push(ContentPart::image(&emb.thumbnail.unwrap().url));
+                content_part_vec.push(ContentPart::image(&emb.thumbnail.as_ref().unwrap().url));
             }
         }
 
