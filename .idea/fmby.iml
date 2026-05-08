@@ -16,6 +16,7 @@
       <sourceFolder url="file://$MODULE_DIR$/bots/gooseeggs/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/bots/raveneggs/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/openrouter_sdk/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/racn_brave_sdk/src" isTestSource="false" />
       <excludeFolder url="file://$MODULE_DIR$/raccoongame-derive/target" />
       <excludeFolder url="file://$MODULE_DIR$/raccoongame/raccoongame-derive/target" />
       <excludeFolder url="file://$MODULE_DIR$/raccoongame/target" />
