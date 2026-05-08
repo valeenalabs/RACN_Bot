@@ -16,29 +16,35 @@ use std::sync::Arc;
 use tracing::log::warn;
 use tracing::{debug, error};
 use twilight_model::channel::Message as DiscordMessage;
+use twilight_model::id::Id;
+use twilight_model::id::marker::MessageMarker;
 
-#[derive(new)]
+#[derive(Debug)]
 pub struct LLMRequestHandler {
     bot: Arc<Bot>,
     message: DiscordMessage,
+    placeholder_response: Option<Id<MessageMarker>>,
+    chat_message: VecDeque<Message>,
 }
 
 impl LLMRequestHandler {
-    pub async fn create(&mut self) -> Result<()> {
-        let mut response_sent = false;
-
-        let mut chat_message_vec: VecDeque<Message> = VecDeque::new();
-        chat_message_vec.push_back(Message::user(self.message.content.clone()));
-
-        for msg in self.build_reply_chain().await? {
-            chat_message_vec.push_front(msg);
+    pub fn new(bot: Arc<Bot>, message: DiscordMessage) -> Self {
+        Self {
+            bot,
+            message,
+            placeholder_response: None,
+            chat_message: VecDeque::new(),
         }
+    }
 
-        chat_message_vec.push_front(Message::system(self.bot.config.prompt.clone()));
+    pub async fn create(&mut self) -> Result<()> {
+        self.add_system_message();
+        self.add_user_message(self.message);
+        self.build_reply_chain().await?;
 
         loop {
             let client = OpenRouterClient::builder()
-                .messages(chat_message_vec.clone())
+                .messages(self.chat_message)
                 .model_parameters(self.bot.config.parameters.clone())
                 .reqwest(self.bot.reqwest.clone())
                 .api_key(String::new()) // TODO: implement API key retrieval
@@ -67,163 +73,48 @@ impl LLMRequestHandler {
                 })?;
 
             debug!("Finish reason: {}", choice.finish_reason.to_string());
-            if choice.finish_reason == FinishReason::ToolCalls {
-                self.message.id = self
-                    .bot
-                    .send_response(
-                        "*cooking your answer...*",
-                        self.message.id,
-                        self.message.channel_id,
-                    )
-                    .await?;
-                response_sent = true;
-
-                chat_message_vec.push_back(choice.message.clone());
-                if let Message::Assistant { tool_calls, .. } = &choice.message {
-                    for tool_call in tool_calls.iter().flatten() {
-                        chat_message_vec.push_back(self.handle_tool_call(tool_call).await?);
-                    }
-                }
-            } else if choice.finish_reason == FinishReason::Stop {
-                if let Message::Assistant {
-                    content: Some(MessageContent::Text(msg)),
-                    ..
-                } = &choice.message
-                {
-                    if response_sent {
-                        self.bot
-                            .edit_message(msg.clone(), self.message.id, self.message.channel_id)
-                            .await?;
-                    } else {
-                        self.bot
-                            .send_response(msg.clone(), self.message.id, self.message.channel_id)
-                            .await?;
-                    }
-                } else {
-                    warn!("AssistantMessage was empty!");
-                }
-                break;
-            } else {
-                error!(
-                    "OpenRouter Response finish reason was incorrect! Finish reason: {}",
-                    choice.finish_reason.to_string()
-                );
-                if let Message::Assistant { content: None, .. } = &choice.message {
-                    chat_message_vec.push_back(Message::assistant("I'm a bot and I borked! :D"));
-                }
-                break;
+            let finish_reason = &choice.finish_reason;
+            match finish_reason {
+                FinishReason::Stop => self.finish_reason_stop(),
+                FinishReason::ToolCalls => self.finish_reason_tool_call(),
+                FinishReason::Error | FinishReason::ContentFilter => self.finish_reason_error(),
+                FinishReason::Length => self.finish_reason_length(),
             }
         }
 
         Ok(())
     }
 
-    async fn build_reply_chain(&self) -> Result<VecDeque<Message>> {
-        // container for the reply chain
-        let mut reply_chain: VecDeque<DiscordMessage> = VecDeque::new();
-        let mut chat_message_vec: VecDeque<Message> = VecDeque::new();
+    fn finish_reason_stop(&mut self) {}
 
+    fn finish_reason_tool_call(&mut self) {}
+
+    fn finish_reason_error(&mut self) {}
+
+    fn finish_reason_length(&mut self) {}
+
+    async fn build_reply_chain(&mut self) -> Result<()> {
         let mut current_message = self.message.clone();
         // will loop through the reply chain
         while let Some(ref_message) = current_message.referenced_message.as_ref() {
-            if let Some(cached_message) = self.bot.custom_cache.get_message(ref_message.id).await {
-                reply_chain.push_back(cached_message.into());
-            } else {
-                let msg = self
-                    .bot
-                    .get_message(ref_message.id, self.message.channel_id)
-                    .await?;
-                reply_chain.push_back(msg);
-            }
-            current_message = ref_message.as_ref().clone();
-        }
-
-        for msg in reply_chain {
-            if msg.author.bot {
-                chat_message_vec.push_back(Message::assistant(msg.content));
-            } else {
-                chat_message_vec.push_back(Message::user(create_user_message(msg)?));
-            }
-        }
-
-        Ok(chat_message_vec)
-    }
-
-    async fn handle_tool_call(&self, tool: &ToolCall) -> Result<Message> {
-        let tool = tool.clone();
-        let function = tool.function.name;
-
-        debug!("Tool Name: {function}");
-        if function.contains("search") {
-            let result = self
-                .handle_tool_web_search(tool.function.arguments.clone())
+            let message = self
+                .bot
+                .get_message(ref_message.id, ref_message.channel_id)
                 .await?;
-            if let Some(res) = result {
-                return Ok(Message::tool_result(tool.id, res));
-            } else {
-                error!("Cannot send empty search results!");
-            }
-        } else {
-            error!("An invalid tool name was requested: {function}");
+            self.add_user_message(message);
         }
 
-        Err(HandlerError::ToolCall {
-            identity: self.bot.config.identity.to_string(),
-            message_id: self.message.id.to_string(),
-        }
-        .into())
+        Ok(())
     }
 
-    async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {
-        debug!("Entering handle_tool_web_search...");
-        debug!(args);
-        let mut args = serde_json::from_str::<SearchArgs>(&args)
-            .inspect_err(|e| error!("There was an error while serializing the search ags: {e}"))?;
+    fn add_user_message(&mut self, message: DiscordMessage) {}
+    fn add_tool_message(&mut self, msg: impl Into<String>) {}
 
-        if args.query.is_none() {
-            args.query = args.queries.take().unwrap_or_default().into_iter().next();
-        }
+    fn add_assistant_message(&mut self, msg: impl Into<String>) {}
 
-        debug!(args.query);
-        let brave_request = BraveRequest::builder()
-            .query(
-                QueryParameters::builder()
-                    .query(args.query.unwrap_or_default())
-                    .build(),
-            )
-            .build();
-        let client = BraveClient::builder()
-            .reqwest(self.bot.reqwest.clone())
-            .api_key(String::new()) // TODO: implement API key retrieval
-            .brave_request(brave_request)
-            .build();
-
-        debug!("Sending the search request...");
-        let search = client.send().await?;
-        let formatted_results = self.format_search_results(search).await?;
-        if formatted_results.is_empty() {
-            warn!("Formatted Results for Search are empty!");
-            Ok(None)
-        } else {
-            Ok(Option::from(formatted_results))
-        }
+    fn add_system_message(&mut self) {
+        // TODO: push system message to front
     }
 
-    async fn format_search_results(&self, results: Grounding) -> Result<String> {
-        let mut parts = Vec::new();
-        if let Some(generic) = results.generic {
-            for i in generic {
-                let title = i.title.as_deref().unwrap_or("Unknown");
-                let url = i.url.as_deref().unwrap_or("");
-                let snippets = i.snippets.as_deref().unwrap_or(&[]);
-                parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
-            }
-        } else {
-            warn!("Empty 'generic' results received!");
-            parts.push("Empty results!".to_string());
-        }
-        let result = parts.join("\n\n");
-        // debug!("Formatted results: {result}");
-        Ok(result)
-    }
+    fn add_developer_message(&mut self, msg: impl Into<String>) {}
 }

@@ -38,7 +38,7 @@ pub mod llm;
 pub mod misc;
 pub mod util;
 
-#[derive(new)]
+#[derive(new, Debug)]
 pub struct Bot {
     pub http: DiscordClient,
     pub app_id: Id<ApplicationMarker>,
