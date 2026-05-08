@@ -40,3 +40,4 @@ sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio-rustls", "deriv
 	"json"] }
 thiserror = "2.0.18"
 openrouter_sdk = { path = "../openrouter_sdk" }
+racn_brave_sdk = { path = "../racn_brave_sdk" }

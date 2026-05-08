@@ -27,7 +27,6 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 
 pub mod bookmark;
-pub mod brave_sdk;
 pub mod cache;
 pub mod command;
 pub mod config;

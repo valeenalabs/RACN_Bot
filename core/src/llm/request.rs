@@ -1,6 +1,6 @@
 use crate::Bot;
-use crate::brave_sdk::llm_context::request::{LLMContextRequest, LLMContextRequestBodyBuilder};
-use crate::brave_sdk::llm_context::response::LLMContextResponse;
+use racn_brave_sdk::client::{BraveClient, LLMContextRequest as BraveRequest};
+use racn_brave_sdk::llm_context::{request::QueryParameters, response::Grounding};
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::user_message_handler::create_user_message;
 use anyhow::Result;
@@ -59,6 +59,12 @@ enum HandlerError {
     SearchRequestBuild { message_id: String, err: String },
     #[error("There was an error with the search response for message_id={message_id}\nError={err}")]
     SearchResponse { message_id: String, err: String },
+}
+
+#[derive(Deserialize)]
+struct SearchArgs {
+    query: Option<String>,
+    queries: Option<Vec<String>>,
 }
 
 #[derive(new)]
@@ -218,7 +224,7 @@ impl LLMRequestHandler {
     async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {
         debug!("Entering handle_tool_web_search...");
         debug!(args);
-        let mut args = serde_json::from_str::<LLMContextRequest>(&args)
+        let mut args = serde_json::from_str::<SearchArgs>(&args)
             .inspect_err(|e| error!("There was an error while serializing the search ags: {e}"))?;
 
         if args.query.is_none() {
@@ -226,12 +232,17 @@ impl LLMRequestHandler {
         }
 
         debug!(args.query);
-        let request = LLMContextRequestBodyBuilder::default()
-            .query(args.query.unwrap_or_default())
-            .build()?;
+        let brave_request = BraveRequest::builder()
+            .query(QueryParameters::builder().query(args.query.unwrap_or_default()).build())
+            .build();
+        let client = BraveClient::builder()
+            .reqwest(self.bot.reqwest.clone())
+            .api_key(String::new()) // TODO: implement API key retrieval
+            .brave_request(brave_request)
+            .build();
 
         debug!("Sending the search request...");
-        let search = request.send(self.bot.reqwest.clone()).await?;
+        let search = client.send().await?;
         let formatted_results = self.format_search_results(search).await?;
         if formatted_results.is_empty() {
             warn!("Formatted Results for Search are empty!");
@@ -241,32 +252,21 @@ impl LLMRequestHandler {
         }
     }
 
-    async fn format_search_results(&self, results: LLMContextResponse) -> Result<String> {
+    async fn format_search_results(&self, results: Grounding) -> Result<String> {
         let mut parts = Vec::new();
-        /* let mut source: HashMap<String, serde_json::Value> = HashMap::new();
-        if let Some(_source) = results.sources {
-            source = _source;
-        }*/
-        if let Some(items) = results.grounding {
-            if let Some(generic) = items.generic {
-                for i in generic {
-                    let title = i.title.as_deref().unwrap_or("Unknown");
-                    let url = i.url.as_deref().unwrap_or("");
-                    let snippets = i.snippets.as_deref().unwrap_or(&[]);
-                    parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
-                }
-            } else {
-                warn!("Empty 'generic' results received!");
-                parts.push("Empty results!".to_string());
+        if let Some(generic) = results.generic {
+            for i in generic {
+                let title = i.title.as_deref().unwrap_or("Unknown");
+                let url = i.url.as_deref().unwrap_or("");
+                let snippets = i.snippets.as_deref().unwrap_or(&[]);
+                parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
             }
-            let result = parts.join("\n\n");
-            // debug!("Formatted results: {result}");
-            Ok(result)
         } else {
-            error!("Error while formatting the search results!");
-            Ok(String::from(
-                "There was an error with the request. Please inform the user.",
-            ))
+            warn!("Empty 'generic' results received!");
+            parts.push("Empty results!".to_string());
         }
+        let result = parts.join("\n\n");
+        // debug!("Formatted results: {result}");
+        Ok(result)
     }
 }
