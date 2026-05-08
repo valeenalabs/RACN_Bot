@@ -27,7 +27,7 @@ pub struct ToolCallResult {}
 
 impl ToolCallHandler {
     pub async fn web_search(&self, api_key: &str) -> Result<String> {
-        let brave_client = BraveClient::new(self.reqwest, api_key);
+        let brave_client = BraveClient::new(self.reqwest.clone(), api_key);
         let req_vec = serde_json::from_str::<Vec<BraveRequest>>(&self.tool_call.function.arguments)
             .map_err(HandlerError::Json)?;
 
