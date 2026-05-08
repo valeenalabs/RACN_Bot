@@ -1,4 +1,4 @@
 [workspace]
 resolver = "3"
-members = ["bots/gooseeggs","bots/raccooneggs", "bots/raveneggs","core", "openrouter_sdk"]
+members = ["bots/gooseeggs","bots/raccooneggs", "bots/raveneggs","core", "openrouter_sdk", "racn_brave_sdk"]
 
