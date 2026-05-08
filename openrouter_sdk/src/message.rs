@@ -1,3 +1,4 @@
+use crate::message::ContentPart::VideoUrl;
 use crate::tool::ToolCall;
 use bon::Builder;
 use serde::{Deserialize, Serialize};
@@ -96,9 +97,16 @@ impl Message {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-pub enum MessageContent {
-    Text(String),
-    Parts(Vec<ContentPart>),
+pub struct MessageContent {
+    text: String,
+    parts: Vec<ContentPart>,
+}
+
+impl MessageContent {
+    pub fn new(text: impl Into<String>, parts: Vec<ContentPart>) -> Self {
+        let text = text.into();
+        Self { text, parts }
+    }
 }
 
 impl From<&str> for MessageContent {
@@ -153,14 +161,35 @@ pub enum ContentPart {
     },
 }
 
+impl ContentPart {
+    pub fn image(url: impl Into<String>) -> Self {
+        let image_url = ImageUrlContent::new(url, None);
+        Self::ImageUrl { image_url }
+    }
+
+    pub fn video(url: impl Into<String>) -> Self {
+        let video_url = VideoInputContent::new(url);
+        VideoUrl { video_url }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Builder)]
 pub struct ImageUrlContent {
     pub url: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub detail: Option<ImageDetail>,
+    pub detail: ImageDetail,
+}
+
+impl ImageUrlContent {
+    fn new(url: impl Into<String>, detail: Option<ImageDetail>) -> Self {
+        let url = url.into();
+        let detail = detail.unwrap_or_default();
+
+        Self { url, detail }
+    }
 }
 
 #[derive(
+    Default,
     Serialize,
     Deserialize,
     Debug,
@@ -176,6 +205,7 @@ pub struct ImageUrlContent {
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase")]
 pub enum ImageDetail {
+    #[default]
     Auto,
     Low,
     High,
@@ -190,6 +220,13 @@ pub struct AudioInputContent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VideoInputContent {
     pub url: String,
+}
+
+impl VideoInputContent {
+    fn new(url: impl Into<String>) -> Self {
+        let url = url.into();
+        Self { url }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Builder)]

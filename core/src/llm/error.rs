@@ -3,8 +3,8 @@ use thiserror::Error;
 
 #[derive(Debug, Error, Deserialize)]
 pub(crate) enum HandlerError {
-	#[error("There was an error while processing the JSON: {0}")]
-	Json(#[from] serde_json::Error)
+    #[error("There was an error while processing the JSON: {0}")]
+    Json(#[from] serde_json::Error),
     #[error(
         "OpenRouter Request failed for model={model}, identity={identity}, \
 	message_id={message_id}\nStatus: {status:?}, Error: {err}"
