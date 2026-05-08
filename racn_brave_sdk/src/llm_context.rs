@@ -4,6 +4,15 @@ use bon::Builder;
 use serde::{Deserialize, Serialize};
 use strum::{Display, EnumIs, EnumIter, EnumString};
 
+// REQUEST TYPES
+pub type BraveQueryParameters = request::QueryParameters;
+pub type BraveSizeParameters = request::SizeParameters;
+pub type BraveFilterParameters = request::FilterParameters;
+pub type BraveLocationHeaders = request::LocationHeaders;
+
+// RESPONSE TYPES
+pub type BraveResponse = response::Grounding;
+
 pub mod request {
     /// Context Size Guidelines
     /// Adjust context parameters based on your task complexity.
@@ -21,7 +30,7 @@ pub mod request {
     #[derive(Serialize, Builder, Debug)]
     #[builder(on(String, into), on(f32, into))]
     pub struct QueryParameters {
-        /// The search query
+        #[serde(rename = "q")]
         pub query: String,
         /// [`Country`] for search results
         #[builder(default)]

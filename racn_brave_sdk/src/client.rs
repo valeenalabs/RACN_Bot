@@ -7,10 +7,10 @@ use crate::llm_context::request::{
 };
 use crate::llm_context::response;
 use bon::Builder;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Builder, Debug)]
-pub struct LLMContextRequest {
+#[derive(Serialize, Deserialize, Builder, Debug)]
+pub struct BraveRequest {
     #[serde(flatten)]
     pub query: QueryParameters,
     #[serde(flatten)]
@@ -21,15 +21,18 @@ pub struct LLMContextRequest {
     pub location: Option<LocationHeaders>,
 }
 
-#[derive(Builder, Debug)]
+#[derive(Debug)]
 pub struct BraveClient {
     pub reqwest: reqwest::Client,
     pub api_key: String,
-    pub brave_request: LLMContextRequest,
 }
 
 impl BraveClient {
-    pub async fn send(&self) -> anyhow::Result<response::Grounding> {
+    pub fn new(reqwest: reqwest::Client, api_key: impl Into<String>) -> Self {
+        let api_key = api_key.into();
+        Self { reqwest, api_key }
+    }
+    pub async fn search(&self, req: &BraveRequest) -> anyhow::Result<response::Grounding> {
         // TODO: put the url
         const API_URL: &str = "";
 

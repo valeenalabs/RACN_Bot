@@ -1,7 +1,6 @@
 use crate::Bot;
-use racn_brave_sdk::client::{BraveClient, LLMContextRequest as BraveRequest};
-use racn_brave_sdk::llm_context::{request::QueryParameters, response::Grounding};
 use crate::cache::custom_cache::cache::Cacheable;
+use crate::llm::error::HandlerError;
 use crate::llm::user_message_handler::create_user_message;
 use anyhow::Result;
 use derive_new::new;
@@ -9,63 +8,14 @@ use openrouter_sdk::client::OpenRouterClient;
 use openrouter_sdk::message::{Message, MessageContent};
 use openrouter_sdk::response::FinishReason;
 use openrouter_sdk::tool::ToolCall;
+use racn_brave_sdk::client::{BraveClient, BraveRequest};
+use racn_brave_sdk::llm_context::{request::QueryParameters, response::Grounding};
 use serde::Deserialize;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use thiserror::Error;
 use tracing::log::warn;
 use tracing::{debug, error};
 use twilight_model::channel::Message as DiscordMessage;
-
-#[derive(Debug, Error, Deserialize)]
-enum HandlerError {
-    #[error(
-        "OpenRouter Request failed for model={model}, identity={identity}, \
-	message_id={message_id}\nStatus: {status:?}, Error: {err}"
-    )]
-    RequestFailed {
-        model: String,
-        identity: String,
-        message_id: String,
-        status: Option<u16>,
-        err: String,
-    },
-    #[error(
-        "OpenRouter Response for:\nmodel={model}\nidentity={identity}\nmessage_id={message_id\
-	}"
-    )]
-    NoChoice {
-        model: String,
-        identity: String,
-        message_id: String,
-    },
-    #[error("There was en error with the tool from bot={identity} for message_id={message_id}")]
-    ToolCall {
-        identity: String,
-        message_id: String,
-    },
-    #[error("An invalid tool name was received. message_id={message_id}")]
-    InvalidToolName { message_id: String },
-    #[error(
-        "There was an error while deserializing the search tool args for \
-	message_id={message_id}! Error: \
-	{err}"
-    )]
-    SearchArgsDeserialize { message_id: String, err: String },
-    #[error(
-        "There was an error while building the search request for message_id={message_id}: \
-	\nError={err}"
-    )]
-    SearchRequestBuild { message_id: String, err: String },
-    #[error("There was an error with the search response for message_id={message_id}\nError={err}")]
-    SearchResponse { message_id: String, err: String },
-}
-
-#[derive(Deserialize)]
-struct SearchArgs {
-    query: Option<String>,
-    queries: Option<Vec<String>>,
-}
 
 #[derive(new)]
 pub struct LLMRequestHandler {
@@ -95,13 +45,16 @@ impl LLMRequestHandler {
                 .build();
 
             // Response received from OpenRouter.
-            let response = client.send().await.map_err(|e| HandlerError::RequestFailed {
-                model: self.bot.config.parameters.model.clone(),
-                identity: self.bot.config.identity.to_string(),
-                message_id: self.message.id.to_string(),
-                status: None,
-                err: e.to_string(),
-            })?;
+            let response = client
+                .send()
+                .await
+                .map_err(|e| HandlerError::RequestFailed {
+                    model: self.bot.config.parameters.model.clone(),
+                    identity: self.bot.config.identity.to_string(),
+                    message_id: self.message.id.to_string(),
+                    status: None,
+                    err: e.to_string(),
+                })?;
 
             // The LLM choice. Will always be the first.
             let choice = response
@@ -233,7 +186,11 @@ impl LLMRequestHandler {
 
         debug!(args.query);
         let brave_request = BraveRequest::builder()
-            .query(QueryParameters::builder().query(args.query.unwrap_or_default()).build())
+            .query(
+                QueryParameters::builder()
+                    .query(args.query.unwrap_or_default())
+                    .build(),
+            )
             .build();
         let client = BraveClient::builder()
             .reqwest(self.bot.reqwest.clone())

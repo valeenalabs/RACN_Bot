@@ -28,8 +28,6 @@ serde = { version = "1.0.228", features = ["derive"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "registry"] }
 rustls = { version = "*", features = ["ring"] }
 twilight-gateway = "0.17.1"
-derive_builder = "0.20.2"
-serde-inline-default = "1.0.1"
 toml = "1.1.2"
 opentelemetry-otlp = { version = "0.31.1", features = ["http-proto", "reqwest-client", "grpc-tonic"] }
 opentelemetry_sdk = { version = "0.31.0", features = ["rt-tokio"] }
@@ -41,3 +39,4 @@ sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio-rustls", "deriv
 thiserror = "2.0.18"
 openrouter_sdk = { path = "../openrouter_sdk" }
 racn_brave_sdk = { path = "../racn_brave_sdk" }
+bon = "3.9.1"
