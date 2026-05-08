@@ -1,3 +1,6 @@
+pub mod messaging;
+pub mod user;
+
 use twilight_model::id::Id as TwilightID;
 use twilight_util::builder::embed::ImageSource;
 
