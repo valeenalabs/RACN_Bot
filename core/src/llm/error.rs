@@ -1,7 +1,7 @@
 use serde::Deserialize;
 use thiserror::Error;
 
-#[derive(Debug, Error, Deserialize)]
+#[derive(Debug, Error)]
 pub(crate) enum HandlerError {
     #[error("There was an error while processing the JSON: {0}")]
     Json(#[from] serde_json::Error),
