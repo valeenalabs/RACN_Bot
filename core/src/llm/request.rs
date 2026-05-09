@@ -91,15 +91,20 @@ impl LLMRequestHandler {
 
     fn finish_reason_length(&mut self) {}
 
-    async fn build_reply_chain(&mut self, message: DiscordMessage) -> Result<()> {
-        let mut current_message = message;
+    async fn build_reply_chain(&mut self, original_message: DiscordMessage) -> Result<()> {
+        let mut current_message = original_message;
         // will loop through the reply chain
         while let Some(ref_message) = current_message.referenced_message.as_ref().to_owned() {
             let message = self
                 .bot
                 .get_message(ref_message.id, ref_message.channel_id)
                 .await?;
-            self.add_user_message(&message);
+            if message.author.bot {
+                match message.author.id == self.bot.config.identity.id() {
+                    true => self.add_assistant_message(&message.content),
+                    false => self.add_user_message(&message),
+                }
+            }
             current_message = message;
         }
 

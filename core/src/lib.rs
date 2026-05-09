@@ -11,7 +11,7 @@ use opentelemetry_sdk::trace::SdkTracerProvider;
 use serde::Deserialize;
 use std::sync::Arc;
 use std::time::Duration;
-use strum::{Display, EnumIs};
+use strum::{AsRefStr, Display, EnumIs, EnumProperty};
 use tracing::warn;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
@@ -23,7 +23,7 @@ use twilight_http::Client as DiscordClient;
 use twilight_model::gateway::event::EventType;
 use twilight_model::gateway::{Intents, ShardId};
 use twilight_model::id::Id;
-use twilight_model::id::marker::ApplicationMarker;
+use twilight_model::id::marker::{ApplicationMarker, UserMarker};
 
 pub mod bookmark;
 pub mod cache;
@@ -47,11 +47,21 @@ pub struct Bot {
     pub reqwest: reqwest::Client,
 }
 
-#[derive(Clone, Display, PartialEq, EnumIs, Copy, Deserialize, Debug)]
+#[derive(Clone, Display, PartialEq, EnumIs, Copy, Deserialize, Debug, EnumProperty, AsRefStr)]
 pub enum BotIdentity {
+    #[strum(props(id = "1390147658525573220"))]
     Raccooneggs,
+    #[strum(props(id = "1397908718753943614"))]
     Gooseeggs,
+    #[strum(props(id = "720712895029182464"))]
     Raveneggs,
+}
+
+impl BotIdentity {
+    pub fn id(&self) -> Id<UserMarker> {
+        let id: u64 = self.get_str("id").parse();
+        Id::new(id)
+    }
 }
 
 // Handles all the bot starting boilerplate
