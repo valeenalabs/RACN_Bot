@@ -59,7 +59,7 @@ pub enum BotIdentity {
 
 impl BotIdentity {
     pub fn id(&self) -> Id<UserMarker> {
-        let id: u64 = self.get_str("id").parse();
+        let id: u64 = self.get_str("id").unwrap().parse().unwrap();
         Id::new(id)
     }
 }
