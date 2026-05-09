@@ -1,5 +1,4 @@
-use crate::llm::tool::openrouter::datetime_tool;
-use crate::llm::tool::search::search_tool;
+use crate::llm::tool::{datetime_tool, search_tool};
 use openrouter_sdk::parameter::ModelParameters;
 
 const MODEL: &str = "google/gemini-3-flash-preview";
@@ -33,6 +32,7 @@ pub fn gooseeggs_parameters() -> ModelParameters {
 pub fn raveneggs_parameters() -> ModelParameters {
     ModelParameters::builder()
         .model(MODEL)
+        .parallel_tool_calls(false)
         .tools(vec![search_tool(), datetime_tool()])
         .build()
 }
