@@ -1,6 +1,5 @@
 use crate::cache::CustomInMemoryCache;
-use crate::cache::custom_cache::cache::{Cacheable, CustomCache};
-use crate::cache::twilight_cache::member::MinimalCachedMember;
+use crate::cache::custom_cache::cache::CustomCache;
 use crate::command::register_commands;
 use crate::config::load::{BotConfig, load_config};
 use anyhow::{Context, Result};
@@ -13,7 +12,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 use std::time::Duration;
 use strum::{Display, EnumIs};
-use tracing::{error, warn};
+use tracing::warn;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::fmt::layer;
@@ -21,17 +20,10 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
-use twilight_model::channel::Message;
 use twilight_model::gateway::event::EventType;
 use twilight_model::gateway::{Intents, ShardId};
 use twilight_model::id::Id;
-use twilight_model::id::marker::{
-    ApplicationMarker,
-    ChannelMarker,
-    GuildMarker,
-    MessageMarker,
-    UserMarker,
-};
+use twilight_model::id::marker::ApplicationMarker;
 
 pub mod bookmark;
 pub mod cache;
