@@ -20,16 +20,18 @@ impl SearchArgs {
 #[derive(Debug)]
 pub struct ToolCallHandler {
     reqwest: reqwest::Client,
-    tool_call: ToolCall,
 }
 
 pub struct ToolCallResult {}
 
 impl ToolCallHandler {
-    pub async fn web_search(&self, api_key: &str) -> Result<String> {
+    pub fn new(reqwest: reqwest::Client) -> ToolCallHandler {
+        Self { reqwest }
+    }
+    pub async fn web_search(&self, args: &str, api_key: &str) -> Result<String> {
         let brave_client = BraveClient::new(self.reqwest.clone(), api_key);
-        let req_vec = serde_json::from_str::<Vec<BraveRequest>>(&self.tool_call.function.arguments)
-            .map_err(HandlerError::Json)?;
+        let req_vec =
+            serde_json::from_str::<Vec<BraveRequest>>(args).map_err(HandlerError::Json)?;
 
         let mut results: Vec<BraveResponse> = Vec::new();
 
