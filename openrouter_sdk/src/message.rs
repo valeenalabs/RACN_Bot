@@ -14,98 +14,228 @@ use strum::{
     VariantNames,
 };
 
-#[derive(Debug, Clone, Serialize, Deserialize, EnumDiscriminants)]
-#[strum_discriminants(name(MessageRole))]
-#[strum_discriminants(derive(
-    Display,
-    EnumString,
-    AsRefStr,
-    IntoStaticStr,
-    EnumIter,
-    EnumCount,
-    VariantNames,
-    EnumIs,
-    Hash,
-    Serialize,
-    Deserialize
-))]
-#[strum_discriminants(serde(rename_all = "lowercase"))]
-#[strum_discriminants(strum(serialize_all = "lowercase"))]
-#[serde(tag = "role", rename_all = "lowercase")]
-pub enum Message {
-    System {
-        content: MessageContent,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        name: Option<String>,
-    },
-    Developer {
-        content: MessageContent,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        name: Option<String>,
-    },
-    User {
-        content: MessageContent,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        name: Option<String>,
-    },
-    Assistant {
-        #[serde(skip_serializing_if = "Option::is_none")]
-        content: Option<MessageContent>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        tool_calls: Option<Vec<ToolCall>>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        reasoning: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        name: Option<String>,
-    },
-    Tool {
-        content: MessageContent,
-        tool_call_id: String,
-    },
+pub type OpenRouterMessage = Message;
+pub type OpenRouterMessageContent = MessageContent;
+pub type OpenRouterSystemMessage = SystemMessage;
+pub type OpenRouterDeveloperMessage = DeveloperMessage;
+pub type OpenRouterUserMessage = UserMessage;
+pub type OpenRouterAssistantMessage = AssistantMessage;
+pub type OpenRouterToolMessage = ToolMessage;
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct SystemMessage {
+    pub content: MessageContent,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct DeveloperMessage {
+    pub content: MessageContent,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct UserMessage {
+    pub content: MessageContent,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct AssistantMessage {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content: Option<MessageContent>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_calls: Option<Vec<ToolCall>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct ToolMessage {
+    pub content: MessageContent,
+    pub tool_call_id: String,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+pub struct Message {
+    #[serde(skip_serializing_if = "Option::is_none", flatten)]
+    system_message: Option<SystemMessage>,
+    #[serde(skip_serializing_if = "Option::is_none", flatten)]
+    developer_message: Option<DeveloperMessage>,
+    #[serde(skip_serializing_if = "Option::is_none", flatten)]
+    user_message: Option<UserMessage>,
+    #[serde(skip_serializing_if = "Option::is_none", flatten)]
+    assistant_message: Option<AssistantMessage>,
+    #[serde(skip_serializing_if = "Option::is_none", flatten)]
+    tool_message: Option<ToolMessage>,
+}
+
+impl From<Option<SystemMessage>> for Message {
+    fn from(system_message: Option<SystemMessage>) -> Self {
+        Self {
+            system_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<Option<DeveloperMessage>> for Message {
+    fn from(developer_message: Option<DeveloperMessage>) -> Self {
+        Self {
+            developer_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<Option<UserMessage>> for Message {
+    fn from(user_message: Option<UserMessage>) -> Self {
+        Self {
+            user_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<Option<AssistantMessage>> for Message {
+    fn from(assistant_message: Option<AssistantMessage>) -> Self {
+        Self {
+            assistant_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<Option<ToolMessage>> for Message {
+    fn from(tool_message: Option<ToolMessage>) -> Self {
+        Self {
+            tool_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<SystemMessage> for Message {
+    fn from(system_message: SystemMessage) -> Self {
+        let system_message = Option::from(system_message);
+        Self {
+            system_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<DeveloperMessage> for Message {
+    fn from(developer_message: DeveloperMessage) -> Self {
+        let developer_message = Option::from(developer_message);
+        Self {
+            developer_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<UserMessage> for Message {
+    fn from(user_message: UserMessage) -> Self {
+        let user_message = Option::from(user_message);
+        Self {
+            user_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<AssistantMessage> for Message {
+    fn from(assistant_message: AssistantMessage) -> Self {
+        let assistant_message = Option::from(assistant_message);
+        Self {
+            assistant_message,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<ToolMessage> for Message {
+    fn from(tool_message: ToolMessage) -> Self {
+        let tool_message = Option::from(tool_message);
+        Self {
+            tool_message,
+            ..Self::default()
+        }
+    }
 }
 
 impl Message {
-    pub fn role(&self) -> MessageRole {
-        self.into()
-    }
-    pub fn system(content: impl Into<MessageContent>) -> Self {
-        Self::System {
-            content: content.into(),
+    pub fn system(msg: impl Into<String>) -> Self {
+        let system_message = Some(SystemMessage {
+            content: MessageContent::new(msg.into(), None),
             name: None,
+        });
+        Self {
+            system_message,
+            ..Self::default()
         }
     }
-    pub fn user(content: impl Into<MessageContent>) -> Self {
-        Self::User {
+    pub fn user(content: impl Into<MessageContent>, name: impl Into<Option<String>>) -> Self {
+        let user_message = Some(UserMessage {
             content: content.into(),
-            name: None,
+            name: name.into(),
+        });
+        Self {
+            user_message,
+            ..Self::default()
         }
     }
-    pub fn assistant(content: impl Into<MessageContent>) -> Self {
-        Self::Assistant {
+    pub fn assistant(
+        content: impl Into<MessageContent>,
+        tool_calls: Option<Vec<ToolCall>>,
+        reasoning: impl Into<Option<String>>,
+        name: impl Into<Option<String>>,
+    ) -> Self {
+        let assistant_message = Some(AssistantMessage {
             content: Some(content.into()),
-            tool_calls: None,
-            reasoning: None,
-            name: None,
+            tool_calls,
+            reasoning: reasoning.into(),
+            name: name.into(),
+        });
+
+        Self {
+            assistant_message,
+            ..Self::default()
         }
     }
-    pub fn tool_result(call_id: impl Into<String>, content: impl Into<MessageContent>) -> Self {
-        Self::Tool {
-            content: content.into(),
+
+    pub fn tool(msg: impl Into<String>, call_id: impl Into<String>) -> Self {
+        let tool_message = Some(ToolMessage {
+            content: MessageContent::new(msg.into(), None),
             tool_call_id: call_id.into(),
+        });
+        Self {
+            tool_message,
+            ..Self::default()
         }
     }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct MessageContent {
-    text: String,
-    parts: Vec<ContentPart>,
+    pub text: String,
+    pub parts: Vec<ContentPart>,
 }
 
 impl MessageContent {
-    pub fn new(text: impl Into<String>, parts: Vec<ContentPart>) -> Self {
+    pub fn new(text: impl Into<String>, content_part: Option<Vec<ContentPart>>) -> Self {
         let text = text.into();
+        let parts = content_part.unwrap_or_default();
         Self { text, parts }
+    }
+
+    pub fn get_text(&self) -> &str {
+        self.text.as_str()
     }
 }
 

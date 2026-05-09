@@ -1,4 +1,4 @@
-use crate::message::Message;
+use crate::message::{AssistantMessage, Message, ToolMessage};
 use serde::{Deserialize, Serialize};
 use strum::{AsRefStr, Display, EnumIs};
 
@@ -25,9 +25,8 @@ pub struct OpenRouterResponse {
 pub struct ChatChoice {
     /// "stop" "length" "tool_calls" "content_filter" "error"
     pub finish_reason: FinishReason,
-    pub message: Message,
+    pub message: AssistantMessage,
 }
-
 #[derive(Deserialize, Clone, Debug, Display, PartialEq, AsRefStr, EnumIs)]
 #[serde(rename_all = "lowercase")]
 pub enum FinishReason {
