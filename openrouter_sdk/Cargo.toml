@@ -4,12 +4,12 @@ version = "0.1.0"
 edition = "2024"
 
 [lib]
-crate-type = ["rlib", "dylib"]
+crate-type = ["rlib"]
 
 [dependencies]
 strum = { version = "0.28.0", features = ["strum_macros", "derive"] }
 reqwest = { version = "0.13.3", features = ["json", "stream", "query", "gzip"] }
-tokio = { version = "1.52.2", features = ["full"] }
+tokio = { version = "1.52.3", features = ["full"] }
 anyhow = { version = "1.0.102" }
 serde = { version = "1.0.228", features = ["derive"] }
 thiserror = "2.0.18"
@@ -19,3 +19,4 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "registry"] }
 bon = "3.9.1"
 serde_test = "1.0.177"
 clap = { version = "4.6.1", features = ["derive"] }
+dotenvy = "0.15.7"
