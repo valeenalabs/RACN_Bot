@@ -1,4 +1,3 @@
-use serde::Deserialize;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -25,24 +24,4 @@ pub(crate) enum HandlerError {
         identity: String,
         message_id: String,
     },
-    #[error("There was en error with the tool from bot={identity} for message_id={message_id}")]
-    ToolCall {
-        identity: String,
-        message_id: String,
-    },
-    #[error("An invalid tool name was received. message_id={message_id}")]
-    InvalidToolName { message_id: String },
-    #[error(
-        "There was an error while deserializing the search tool args for \
-	message_id={message_id}! Error: \
-	{err}"
-    )]
-    SearchArgsDeserialize { message_id: String, err: String },
-    #[error(
-        "There was an error while building the search request for message_id={message_id}: \
-	\nError={err}"
-    )]
-    SearchRequestBuild { message_id: String, err: String },
-    #[error("There was an error with the search response for message_id={message_id}\nError={err}")]
-    SearchResponse { message_id: String, err: String },
 }

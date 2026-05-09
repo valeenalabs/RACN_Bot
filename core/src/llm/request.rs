@@ -8,7 +8,7 @@ use openrouter_sdk::response::FinishReason;
 use openrouter_sdk::tool::ToolCall;
 use std::collections::VecDeque;
 use std::sync::{Arc, LazyLock};
-use tracing::debug;
+use tracing::{debug, error};
 use twilight_model::channel::Message as DiscordMessage;
 use twilight_model::id::Id;
 use twilight_model::id::marker::MessageMarker;
@@ -36,11 +36,13 @@ impl LLMRequestHandler {
     }
 
     pub async fn create(&mut self, message: DiscordMessage) -> Result<()> {
+        debug!("Received user request...");
         self.add_system_message();
-        self.add_user_message(&message);
         self.build_reply_chain(message.clone()).await?;
+        self.add_user_message(&message, None).await;
 
         loop {
+            debug!("Entering the loop");
             let client = OpenRouterClient::builder()
                 .messages(self.chat_message.clone())
                 .model_parameters(self.bot.config.parameters.clone())
@@ -49,16 +51,7 @@ impl LLMRequestHandler {
                 .build();
 
             // Response received from OpenRouter.
-            let response = client
-                .send()
-                .await
-                .map_err(|e| HandlerError::RequestFailed {
-                    model: self.bot.config.parameters.model.clone(),
-                    identity: self.bot.config.identity.to_string(),
-                    message_id: message.id.to_string(),
-                    status: None,
-                    err: e.to_string(),
-                })?;
+            let response = client.send().await.inspect_err(|e| error!("{e}"))?;
 
             // The LLM choice. Will always be the first.
             let choice = response
@@ -68,7 +61,8 @@ impl LLMRequestHandler {
                     model: self.bot.config.parameters.model.clone(),
                     identity: self.bot.config.identity.to_string(),
                     message_id: message.id.to_string(),
-                })?;
+                })
+                .inspect_err(|e| error!("{e}"))?;
 
             debug!("Finish reason: {}", choice.finish_reason.to_string());
             let finish_reason = &choice.finish_reason;
@@ -81,7 +75,7 @@ impl LLMRequestHandler {
                     if let Some(response_id) = self.placeholder_response {
                         let _ = self
                             .bot
-                            .send_response(text, response_id, message.channel_id)
+                            .edit_message(text, response_id, message.channel_id)
                             .await;
                     } else {
                         let _ = self
@@ -93,11 +87,14 @@ impl LLMRequestHandler {
                 }
                 FinishReason::ToolCalls => {
                     // sending a placeholder response that will be edited later
-                    self.placeholder_response = Some(
-                        self.bot
-                            .send_response(PLACEHOLDER_RESPONSE, message.id, message.channel_id)
-                            .await?,
-                    );
+                    if self.placeholder_response.is_none() {
+                        self.placeholder_response = Some(
+                            self.bot
+                                .send_response(PLACEHOLDER_RESPONSE, message.id, message.channel_id)
+                                .await?,
+                        );
+                    }
+
                     self.finish_reason_tool_call(choice.message.tool_calls.to_owned())
                         .await
                 }
@@ -111,18 +108,20 @@ impl LLMRequestHandler {
     }
 
     async fn finish_reason_tool_call(&mut self, tool_call: Option<Vec<ToolCall>>) {
-        let tool_call = tool_call.unwrap_or_default();
+        let tool_calls = tool_call.unwrap_or_default();
         let tool_call_handler = ToolCallHandler::new(self.bot.reqwest.clone());
+
+        self.add_assistant_message("", Some(tool_calls.clone()), None, None, None);
         // since we receive a Vec, we'll iterate, even if the chances of having multiple tools in
         // one call are low
-        for tool in tool_call {
+        for tool in tool_calls.into_iter().take(2) {
             let args = tool.function.arguments;
             if tool.id.contains("search") {
                 let result = tool_call_handler
                     .web_search(&args, &BRAVE_API_KEY)
                     .await
                     .unwrap_or(String::from("Empty results or tool error"));
-                self.add_tool_message(result, tool.id);
+                self.add_tool_message(result, tool.id, None);
             }
         }
     }
@@ -137,19 +136,29 @@ impl LLMRequestHandler {
     /// Builds the reply chain from the message at the origin of the request
     async fn build_reply_chain(&mut self, original_message: DiscordMessage) -> Result<()> {
         let mut current_message = original_message;
+        let mut insert_index: usize = 1;
         // starts with the OG message received from the user, then checks if there's a reply
         // if there is one, we update the current_message and we check again
-        while let Some(ref_message) = current_message.referenced_message.as_ref().to_owned() {
+        while let Some(ref_message) = current_message.referenced_message.as_ref() {
             let message = self
                 .bot
                 .get_message(ref_message.id, ref_message.channel_id)
                 .await?;
             if message.author.bot {
                 match message.author.id == self.bot.config.identity.id() {
-                    true => self.add_assistant_message(&message.content, None, None, None),
-                    false => self.add_user_message(&message),
+                    true => self.add_assistant_message(
+                        &message.content,
+                        None,
+                        None,
+                        None,
+                        Some(insert_index),
+                    ),
+                    false => self.add_user_message(&message, None).await,
                 }
+            } else {
+                self.add_user_message(&message, None).await;
             }
+            insert_index += 1;
             current_message = message;
         }
 
@@ -157,8 +166,12 @@ impl LLMRequestHandler {
     }
 
     /// Adds a [`OpenRouterUserMessage`] to the message chain of messages sent to the LLM
-    fn add_user_message(&mut self, message: &DiscordMessage) {
-        let name = self.bot.get_user_nickname(message.author.id);
+    async fn add_user_message(&mut self, message: &DiscordMessage, idx: Option<usize>) {
+        let name = self
+            .bot
+            .get_user_nickname(message.author.id)
+            .await
+            .unwrap_or("".to_string());
         let mut content_part_vec: Vec<ContentPart> = Vec::new();
         content_part_vec.push(ContentPart::from_text(format!(
             "{} (ID: {}): {}",
@@ -188,14 +201,25 @@ impl LLMRequestHandler {
         }
 
         let message_content = MessageContent::from_parts(content_part_vec);
-        self.chat_message
-            .push_back(OpenRouterMessage::user(message_content, Some(name)));
+        let openrouter_message = OpenRouterMessage::user(message_content, Some(name));
+        match idx {
+            Some(idx) => self.chat_message.insert(idx, openrouter_message),
+            None => self.chat_message.push_back(openrouter_message),
+        }
     }
 
     /// Adds a [`OpenRouterToolMessage`] to the chain of messages sent to the LLM
-    fn add_tool_message(&mut self, msg: impl Into<String>, id: impl Into<String>) {
+    fn add_tool_message(
+        &mut self,
+        msg: impl Into<String>,
+        id: impl Into<String>,
+        idx: Option<usize>,
+    ) {
         let tool_message = OpenRouterMessage::tool(msg.into(), id.into());
-        self.chat_message.push_back(tool_message)
+        match idx {
+            Some(idx) => self.chat_message.insert(idx, tool_message),
+            None => self.chat_message.push_back(tool_message),
+        }
     }
 
     /// Adds a [`OpenRouterAssistantMessage`] to the chain of messages sent to the LLM
@@ -205,14 +229,14 @@ impl LLMRequestHandler {
         tool_calls: Option<Vec<ToolCall>>,
         reasoning: Option<String>,
         name: Option<String>,
+        idx: Option<usize>,
     ) {
-        let message_content = MessageContent::from_text(msg);
-        self.chat_message.push_back(OpenRouterMessage::assistant(
-            message_content,
-            tool_calls,
-            reasoning,
-            name,
-        ));
+        let assistant_message =
+            OpenRouterMessage::assistant(Some(msg.into()), tool_calls, reasoning, name);
+        match idx {
+            Some(idx) => self.chat_message.insert(idx, assistant_message),
+            None => self.chat_message.push_back(assistant_message),
+        }
     }
 
     /// Adds a [`OpenRouterSystemMessage`] to the chain of messages sent to the LLM
