@@ -3,14 +3,14 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use strum::{Display, EnumString, IntoStaticStr};
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 #[serde(untagged)]
 pub enum Tool {
     Function(FunctionTool),
     OpenRouter(OpenRouterTool),
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Builder)]
+#[derive(Serialize, Deserialize, Clone, Debug, Builder, Eq, PartialEq)]
 #[builder(on(String, into))]
 pub struct OpenRouterTool {
     #[serde(rename = "type")]
@@ -18,7 +18,7 @@ pub struct OpenRouterTool {
     pub parameters: HashMap<String, String>,
 }
 
-#[derive(Builder, Serialize, Deserialize, Debug, Clone)]
+#[derive(Builder, Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
 #[builder(on(String, into))]
 pub struct FunctionTool {
     pub name: String,
@@ -46,7 +46,7 @@ impl FunctionTool {
     }
 }
 
-#[derive(Builder, Serialize, Deserialize, Debug, Clone)]
+#[derive(Builder, Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
 #[builder(on(String, into))]
 pub struct ParameterProperty {
     #[serde(rename = "type")]
@@ -55,14 +55,14 @@ pub struct ParameterProperty {
     pub items: Option<ItemProperty>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct ItemProperty {
     #[serde(rename = "type")]
     pub items_type: String,
 }
 
 /// Tool calls made by the assistant
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct ToolCall {
     pub function: ToolCallFunction,
     pub id: String,
@@ -70,7 +70,7 @@ pub struct ToolCall {
     pub tool_call_type: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct ToolCallFunction {
     /// Function arguments as JSON string
     pub arguments: String,
@@ -78,7 +78,9 @@ pub struct ToolCallFunction {
     pub name: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, EnumString, Display, IntoStaticStr)]
+#[derive(
+    Serialize, Deserialize, Clone, Debug, EnumString, Display, IntoStaticStr, Eq, PartialEq,
+)]
 #[strum(serialize_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum PropertyType {
@@ -91,7 +93,7 @@ pub enum PropertyType {
     Null,
 }
 
-#[derive(Serialize, Deserialize, Builder, Clone, Debug)]
+#[derive(Serialize, Deserialize, Builder, Clone, Debug, Eq, PartialEq)]
 pub struct PropertyItems {
     #[serde(rename = "type")]
     pub items_type: String,

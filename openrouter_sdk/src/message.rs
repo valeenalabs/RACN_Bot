@@ -2,17 +2,6 @@ use crate::message::ContentPart::VideoUrl;
 use crate::tool::ToolCall;
 use bon::Builder;
 use serde::{Deserialize, Serialize};
-use strum::{
-    AsRefStr,
-    Display,
-    EnumCount,
-    EnumDiscriminants,
-    EnumIs,
-    EnumIter,
-    EnumString,
-    IntoStaticStr,
-    VariantNames,
-};
 
 pub type OpenRouterMessage = Message;
 pub type OpenRouterMessageContent = MessageContent;
@@ -21,28 +10,28 @@ pub type OpenRouterDeveloperMessage = DeveloperMessage;
 pub type OpenRouterUserMessage = UserMessage;
 pub type OpenRouterAssistantMessage = AssistantMessage;
 pub type OpenRouterToolMessage = ToolMessage;
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct SystemMessage {
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
 pub struct DeveloperMessage {
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
 pub struct UserMessage {
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
 pub struct AssistantMessage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<MessageContent>,
@@ -54,13 +43,13 @@ pub struct AssistantMessage {
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
 pub struct ToolMessage {
     pub content: MessageContent,
     pub tool_call_id: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, Default, Eq, PartialEq)]
 pub struct Message {
     #[serde(skip_serializing_if = "Option::is_none", flatten)]
     system_message: Option<SystemMessage>,
@@ -172,7 +161,7 @@ impl From<ToolMessage> for Message {
 impl Message {
     pub fn system(msg: impl Into<String>) -> Self {
         let system_message = Some(SystemMessage {
-            content: MessageContent::new(msg.into(), None),
+            content: MessageContent::from_text(msg.into()),
             name: None,
         });
         Self {
@@ -211,7 +200,7 @@ impl Message {
 
     pub fn tool(msg: impl Into<String>, call_id: impl Into<String>) -> Self {
         let tool_message = Some(ToolMessage {
-            content: MessageContent::new(msg.into(), None),
+            content: MessageContent::from_text(msg.into()),
             tool_call_id: call_id.into(),
         });
         Self {
@@ -221,71 +210,71 @@ impl Message {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-pub struct MessageContent {
-    pub text: String,
-    pub parts: Vec<ContentPart>,
+#[derive(Debug, Clone, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(untagged)]
+pub enum MessageContent {
+    Text(String),
+    Parts(Vec<ContentPart>),
 }
 
 impl MessageContent {
-    pub fn new(text: impl Into<String>, content_part: Option<Vec<ContentPart>>) -> Self {
-        let text = text.into();
-        let parts = content_part.unwrap_or_default();
-        Self { text, parts }
+    pub fn get_text(&self) -> &str {
+        match self {
+            Self::Text(s) => s.as_str(),
+            Self::Parts(parts) => parts
+                .iter()
+                .find_map(|p| match p {
+                    ContentPart::Text { text } => Some(text.as_str()),
+                    _ => None,
+                })
+                .unwrap_or(""),
+        }
     }
 
-    pub fn get_text(&self) -> &str {
-        self.text.as_str()
+    pub fn from_text(text: impl Into<String>) -> Self {
+        Self::Text(text.into())
+    }
+
+    pub fn from_parts(parts: Vec<ContentPart>) -> Self {
+        Self::Parts(parts)
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, EnumDiscriminants)]
-#[strum_discriminants(name(ContentKind))]
-#[strum_discriminants(derive(
-    Display,
-    EnumString,
-    AsRefStr,
-    IntoStaticStr,
-    EnumIter,
-    EnumCount,
-    VariantNames,
-    EnumIs,
-    Hash,
-    Serialize,
-    Deserialize
-))]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "type")]
 pub enum ContentPart {
+    #[serde(rename = "text")]
     Text {
         text: String,
         //cache_control: Option<CacheControl>,
     },
-    ImageUrl {
-        image_url: ImageUrlContent,
-    },
-    InputAudio {
-        input_audio: AudioInputContent,
-    },
-    VideoUrl {
-        video_url: VideoInputContent,
-    },
-    File {
-        file: FileContent,
-    },
+    #[serde(rename = "image_url")]
+    ImageUrl { image_url: ImageUrlContent },
+    #[serde(rename = "input_audio")]
+    InputAudio { input_audio: AudioInputContent },
+    #[serde(rename = "video_url")]
+    VideoUrl { video_url: VideoInputContent },
+    #[serde(rename = "file")]
+    File { file: FileContent },
 }
 
 impl ContentPart {
-    pub fn image(url: impl Into<String>) -> Self {
+    pub fn from_text(text: impl Into<String>) -> Self {
+        let text = text.into();
+        Self::Text { text }
+    }
+    pub fn from_image(url: impl Into<String>) -> Self {
         let image_url = ImageUrlContent::new(url, None);
         Self::ImageUrl { image_url }
     }
 
-    pub fn video(url: impl Into<String>) -> Self {
+    pub fn from_video(url: impl Into<String>) -> Self {
         let video_url = VideoInputContent::new(url);
         VideoUrl { video_url }
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Builder)]
+#[derive(Debug, Clone, Serialize, Deserialize, Builder, Eq, PartialEq)]
 pub struct ImageUrlContent {
     pub url: String,
     pub detail: ImageDetail,
@@ -300,22 +289,8 @@ impl ImageUrlContent {
     }
 }
 
-#[derive(
-    Default,
-    Serialize,
-    Deserialize,
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Display,
-    EnumString,
-    AsRefStr,
-    IntoStaticStr,
-    EnumIs,
-)]
+#[derive(Eq, PartialEq, Default, Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "lowercase")]
-#[strum(serialize_all = "lowercase")]
 pub enum ImageDetail {
     #[default]
     Auto,
@@ -323,13 +298,13 @@ pub enum ImageDetail {
     High,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Builder)]
+#[derive(Debug, Clone, Serialize, Deserialize, Builder, Eq, PartialEq)]
 pub struct AudioInputContent {
     pub data: String,
     pub format: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Eq, PartialEq)]
 pub struct VideoInputContent {
     pub url: String,
 }
@@ -341,7 +316,7 @@ impl VideoInputContent {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Builder)]
+#[derive(Debug, Clone, Serialize, Deserialize, Builder, Eq, PartialEq)]
 pub struct FileContent {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_data: Option<String>,
@@ -349,4 +324,314 @@ pub struct FileContent {
     pub file_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub filename: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_test::{Token, assert_tokens};
+
+    // MessageContent
+
+    #[test]
+    fn message_content_text() {
+        let content = MessageContent::Text("hello".to_string());
+        assert_tokens(&content, &[Token::Str("hello")]);
+    }
+
+    #[test]
+    fn message_content_parts() {
+        let content = MessageContent::Parts(vec![]);
+        assert_tokens(&content, &[Token::Seq { len: Some(0) }, Token::SeqEnd]);
+    }
+
+    #[test]
+    fn message_content_parts_with_item() {
+        let content = MessageContent::Parts(vec![ContentPart::Text {
+            text: "hello".to_string(),
+        }]);
+        assert_tokens(
+            &content,
+            &[
+                Token::Seq { len: Some(1) },
+                Token::Struct {
+                    name: "ContentPart",
+                    len: 2,
+                },
+                Token::Str("type"),
+                Token::Str("text"),
+                Token::Str("text"),
+                Token::Str("hello"),
+                Token::StructEnd,
+                Token::SeqEnd,
+            ],
+        );
+    }
+
+    // ContentPart
+
+    #[test]
+    fn content_part_text() {
+        let part = ContentPart::Text {
+            text: "hi".to_string(),
+        };
+        assert_tokens(
+            &part,
+            &[
+                Token::Struct {
+                    name: "ContentPart",
+                    len: 2,
+                },
+                Token::Str("type"),
+                Token::Str("text"),
+                Token::Str("text"),
+                Token::Str("hi"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn content_part_image_url() {
+        let part = ContentPart::from_image("https://example.com/img.png");
+        assert_tokens(
+            &part,
+            &[
+                Token::Struct {
+                    name: "ContentPart",
+                    len: 2,
+                },
+                Token::Str("type"),
+                Token::Str("image_url"),
+                Token::Str("image_url"),
+                Token::Struct {
+                    name: "ImageUrlContent",
+                    len: 2,
+                },
+                Token::Str("url"),
+                Token::Str("https://example.com/img.png"),
+                Token::Str("detail"),
+                Token::UnitVariant {
+                    name: "ImageDetail",
+                    variant: "auto",
+                },
+                Token::StructEnd,
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn content_part_video_url() {
+        let part = ContentPart::from_video("https://example.com/vid.mp4");
+        assert_tokens(
+            &part,
+            &[
+                Token::Struct {
+                    name: "ContentPart",
+                    len: 2,
+                },
+                Token::Str("type"),
+                Token::Str("video_url"),
+                Token::Str("video_url"),
+                Token::Struct {
+                    name: "VideoInputContent",
+                    len: 1,
+                },
+                Token::Str("url"),
+                Token::Str("https://example.com/vid.mp4"),
+                Token::StructEnd,
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    // ImageDetail
+
+    #[test]
+    fn image_detail_lowercase() {
+        assert_tokens(
+            &ImageDetail::Auto,
+            &[Token::UnitVariant {
+                name: "ImageDetail",
+                variant: "auto",
+            }],
+        );
+        assert_tokens(
+            &ImageDetail::Low,
+            &[Token::UnitVariant {
+                name: "ImageDetail",
+                variant: "low",
+            }],
+        );
+        assert_tokens(
+            &ImageDetail::High,
+            &[Token::UnitVariant {
+                name: "ImageDetail",
+                variant: "high",
+            }],
+        );
+    }
+
+    // SystemMessage
+
+    #[test]
+    fn system_message_no_name() {
+        let msg = SystemMessage {
+            content: MessageContent::from_text("be helpful"),
+            name: None,
+        };
+        assert_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "SystemMessage",
+                    len: 1,
+                },
+                Token::Str("content"),
+                Token::Str("be helpful"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn system_message_with_name() {
+        let msg = SystemMessage {
+            content: MessageContent::from_text("be helpful"),
+            name: Some("sys".to_string()),
+        };
+        assert_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "SystemMessage",
+                    len: 2,
+                },
+                Token::Str("content"),
+                Token::Str("be helpful"),
+                Token::Str("name"),
+                Token::Some,
+                Token::Str("sys"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    // UserMessage
+
+    #[test]
+    fn user_message_no_name() {
+        let msg = UserMessage {
+            content: MessageContent::from_text("hello!"),
+            name: None,
+        };
+        assert_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "UserMessage",
+                    len: 1,
+                },
+                Token::Str("content"),
+                Token::Str("hello!"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    // DeveloperMessage
+
+    #[test]
+    fn developer_message_no_name() {
+        let msg = DeveloperMessage {
+            content: MessageContent::from_text("dev instructions"),
+            name: None,
+        };
+        assert_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "DeveloperMessage",
+                    len: 1,
+                },
+                Token::Str("content"),
+                Token::Str("dev instructions"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    // AssistantMessage
+
+    #[test]
+    fn assistant_message_content_only() {
+        let msg = AssistantMessage {
+            content: Some(MessageContent::from_text("here is my answer")),
+            tool_calls: None,
+            reasoning: None,
+            name: None,
+        };
+        assert_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "AssistantMessage",
+                    len: 1,
+                },
+                Token::Str("content"),
+                Token::Some,
+                Token::Str("here is my answer"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    // ToolMessage
+
+    #[test]
+    fn tool_message_roundtrip() {
+        let msg = ToolMessage {
+            content: MessageContent::from_text("result"),
+            tool_call_id: "call_abc123".to_string(),
+        };
+        assert_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "ToolMessage",
+                    len: 2,
+                },
+                Token::Str("content"),
+                Token::Str("result"),
+                Token::Str("tool_call_id"),
+                Token::Str("call_abc123"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    // Message constructors — serde_json for these since Message uses #[serde(flatten)]
+
+    #[test]
+    fn message_system_constructor() {
+        let msg = Message::system("be helpful");
+        let json = serde_json::to_value(&msg).unwrap();
+        assert_eq!(json["content"], "be helpful");
+    }
+
+    #[test]
+    fn message_user_constructor() {
+        let msg = Message::user(MessageContent::from_text("hi"), None);
+        let json = serde_json::to_value(&msg).unwrap();
+        assert_eq!(json["content"], "hi");
+    }
+
+    #[test]
+    fn message_tool_constructor() {
+        let msg = Message::tool("tool result", "call_xyz");
+        let json = serde_json::to_value(&msg).unwrap();
+        assert_eq!(json["content"], "tool result");
+        assert_eq!(json["tool_call_id"], "call_xyz");
+    }
 }

@@ -1,10 +1,11 @@
-use crate::message::{AssistantMessage, Message, ToolMessage};
-use serde::{Deserialize, Serialize};
+use crate::message::AssistantMessage;
+use serde::Deserialize;
 use strum::{AsRefStr, Display, EnumIs};
 
+pub type OpenRouterResponse = Response;
 #[allow(clippy::too_many_arguments)]
-#[derive(Deserialize, Clone)]
-pub struct OpenRouterResponse {
+#[derive(Deserialize, Clone, Eq, PartialEq)]
+pub struct Response {
     /// List of completion choices
     pub choices: Vec<ChatChoice>,
     /// Unix timestamp of creation
@@ -21,13 +22,13 @@ pub struct OpenRouterResponse {
 }
 
 /// List of completion choices
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Eq, PartialEq)]
 pub struct ChatChoice {
     /// "stop" "length" "tool_calls" "content_filter" "error"
     pub finish_reason: FinishReason,
     pub message: AssistantMessage,
 }
-#[derive(Deserialize, Clone, Debug, Display, PartialEq, AsRefStr, EnumIs)]
+#[derive(Deserialize, Clone, Debug, Display, PartialEq, AsRefStr, EnumIs, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum FinishReason {
     #[serde(rename = "tool_calls")]
