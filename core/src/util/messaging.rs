@@ -23,7 +23,7 @@ impl Bot {
         Ok(msg.id)
     }
 
-    async fn send_response(
+    pub(crate) async fn send_response(
         &self,
         content: impl Into<String>,
         message_id: Id<MessageMarker>,
