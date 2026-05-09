@@ -1,7 +1,7 @@
 use anyhow::anyhow;
 use tracing::error;
 
-pub async fn request_cat_fact(client: reqwest::Client) -> String {
+pub async fn get_cat_fact(client: reqwest::Client) -> String {
     const API_URL: &str = "https://meowfacts.herokuapp.com/";
 
     let response = client

@@ -33,9 +33,9 @@ pub mod db;
 pub mod drama;
 pub mod event;
 pub mod game;
+pub mod interaction;
 pub mod llm;
 pub mod misc;
-pub mod util;
 
 #[derive(new, Debug)]
 pub struct Bot {
