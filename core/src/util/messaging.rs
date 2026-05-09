@@ -69,7 +69,7 @@ impl Bot {
         }
     }
 
-    async fn edit_message(
+    pub(crate) async fn edit_message(
         &self,
         content: impl Into<String>,
         message_id: Id<MessageMarker>,
