@@ -40,3 +40,4 @@ thiserror = "2.0.18"
 openrouter_sdk = { path = "../openrouter_sdk" }
 racn_brave_sdk = { path = "../racn_brave_sdk" }
 bon = "3.9.1"
+serde_test = "1.0.177"

@@ -7,12 +7,16 @@ use openrouter_sdk::message::{ContentPart, MessageContent, OpenRouterMessage};
 use openrouter_sdk::response::FinishReason;
 use openrouter_sdk::tool::ToolCall;
 use std::collections::VecDeque;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use tracing::debug;
 use twilight_model::channel::Message as DiscordMessage;
 use twilight_model::id::Id;
 use twilight_model::id::marker::MessageMarker;
 
+// Yes it's not really a good way to do so. Do I care for now? No.
+static OPENROUTER_API_KEY: LazyLock<String> =
+    LazyLock::new(|| dotenvy::var("OPENROUTER_API_KEY").unwrap());
+static BRAVE_API_KEY: LazyLock<String> = LazyLock::new(|| dotenvy::var("BRAVE_API_KEY").unwrap());
 const PLACEHOLDER_RESPONSE: &str = "*cooking your answer...*";
 
 #[derive(Debug)]
@@ -41,7 +45,7 @@ impl LLMRequestHandler {
                 .messages(self.chat_message.clone())
                 .model_parameters(self.bot.config.parameters.clone())
                 .reqwest(self.bot.reqwest.clone())
-                .api_key(String::new()) // TODO: implement API key retrieval
+                .api_key(&*OPENROUTER_API_KEY) // TODO: implement API key retrieval
                 .build();
 
             // Response received from OpenRouter.
@@ -70,21 +74,25 @@ impl LLMRequestHandler {
             let finish_reason = &choice.finish_reason;
             match finish_reason {
                 FinishReason::Stop => {
-                    let content = choice.message.content.to_owned().unwrap().text;
+                    let message_content = choice.message.content.to_owned().unwrap();
+                    let text = message_content.get_text();
+                    // if a placeholder response has been sent (like for tool call), we update it.
+                    // otherwise, send a new message
                     if let Some(response_id) = self.placeholder_response {
                         let _ = self
                             .bot
-                            .send_response(content, response_id, message.channel_id)
+                            .send_response(text, response_id, message.channel_id)
                             .await;
                     } else {
                         let _ = self
                             .bot
-                            .send_response(content, message.id, message.channel_id)
+                            .send_response(text, message.id, message.channel_id)
                             .await;
                     }
                     break;
                 }
                 FinishReason::ToolCalls => {
+                    // sending a placeholder response that will be edited later
                     self.placeholder_response = Some(
                         self.bot
                             .send_response(PLACEHOLDER_RESPONSE, message.id, message.channel_id)
@@ -93,6 +101,7 @@ impl LLMRequestHandler {
                     self.finish_reason_tool_call(choice.message.tool_calls.to_owned())
                         .await
                 }
+                // some catch-all
                 FinishReason::Error | FinishReason::ContentFilter => self.finish_reason_error(),
                 FinishReason::Length => self.finish_reason_length(),
             }
@@ -104,11 +113,13 @@ impl LLMRequestHandler {
     async fn finish_reason_tool_call(&mut self, tool_call: Option<Vec<ToolCall>>) {
         let tool_call = tool_call.unwrap_or_default();
         let tool_call_handler = ToolCallHandler::new(self.bot.reqwest.clone());
+        // since we receive a Vec, we'll iterate, even if the chances of having multiple tools in
+        // one call are low
         for tool in tool_call {
             let args = tool.function.arguments;
             if tool.id.contains("search") {
                 let result = tool_call_handler
-                    .web_search(&args, "api_key")
+                    .web_search(&args, &BRAVE_API_KEY)
                     .await
                     .unwrap_or(String::from("Empty results or tool error"));
                 self.add_tool_message(result, tool.id);
@@ -122,7 +133,8 @@ impl LLMRequestHandler {
 
     async fn build_reply_chain(&mut self, original_message: DiscordMessage) -> Result<()> {
         let mut current_message = original_message;
-        // will loop through the reply chain
+        // starts with the OG message received from the user, then checks if there's a reply
+        // if there is one, we update the current_message and we check again
         while let Some(ref_message) = current_message.referenced_message.as_ref().to_owned() {
             let message = self
                 .bot
@@ -142,27 +154,35 @@ impl LLMRequestHandler {
 
     fn add_user_message(&mut self, message: &DiscordMessage) {
         let name = self.bot.get_user_nickname(message.author.id);
-        let text = format!("{} (ID: {}): {}", name, message.author.id, message.content);
         let mut content_part_vec: Vec<ContentPart> = Vec::new();
+        content_part_vec.push(ContentPart::from_text(format!(
+            "{} (ID: {}): {}",
+            name, message.author.id, message.content
+        )));
 
+        // will collect all the possible attachments (audio or video) from the message
         for att in &message.attachments {
             if let Some(content_type) = att.content_type.as_ref() {
                 if content_type.contains("image") {
-                    content_part_vec.push(ContentPart::image(&att.url));
+                    content_part_vec.push(ContentPart::from_image(&att.url));
                 }
                 if content_type.contains("video") {
-                    content_part_vec.push(ContentPart::video(&att.url))
+                    content_part_vec.push(ContentPart::from_video(&att.url))
                 }
             }
         }
 
+        // will collect all the possible GIF from the message
+        // since the bot can't "see" a GIF, we only send the thumbnail
         for emb in &message.embeds {
             if emb.kind == "gifv" {
-                content_part_vec.push(ContentPart::image(&emb.thumbnail.as_ref().unwrap().url));
+                content_part_vec.push(ContentPart::from_image(
+                    &emb.thumbnail.as_ref().unwrap().url,
+                ));
             }
         }
 
-        let message_content = MessageContent::new(text, Some(content_part_vec));
+        let message_content = MessageContent::from_parts(content_part_vec);
         self.chat_message
             .push_back(OpenRouterMessage::user(message_content, Some(name)));
     }
@@ -179,7 +199,7 @@ impl LLMRequestHandler {
         reasoning: Option<String>,
         name: Option<String>,
     ) {
-        let message_content = MessageContent::new(msg, None);
+        let message_content = MessageContent::from_text(msg);
         OpenRouterMessage::assistant(message_content, tool_calls, reasoning, name);
     }
 
