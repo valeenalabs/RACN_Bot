@@ -3,35 +3,28 @@ use crate::tool::ToolCall;
 use bon::Builder;
 use serde::{Deserialize, Serialize};
 
-pub type OpenRouterMessage = Message;
-pub type OpenRouterMessageContent = MessageContent;
-pub type OpenRouterSystemMessage = SystemMessage;
-pub type OpenRouterDeveloperMessage = DeveloperMessage;
-pub type OpenRouterUserMessage = UserMessage;
-pub type OpenRouterAssistantMessage = AssistantMessage;
-pub type OpenRouterToolMessage = ToolMessage;
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 pub struct SystemMessage {
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
 pub struct DeveloperMessage {
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
 pub struct UserMessage {
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
 pub struct AssistantMessage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<MessageContent>,
@@ -43,141 +36,36 @@ pub struct AssistantMessage {
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
 pub struct ToolMessage {
     pub content: MessageContent,
     pub tool_call_id: String,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Default, Eq, PartialEq)]
-pub struct Message {
-    #[serde(skip_serializing_if = "Option::is_none", flatten)]
-    system_message: Option<SystemMessage>,
-    #[serde(skip_serializing_if = "Option::is_none", flatten)]
-    developer_message: Option<DeveloperMessage>,
-    #[serde(skip_serializing_if = "Option::is_none", flatten)]
-    user_message: Option<UserMessage>,
-    #[serde(skip_serializing_if = "Option::is_none", flatten)]
-    assistant_message: Option<AssistantMessage>,
-    #[serde(skip_serializing_if = "Option::is_none", flatten)]
-    tool_message: Option<ToolMessage>,
-}
-
-impl From<Option<SystemMessage>> for Message {
-    fn from(system_message: Option<SystemMessage>) -> Self {
-        Self {
-            system_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<Option<DeveloperMessage>> for Message {
-    fn from(developer_message: Option<DeveloperMessage>) -> Self {
-        Self {
-            developer_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<Option<UserMessage>> for Message {
-    fn from(user_message: Option<UserMessage>) -> Self {
-        Self {
-            user_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<Option<AssistantMessage>> for Message {
-    fn from(assistant_message: Option<AssistantMessage>) -> Self {
-        Self {
-            assistant_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<Option<ToolMessage>> for Message {
-    fn from(tool_message: Option<ToolMessage>) -> Self {
-        Self {
-            tool_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<SystemMessage> for Message {
-    fn from(system_message: SystemMessage) -> Self {
-        let system_message = Option::from(system_message);
-        Self {
-            system_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<DeveloperMessage> for Message {
-    fn from(developer_message: DeveloperMessage) -> Self {
-        let developer_message = Option::from(developer_message);
-        Self {
-            developer_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<UserMessage> for Message {
-    fn from(user_message: UserMessage) -> Self {
-        let user_message = Option::from(user_message);
-        Self {
-            user_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<AssistantMessage> for Message {
-    fn from(assistant_message: AssistantMessage) -> Self {
-        let assistant_message = Option::from(assistant_message);
-        Self {
-            assistant_message,
-            ..Self::default()
-        }
-    }
-}
-
-impl From<ToolMessage> for Message {
-    fn from(tool_message: ToolMessage) -> Self {
-        let tool_message = Option::from(tool_message);
-        Self {
-            tool_message,
-            ..Self::default()
-        }
-    }
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
+#[serde(untagged)]
+pub enum Message {
+    System(SystemMessage),
+    Developer(DeveloperMessage),
+    User(UserMessage),
+    Assistant(AssistantMessage),
+    Tool(ToolMessage),
 }
 
 impl Message {
     pub fn system(msg: impl Into<String>) -> Self {
-        let system_message = Some(SystemMessage {
+        let system_message = SystemMessage {
             content: MessageContent::from_text(msg.into()),
             name: None,
-        });
-        Self {
-            system_message,
-            ..Self::default()
-        }
+        };
+        Self::System(system_message)
     }
     pub fn user(content: impl Into<MessageContent>, name: impl Into<Option<String>>) -> Self {
-        let user_message = Some(UserMessage {
+        let user_message = UserMessage {
             content: content.into(),
             name: name.into(),
-        });
-        Self {
-            user_message,
-            ..Self::default()
-        }
+        };
+        Self::User(user_message)
     }
     pub fn assistant(
         content: impl Into<MessageContent>,
@@ -185,28 +73,22 @@ impl Message {
         reasoning: impl Into<Option<String>>,
         name: impl Into<Option<String>>,
     ) -> Self {
-        let assistant_message = Some(AssistantMessage {
+        let assistant_message = AssistantMessage {
             content: Some(content.into()),
             tool_calls,
             reasoning: reasoning.into(),
             name: name.into(),
-        });
+        };
 
-        Self {
-            assistant_message,
-            ..Self::default()
-        }
+        Self::Assistant(assistant_message)
     }
 
     pub fn tool(msg: impl Into<String>, call_id: impl Into<String>) -> Self {
-        let tool_message = Some(ToolMessage {
+        let tool_message = ToolMessage {
             content: MessageContent::from_text(msg.into()),
             tool_call_id: call_id.into(),
-        });
-        Self {
-            tool_message,
-            ..Self::default()
-        }
+        };
+        Self::Tool(tool_message)
     }
 }
 
@@ -215,6 +97,12 @@ impl Message {
 pub enum MessageContent {
     Text(String),
     Parts(Vec<ContentPart>),
+}
+
+impl Default for MessageContent {
+    fn default() -> Self {
+        Self::Text("".to_string())
+    }
 }
 
 impl MessageContent {
@@ -329,7 +217,7 @@ pub struct FileContent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_test::{Token, assert_tokens};
+    use serde_test::{Token, assert_ser_tokens, assert_tokens};
 
     // MessageContent
 
@@ -340,7 +228,7 @@ mod tests {
     }
 
     #[test]
-    fn message_content_parts() {
+    fn message_content_parts_empty() {
         let content = MessageContent::Parts(vec![]);
         assert_tokens(&content, &[Token::Seq { len: Some(0) }, Token::SeqEnd]);
     }
@@ -366,6 +254,29 @@ mod tests {
                 Token::SeqEnd,
             ],
         );
+    }
+
+    #[test]
+    fn get_text_from_text_variant() {
+        let content = MessageContent::from_text("hello");
+        assert_eq!(content.get_text(), "hello");
+    }
+
+    #[test]
+    fn get_text_from_parts_with_text() {
+        let content = MessageContent::from_parts(vec![
+            ContentPart::from_image("https://example.com/img.png"),
+            ContentPart::from_text("describe this"),
+        ]);
+        assert_eq!(content.get_text(), "describe this");
+    }
+
+    #[test]
+    fn get_text_from_parts_no_text() {
+        let content = MessageContent::from_parts(vec![ContentPart::from_image(
+            "https://example.com/img.png",
+        )]);
+        assert_eq!(content.get_text(), "");
     }
 
     // ContentPart
@@ -565,6 +476,14 @@ mod tests {
     // AssistantMessage
 
     #[test]
+    fn assistant_message_all_none() {
+        let msg = AssistantMessage::default();
+        // All fields None means nothing serializes — empty struct
+        let json = serde_json::to_value(&msg).unwrap();
+        assert_eq!(json, serde_json::json!({}));
+    }
+
+    #[test]
     fn assistant_message_content_only() {
         let msg = AssistantMessage {
             content: Some(MessageContent::from_text("here is my answer")),
@@ -611,27 +530,110 @@ mod tests {
         );
     }
 
-    // Message constructors — serde_json for these since Message uses #[serde(flatten)]
+    // Message — untagged enum so variants serialize transparently
 
     #[test]
-    fn message_system_constructor() {
+    fn message_system_serializes_flat() {
         let msg = Message::system("be helpful");
-        let json = serde_json::to_value(&msg).unwrap();
-        assert_eq!(json["content"], "be helpful");
+        assert_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "SystemMessage",
+                    len: 1,
+                },
+                Token::Str("content"),
+                Token::Str("be helpful"),
+                Token::StructEnd,
+            ],
+        );
     }
 
     #[test]
-    fn message_user_constructor() {
+    fn message_user_serializes_flat() {
         let msg = Message::user(MessageContent::from_text("hi"), None);
-        let json = serde_json::to_value(&msg).unwrap();
-        assert_eq!(json["content"], "hi");
+        assert_ser_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "UserMessage",
+                    len: 1,
+                },
+                Token::Str("content"),
+                Token::Str("hi"),
+                Token::StructEnd,
+            ],
+        );
     }
 
     #[test]
-    fn message_tool_constructor() {
+    fn message_tool_serializes_flat() {
         let msg = Message::tool("tool result", "call_xyz");
-        let json = serde_json::to_value(&msg).unwrap();
-        assert_eq!(json["content"], "tool result");
-        assert_eq!(json["tool_call_id"], "call_xyz");
+        assert_ser_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "ToolMessage",
+                    len: 2,
+                },
+                Token::Str("content"),
+                Token::Str("tool result"),
+                Token::Str("tool_call_id"),
+                Token::Str("call_xyz"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn message_assistant_serializes_flat() {
+        let msg = Message::assistant(MessageContent::from_text("my answer"), None, None, None);
+        assert_tokens(
+            &msg,
+            &[
+                Token::Struct {
+                    name: "AssistantMessage",
+                    len: 1,
+                },
+                Token::Str("content"),
+                Token::Some,
+                Token::Str("my answer"),
+                Token::StructEnd,
+            ],
+        );
+    }
+
+    #[test]
+    fn assistant_message_deserialize_from_api() {
+        let json = serde_json::json!({
+            "content": "here is my answer",
+            "reasoning": "I thought about it"
+        });
+        let msg: AssistantMessage = serde_json::from_value(json).unwrap();
+        assert_eq!(
+            msg.content,
+            Some(MessageContent::from_text("here is my answer"))
+        );
+        assert_eq!(msg.reasoning, Some("I thought about it".to_string()));
+        assert_eq!(msg.tool_calls, None);
+    }
+
+    #[test]
+    fn assistant_message_deserialize_tool_calls() {
+        let json = serde_json::json!({
+            "tool_calls": [{
+                "id": "call_abc",
+                "type": "function",
+                "function": {
+                    "name": "my_tool",
+                    "arguments": "{\"key\": \"value\"}"
+                }
+            }]
+        });
+        let msg: AssistantMessage = serde_json::from_value(json).unwrap();
+        assert!(msg.tool_calls.is_some());
+        let calls = msg.tool_calls.unwrap();
+        assert_eq!(calls[0].id, "call_abc");
+        assert_eq!(calls[0].function.name, "my_tool");
     }
 }

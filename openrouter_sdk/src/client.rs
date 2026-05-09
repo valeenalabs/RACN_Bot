@@ -1,27 +1,26 @@
 use crate::error::OpenRouterError;
 use crate::message::Message;
 use crate::parameter::ModelParameters;
-use crate::request::OpenRouterRequest;
+use crate::request::Request;
 use crate::response::OpenRouterResponse;
 use bon::Builder;
 use std::collections::VecDeque;
-use std::ops::Deref;
 use tracing::error;
 
 #[derive(Builder, Debug, Clone)]
 #[builder(on(String, into))]
-pub struct OpenRouterClient {
+pub struct Client {
     pub messages: VecDeque<Message>,
     pub model_parameters: ModelParameters,
     pub reqwest: reqwest::Client,
     pub api_key: String,
 }
 
-impl OpenRouterClient {
+impl Client {
     pub async fn send(&self) -> anyhow::Result<OpenRouterResponse> {
         const API_URL: &str = "https://openrouter.ai/api/v1/chat/completions";
 
-        let request = OpenRouterRequest::new(self.messages.clone(), self.model_parameters.clone());
+        let request = Request::new(self.messages.clone(), self.model_parameters.clone());
 
         let response = self
             .reqwest

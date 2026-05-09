@@ -2,8 +2,8 @@ use crate::Bot;
 use crate::llm::error::HandlerError;
 use crate::llm::tool_call::ToolCallHandler;
 use anyhow::Result;
-use openrouter_sdk::client::OpenRouterClient;
-use openrouter_sdk::message::{ContentPart, MessageContent, OpenRouterMessage};
+use openrouter_sdk::client::Client as OpenRouterClient;
+use openrouter_sdk::message::{ContentPart, Message as OpenRouterMessage, MessageContent};
 use openrouter_sdk::response::FinishReason;
 use openrouter_sdk::tool::ToolCall;
 use std::collections::VecDeque;
@@ -45,7 +45,7 @@ impl LLMRequestHandler {
                 .messages(self.chat_message.clone())
                 .model_parameters(self.bot.config.parameters.clone())
                 .reqwest(self.bot.reqwest.clone())
-                .api_key(&*OPENROUTER_API_KEY) // TODO: implement API key retrieval
+                .api_key(&*OPENROUTER_API_KEY)
                 .build();
 
             // Response received from OpenRouter.
@@ -127,10 +127,14 @@ impl LLMRequestHandler {
         }
     }
 
+    /// When the finish reason received from OpenRouter is [`FinishReason::Error`] or
+    /// [`FinishReason::ContentFilter`]
     fn finish_reason_error(&mut self) {}
 
+    /// When the finish reason received from OpenRouter is [`FinishReason::Length`]
     fn finish_reason_length(&mut self) {}
 
+    /// Builds the reply chain from the message at the origin of the request
     async fn build_reply_chain(&mut self, original_message: DiscordMessage) -> Result<()> {
         let mut current_message = original_message;
         // starts with the OG message received from the user, then checks if there's a reply
@@ -152,6 +156,7 @@ impl LLMRequestHandler {
         Ok(())
     }
 
+    /// Adds a [`OpenRouterUserMessage`] to the message chain of messages sent to the LLM
     fn add_user_message(&mut self, message: &DiscordMessage) {
         let name = self.bot.get_user_nickname(message.author.id);
         let mut content_part_vec: Vec<ContentPart> = Vec::new();
@@ -187,11 +192,13 @@ impl LLMRequestHandler {
             .push_back(OpenRouterMessage::user(message_content, Some(name)));
     }
 
+    /// Adds a [`OpenRouterToolMessage`] to the chain of messages sent to the LLM
     fn add_tool_message(&mut self, msg: impl Into<String>, id: impl Into<String>) {
         let tool_message = OpenRouterMessage::tool(msg.into(), id.into());
         self.chat_message.push_back(tool_message)
     }
 
+    /// Adds a [`OpenRouterAssistantMessage`] to the chain of messages sent to the LLM
     fn add_assistant_message(
         &mut self,
         msg: impl Into<String>,
@@ -200,9 +207,15 @@ impl LLMRequestHandler {
         name: Option<String>,
     ) {
         let message_content = MessageContent::from_text(msg);
-        OpenRouterMessage::assistant(message_content, tool_calls, reasoning, name);
+        self.chat_message.push_back(OpenRouterMessage::assistant(
+            message_content,
+            tool_calls,
+            reasoning,
+            name,
+        ));
     }
 
+    /// Adds a [`OpenRouterSystemMessage`] to the chain of messages sent to the LLM
     fn add_system_message(&mut self) {
         let prompt = self.bot.config.prompt.clone();
         self.chat_message

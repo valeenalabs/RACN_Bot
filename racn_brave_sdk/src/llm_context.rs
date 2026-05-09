@@ -117,7 +117,7 @@ pub mod response {
     pub type MapItem = GroundingItem;
 
     /// Container for all grounding content by type
-    #[derive(Debug, Deserialize)]
+    #[derive(Debug, Deserialize, PartialEq, Eq)]
     pub struct Grounding {
         /// Array of URL objects with extracted content (main grounding data)
         pub generic: Option<Vec<GroundingItem>>,
@@ -127,7 +127,7 @@ pub mod response {
         pub map: Option<Vec<MapItem>>,
     }
 
-    #[derive(Debug, Deserialize)]
+    #[derive(Debug, Deserialize, PartialEq, Eq)]
     pub struct GroundingItem {
         /// Source URL
         pub url: Option<String>,
@@ -140,7 +140,7 @@ pub mod response {
     /// Metadata for all referenced URLs, keyed by URL
     pub type Sources = std::collections::HashMap<String, Source>;
     /// Metadata for all referenced URLs, keyed by URL
-    #[derive(Debug, Deserialize)]
+    #[derive(Debug, Deserialize, PartialEq, Eq)]
     pub struct Source {
         /// Page title
         pub title: String,
@@ -159,7 +159,7 @@ pub mod response {
 /// lenient   Lower threshold — more results, may include less relevant content
 /// disabled  No threshold filtering — return all extracted content
 /// ```
-#[derive(Default, Debug, Serialize, Deserialize, EnumString, EnumIs, Display)]
+#[derive(Default, Debug, PartialEq, Eq, Serialize, Deserialize, EnumString, EnumIs, Display)]
 #[serde(untagged, rename_all = "lowercase")]
 pub enum ContextThresholdMode {
     /// Higher threshold — fewer but more relevant results
