@@ -1,20 +1,19 @@
 use crate::Bot;
 use crate::llm::error::HandlerError;
+use crate::llm::tool_call::ToolCallHandler;
 use anyhow::Result;
 use openrouter_sdk::client::OpenRouterClient;
-use openrouter_sdk::message::{
-    ContentPart,
-    Message as OpenRouterMessage,
-    MessageContent,
-    VideoInputContent,
-};
+use openrouter_sdk::message::{ContentPart, MessageContent, OpenRouterMessage};
 use openrouter_sdk::response::FinishReason;
+use openrouter_sdk::tool::ToolCall;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use tracing::debug;
 use twilight_model::channel::Message as DiscordMessage;
 use twilight_model::id::Id;
 use twilight_model::id::marker::MessageMarker;
+
+const PLACEHOLDER_RESPONSE: &str = "*cooking your answer...*";
 
 #[derive(Debug)]
 pub struct LLMRequestHandler {
@@ -71,10 +70,29 @@ impl LLMRequestHandler {
             let finish_reason = &choice.finish_reason;
             match finish_reason {
                 FinishReason::Stop => {
-                    self.finish_reason_stop();
+                    let content = choice.message.content.to_owned().unwrap().text;
+                    if let Some(response_id) = self.placeholder_response {
+                        let _ = self
+                            .bot
+                            .send_response(content, response_id, message.channel_id)
+                            .await;
+                    } else {
+                        let _ = self
+                            .bot
+                            .send_response(content, message.id, message.channel_id)
+                            .await;
+                    }
                     break;
                 }
-                FinishReason::ToolCalls => self.finish_reason_tool_call(),
+                FinishReason::ToolCalls => {
+                    self.placeholder_response = Some(
+                        self.bot
+                            .send_response(PLACEHOLDER_RESPONSE, message.id, message.channel_id)
+                            .await?,
+                    );
+                    self.finish_reason_tool_call(choice.message.tool_calls.to_owned())
+                        .await
+                }
                 FinishReason::Error | FinishReason::ContentFilter => self.finish_reason_error(),
                 FinishReason::Length => self.finish_reason_length(),
             }
@@ -83,9 +101,20 @@ impl LLMRequestHandler {
         Ok(())
     }
 
-    fn finish_reason_stop(&mut self) {}
-
-    fn finish_reason_tool_call(&mut self) {}
+    async fn finish_reason_tool_call(&mut self, tool_call: Option<Vec<ToolCall>>) {
+        let tool_call = tool_call.unwrap_or_default();
+        let tool_call_handler = ToolCallHandler::new(self.bot.reqwest.clone());
+        for tool in tool_call {
+            let args = tool.function.arguments;
+            if tool.id.contains("search") {
+                let result = tool_call_handler
+                    .web_search(&args, "api_key")
+                    .await
+                    .unwrap_or(String::from("Empty results or tool error"));
+                self.add_tool_message(result, tool.id);
+            }
+        }
+    }
 
     fn finish_reason_error(&mut self) {}
 
@@ -101,7 +130,7 @@ impl LLMRequestHandler {
                 .await?;
             if message.author.bot {
                 match message.author.id == self.bot.config.identity.id() {
-                    true => self.add_assistant_message(&message.content),
+                    true => self.add_assistant_message(&message.content, None, None, None),
                     false => self.add_user_message(&message),
                 }
             }
@@ -133,18 +162,32 @@ impl LLMRequestHandler {
             }
         }
 
-        let message_content = MessageContent::new(text, content_part_vec);
+        let message_content = MessageContent::new(text, Some(content_part_vec));
         self.chat_message
-            .push_back(OpenRouterMessage::user(message_content));
+            .push_back(OpenRouterMessage::user(message_content, Some(name)));
     }
 
-    fn add_tool_message(&mut self, msg: impl Into<String>) {}
+    fn add_tool_message(&mut self, msg: impl Into<String>, id: impl Into<String>) {
+        let tool_message = OpenRouterMessage::tool(msg.into(), id.into());
+        self.chat_message.push_back(tool_message)
+    }
 
-    fn add_assistant_message(&mut self, msg: impl Into<String>) {}
+    fn add_assistant_message(
+        &mut self,
+        msg: impl Into<String>,
+        tool_calls: Option<Vec<ToolCall>>,
+        reasoning: Option<String>,
+        name: Option<String>,
+    ) {
+        let message_content = MessageContent::new(msg, None);
+        OpenRouterMessage::assistant(message_content, tool_calls, reasoning, name);
+    }
 
     fn add_system_message(&mut self) {
-        // TODO: push system message to front
+        let prompt = self.bot.config.prompt.clone();
+        self.chat_message
+            .push_front(OpenRouterMessage::system(prompt))
     }
 
-    fn add_developer_message(&mut self, msg: impl Into<String>) {}
+    //fn add_developer_message(&mut self, msg: impl Into<String>) {}
 }
