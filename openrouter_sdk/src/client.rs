@@ -5,7 +5,7 @@ use crate::request::Request;
 use crate::response::OpenRouterResponse;
 use bon::Builder;
 use std::collections::VecDeque;
-use tracing::error;
+use tracing::debug;
 
 #[derive(Builder, Debug, Clone)]
 #[builder(on(String, into))]
@@ -25,18 +25,15 @@ impl Client {
         let response = self
             .reqwest
             .post(API_URL)
+            .bearer_auth(&self.api_key)
             .header("X-Title", "Valeenaland")
             .json(&request)
             .send()
             .await
             .map_err(OpenRouterError::Request)?;
 
-        let body_text = response.text().await.inspect_err(|e| {
-            error!(
-                "Failed to ready response \
-	    body: {e}"
-            )
-        })?;
+        let body_text = response.text().await.map_err(OpenRouterError::Request)?;
+        debug!(body_text);
 
         Ok(
             serde_json::from_str::<OpenRouterResponse>(&body_text)

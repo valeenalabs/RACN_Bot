@@ -28,24 +28,6 @@ pub struct FunctionTool {
     pub properties: HashMap<String, ParameterProperty>,
 }
 
-#[bon]
-impl FunctionTool {
-    #[builder]
-    fn property(
-        mut self,
-        name: impl Into<String>,
-        description: impl Into<String>,
-        property_type: PropertyType,
-    ) -> Self {
-        let parameter_property = ParameterProperty::builder()
-            .property_type(property_type)
-            .description(description)
-            .build();
-        self.properties.insert(name.into(), parameter_property);
-        self
-    }
-}
-
 #[derive(Builder, Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
 #[builder(on(String, into))]
 pub struct ParameterProperty {

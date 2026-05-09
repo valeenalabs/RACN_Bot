@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
 pub struct SystemMessage {
+    role: String,
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -12,6 +13,7 @@ pub struct SystemMessage {
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
 pub struct DeveloperMessage {
+    role: String,
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -19,6 +21,7 @@ pub struct DeveloperMessage {
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
 pub struct UserMessage {
+    role: String,
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
@@ -26,6 +29,7 @@ pub struct UserMessage {
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
 pub struct AssistantMessage {
+    role: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<MessageContent>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -38,6 +42,7 @@ pub struct AssistantMessage {
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
 pub struct ToolMessage {
+    role: String,
     pub content: MessageContent,
     pub tool_call_id: String,
 }
@@ -55,6 +60,7 @@ pub enum Message {
 impl Message {
     pub fn system(msg: impl Into<String>) -> Self {
         let system_message = SystemMessage {
+            role: "system".to_string(),
             content: MessageContent::from_text(msg.into()),
             name: None,
         };
@@ -62,19 +68,23 @@ impl Message {
     }
     pub fn user(content: impl Into<MessageContent>, name: impl Into<Option<String>>) -> Self {
         let user_message = UserMessage {
+            role: "user".to_string(),
             content: content.into(),
             name: name.into(),
         };
         Self::User(user_message)
     }
     pub fn assistant(
-        content: impl Into<MessageContent>,
+        content: impl Into<Option<String>>,
         tool_calls: Option<Vec<ToolCall>>,
         reasoning: impl Into<Option<String>>,
         name: impl Into<Option<String>>,
     ) -> Self {
+        let message_content = content.into().map(MessageContent::from_text);
+
         let assistant_message = AssistantMessage {
-            content: Some(content.into()),
+            role: "assistant".to_string(),
+            content: message_content,
             tool_calls,
             reasoning: reasoning.into(),
             name: name.into(),
@@ -85,6 +95,7 @@ impl Message {
 
     pub fn tool(msg: impl Into<String>, call_id: impl Into<String>) -> Self {
         let tool_message = ToolMessage {
+            role: "tool".to_string(),
             content: MessageContent::from_text(msg.into()),
             tool_call_id: call_id.into(),
         };
@@ -389,6 +400,7 @@ mod tests {
     #[test]
     fn system_message_no_name() {
         let msg = SystemMessage {
+            role: "system".to_string(),
             content: MessageContent::from_text("be helpful"),
             name: None,
         };
@@ -409,6 +421,7 @@ mod tests {
     #[test]
     fn system_message_with_name() {
         let msg = SystemMessage {
+            role: "system".to_string(),
             content: MessageContent::from_text("be helpful"),
             name: Some("sys".to_string()),
         };
@@ -434,6 +447,7 @@ mod tests {
     #[test]
     fn user_message_no_name() {
         let msg = UserMessage {
+            role: "user".to_string(),
             content: MessageContent::from_text("hello!"),
             name: None,
         };
@@ -456,6 +470,7 @@ mod tests {
     #[test]
     fn developer_message_no_name() {
         let msg = DeveloperMessage {
+            role: "developer".to_string(),
             content: MessageContent::from_text("dev instructions"),
             name: None,
         };
@@ -486,6 +501,7 @@ mod tests {
     #[test]
     fn assistant_message_content_only() {
         let msg = AssistantMessage {
+            role: "assistant".to_string(),
             content: Some(MessageContent::from_text("here is my answer")),
             tool_calls: None,
             reasoning: None,
@@ -511,6 +527,7 @@ mod tests {
     #[test]
     fn tool_message_roundtrip() {
         let msg = ToolMessage {
+            role: "tool".to_string(),
             content: MessageContent::from_text("result"),
             tool_call_id: "call_abc123".to_string(),
         };
@@ -587,7 +604,7 @@ mod tests {
 
     #[test]
     fn message_assistant_serializes_flat() {
-        let msg = Message::assistant(MessageContent::from_text("my answer"), None, None, None);
+        let msg = Message::assistant("my answer".to_string(), None, None, None);
         assert_tokens(
             &msg,
             &[
