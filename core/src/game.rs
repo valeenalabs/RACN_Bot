@@ -1,4 +1,4 @@
-use crate::{Bot, util::Response};
+use crate::{Bot, interaction::Response};
 use anyhow::Result;
 use std::sync::Arc;
 use std::time::Duration;

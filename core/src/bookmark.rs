@@ -1,4 +1,4 @@
-use crate::{Bot, util};
+use crate::{Bot, interaction};
 use chrono::Utc;
 use std::sync::Arc;
 use tracing::error;
@@ -45,7 +45,7 @@ pub async fn send_bookmark(
 
     // Build the author field, containing author name & avatar
     let embed_author = EmbedAuthorBuilder::new(message.author.name)
-        .icon_url(util::get_avatar_url(&bot, author_id).await);
+        .icon_url(interaction::get_avatar_url(&bot, author_id).await);
 
     // Build the field containing the message link
     let embed_field = EmbedFieldBuilder::new(

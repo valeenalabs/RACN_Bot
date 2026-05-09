@@ -1,6 +1,6 @@
 use crate::command::Handle;
-use crate::util::Response;
-use crate::{Bot, util::InteractionExt};
+use crate::interaction::Response;
+use crate::{Bot, interaction::InteractionExt};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::{

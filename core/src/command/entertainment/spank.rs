@@ -1,6 +1,6 @@
 use crate::{
     Bot,
-    util::{InteractionExt, Response},
+    interaction::{InteractionExt, Response},
 };
 use anyhow::{Context, Result};
 use std::sync::Arc;

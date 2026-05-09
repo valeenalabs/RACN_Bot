@@ -1,7 +1,7 @@
 // File: src/interaction/color.rs
 
 use crate::command::Handle;
-use crate::{Bot, util::InteractionExt};
+use crate::{Bot, interaction::InteractionExt};
 use anyhow::{Context, Result, bail};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CommandOption, CreateCommand, CreateOption};

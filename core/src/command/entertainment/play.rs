@@ -2,7 +2,7 @@ use crate::{
     Bot,
     command::Handle,
     game,
-    util::{InteractionExt, Response},
+    interaction::{InteractionExt, Response},
 };
 use anyhow::Result;
 use std::sync::Arc;
