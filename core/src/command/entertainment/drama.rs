@@ -1,4 +1,5 @@
-use crate::{Bot, drama, interaction::Response};
+use crate::util::interaction::Response;
+use crate::{Bot, drama};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
 use twilight_model::application::interaction::application_command::CommandData;

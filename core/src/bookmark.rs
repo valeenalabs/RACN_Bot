@@ -1,4 +1,5 @@
-use crate::{Bot, interaction};
+use crate::Bot;
+use crate::util::interaction;
 use chrono::Utc;
 use std::sync::Arc;
 use tracing::error;
