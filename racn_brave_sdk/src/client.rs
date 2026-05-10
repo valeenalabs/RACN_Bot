@@ -34,7 +34,7 @@ impl BraveClient {
     }
     pub async fn search(&self, req: &BraveRequest) -> anyhow::Result<response::Grounding> {
         // TODO: put the url
-        const API_URL: &str = "";
+        const API_URL: &str = "https://api.search.brave.com/res/v1/llm/context";
 
         let response = self
             .reqwest
