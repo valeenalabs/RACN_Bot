@@ -3,32 +3,58 @@ use crate::tool::ToolCall;
 use bon::Builder;
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Builder)]
+#[builder(on(String, into))]
 pub struct SystemMessage {
+    #[builder(default = "system")]
     role: String,
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
+impl SystemMessage {
+    pub fn into_message(self) -> Message {
+        Message::System(self)
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Builder)]
+#[builder(on(String, into))]
 pub struct DeveloperMessage {
+    #[builder(default = "developer")]
     role: String,
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
+impl DeveloperMessage {
+    pub fn into_message(self) -> Message {
+        Message::Developer(self)
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Builder)]
+#[builder(on(String, into))]
 pub struct UserMessage {
+    #[builder(default = "user")]
     role: String,
     pub content: MessageContent,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
+impl UserMessage {
+    pub fn into_message(self) -> Message {
+        Message::User(self)
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Builder)]
+#[builder(on(String, into))]
 pub struct AssistantMessage {
+    #[builder(default = "assistant")]
     role: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<MessageContent>,
@@ -40,11 +66,25 @@ pub struct AssistantMessage {
     pub name: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Default)]
+impl AssistantMessage {
+    pub fn into_message(self) -> Message {
+        Message::Assistant(self)
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Builder)]
+#[builder(on(String, into))]
 pub struct ToolMessage {
+    #[builder(default = "tool")]
     role: String,
     pub content: MessageContent,
     pub tool_call_id: String,
+}
+
+impl ToolMessage {
+    pub fn into_message(self) -> Message {
+        Message::Tool(self)
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
@@ -108,6 +148,18 @@ impl Message {
 pub enum MessageContent {
     Text(String),
     Parts(Vec<ContentPart>),
+}
+
+impl From<String> for MessageContent {
+    fn from(s: String) -> Self {
+        Self::Text(s)
+    }
+}
+
+impl From<Vec<ContentPart>> for MessageContent {
+    fn from(p: Vec<ContentPart>) -> Self {
+        Self::Parts(p)
+    }
 }
 
 impl Default for MessageContent {
@@ -492,7 +544,7 @@ mod tests {
 
     #[test]
     fn assistant_message_all_none() {
-        let msg = AssistantMessage::default();
+        let msg = AssistantMessage::builder().build();
         // All fields None means nothing serializes — empty struct
         let json = serde_json::to_value(&msg).unwrap();
         assert_eq!(json, serde_json::json!({}));
