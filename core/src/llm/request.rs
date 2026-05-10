@@ -1,286 +1,260 @@
 use crate::Bot;
-use crate::brave_sdk::llm_context::request::{LLMContextRequest, LLMContextRequestBodyBuilder};
-use crate::brave_sdk::llm_context::response::LLMContextResponse;
-use crate::cache::custom_cache::cache::Cacheable;
-use crate::llm::user_message_handler::create_user_message;
-use crate::openrouter_sdk::messages::{
-    AssistantMessageBuilder,
-    ChatMessage,
-    SystemMessageBuilder,
-    ToolMessageBuilder,
-};
-use crate::openrouter_sdk::request::OpenRouterRequestBuilder;
-use crate::openrouter_sdk::responses::FinishReason;
-use crate::openrouter_sdk::tools::ToolCall;
+use crate::llm::error::HandlerError;
+use crate::llm::tool_call::ToolCallHandler;
 use anyhow::Result;
-use derive_new::new;
-use serde::Deserialize;
+use openrouter_sdk::client::Client as OpenRouterClient;
+use openrouter_sdk::message::{
+    AssistantMessage,
+    ContentPart,
+    Message as OpenRouterMessage,
+    MessageContent,
+    SystemMessage,
+    ToolMessage,
+    UserMessage,
+};
+use openrouter_sdk::response::FinishReason;
+use openrouter_sdk::tool::ToolCall;
 use std::collections::VecDeque;
-use std::sync::Arc;
-use thiserror::Error;
-use tracing::log::warn;
+use std::sync::{Arc, LazyLock};
 use tracing::{debug, error};
-use twilight_model::channel::Message;
+use twilight_model::channel::Message as DiscordMessage;
+use twilight_model::id::Id;
+use twilight_model::id::marker::MessageMarker;
 
-#[derive(Debug, Error, Deserialize)]
-enum HandlerError {
-    #[error(
-        "OpenRouter Request failed for model={model}, identity={identity}, \
-	message_id={message_id}\nStatus: {status:?}, Error: {err}"
-    )]
-    RequestFailed {
-        model: String,
-        identity: String,
-        message_id: String,
-        status: Option<u16>,
-        err: String,
-    },
-    #[error(
-        "OpenRouter Response for:\nmodel={model}\nidentity={identity}\nmessage_id={message_id\
-	}"
-    )]
-    NoChoice {
-        model: String,
-        identity: String,
-        message_id: String,
-    },
-    #[error("There was en error with the tool from bot={identity} for message_id={message_id}")]
-    ToolCall {
-        identity: String,
-        message_id: String,
-    },
-    #[error("An invalid tool name was received. message_id={message_id}")]
-    InvalidToolName { message_id: String },
-    #[error(
-        "There was an error while deserializing the search tool args for \
-	message_id={message_id}! Error: \
-	{err}"
-    )]
-    SearchArgsDeserialize { message_id: String, err: String },
-    #[error(
-        "There was an error while building the search request for message_id={message_id}: \
-	\nError={err}"
-    )]
-    SearchRequestBuild { message_id: String, err: String },
-    #[error("There was an error with the search response for message_id={message_id}\nError={err}")]
-    SearchResponse { message_id: String, err: String },
-}
+// Yes it's not really a good way to do so. Do I care for now? No.
+static OPENROUTER_API_KEY: LazyLock<String> =
+    LazyLock::new(|| dotenvy::var("OPENROUTER_API_KEY").unwrap());
+static BRAVE_API_KEY: LazyLock<String> = LazyLock::new(|| dotenvy::var("BRAVE_API_KEY").unwrap());
+const PLACEHOLDER_RESPONSE: &str = "*cooking your answer...*";
 
-#[derive(new)]
+#[derive(Debug)]
 pub struct LLMRequestHandler {
     bot: Arc<Bot>,
-    message: Message,
+    placeholder_response: Option<Id<MessageMarker>>,
+    chat_message: VecDeque<OpenRouterMessage>,
 }
 
 impl LLMRequestHandler {
-    pub async fn create(&mut self) -> Result<()> {
-        let mut response_sent = false;
-        let mut or_req = OpenRouterRequestBuilder::default();
-        or_req.parameters(self.bot.config.parameters.clone());
-
-        let mut chat_message_vec: VecDeque<ChatMessage> = VecDeque::new();
-        chat_message_vec.push_back(ChatMessage::User(create_user_message(
-            self.message.clone(),
-        )?));
-
-        for msg in self.build_reply_chain().await? {
-            chat_message_vec.push_front(msg);
+    pub fn new(bot: Arc<Bot>) -> Self {
+        Self {
+            bot,
+            placeholder_response: None,
+            chat_message: VecDeque::new(),
         }
+    }
 
-        chat_message_vec.push_front(ChatMessage::System(
-            SystemMessageBuilder::default()
-                .content(self.bot.config.prompt.clone())
-                .build()?,
-        ));
+    pub async fn create(&mut self, message: DiscordMessage) -> Result<()> {
+        debug!("Received user request...");
+        let message_id = &message.id;
+        let channel_id = &message.channel_id;
+
+        self.chat_message.push_front(
+            SystemMessage::builder()
+                .content(self.bot.config.prompt.clone().into())
+                .build()
+                .into_message(),
+        );
+        self.build_reply_chain(&message).await?;
+        let user_msg_tuple = self.build_user_message_content(&message).await;
+        self.chat_message.push_back(
+            UserMessage::builder()
+                .content(user_msg_tuple.0)
+                .name(user_msg_tuple.1)
+                .build()
+                .into_message(),
+        );
 
         loop {
-            let request = OpenRouterRequestBuilder::default()
-                .parameters(self.bot.config.parameters.clone())
-                .messages(chat_message_vec.clone())
-                .build()?;
+            debug!("Entering the loop");
+            let client = OpenRouterClient::builder()
+                .messages(self.chat_message.clone())
+                .model_parameters(self.bot.config.parameters.clone())
+                .reqwest(self.bot.reqwest.clone())
+                .api_key(&*OPENROUTER_API_KEY)
+                .build();
 
             // Response received from OpenRouter.
-            let response = request.send(self.bot.reqwest.clone()).await.map_err(|e| {
-                HandlerError::RequestFailed {
-                    model: request.parameters.model.clone(),
-                    identity: self.bot.config.identity.to_string(),
-                    message_id: self.message.id.to_string(),
-                    status: e.code,
-                    err: e.message,
-                }
-            })?;
+            let response = client.send().await.inspect_err(|e| error!("{e}"))?;
 
             // The LLM choice. Will always be the first.
             let choice = response
                 .choices
                 .first()
                 .ok_or_else(|| HandlerError::NoChoice {
-                    model: request.parameters.model.clone(),
+                    model: self.bot.config.parameters.model.clone(),
                     identity: self.bot.config.identity.to_string(),
-                    message_id: self.message.id.to_string(),
-                })?;
+                    message_id: message.id.to_string(),
+                })
+                .inspect_err(|e| error!("{e}"))?;
 
             debug!("Finish reason: {}", choice.finish_reason.to_string());
-            if choice.finish_reason == FinishReason::ToolCalls {
-                self.message.id = self
-                    .bot
-                    .send_response(
-                        "*cooking your answer...*",
-                        self.message.id,
-                        self.message.channel_id,
-                    )
-                    .await?;
-                response_sent = true;
-
-                chat_message_vec.push_back(ChatMessage::Assistant(choice.message.clone()));
-                for tool_call in choice.message.tool_calls.iter().flatten() {
-                    chat_message_vec.push_back(self.handle_tool_call(tool_call).await?);
-                }
-            } else if choice.finish_reason == FinishReason::Stop {
-                if let Some(msg) = choice.message.content.clone() {
-                    if response_sent {
-                        self.bot
-                            .edit_message(msg, self.message.id, self.message.channel_id)
-                            .await?;
+            let finish_reason = &choice.finish_reason;
+            match finish_reason {
+                FinishReason::Stop => {
+                    let message_content = choice.message.content.to_owned().unwrap();
+                    let text = message_content.get_text();
+                    // if a placeholder response has been sent (like for tool call), we update it.
+                    // otherwise, send a new message
+                    if let Some(response_id) = self.placeholder_response {
+                        let _ = self.bot.edit_message(text, response_id, *channel_id).await;
                     } else {
-                        self.bot
-                            .send_response(msg, self.message.id, self.message.channel_id)
-                            .await?;
+                        let _ = self.bot.send_response(text, *message_id, *channel_id).await;
                     }
-                } else {
-                    warn!("AssistantMessage was empty!");
+                    break;
                 }
-                break;
-            } else {
-                error!(
-                    "OpenRouter Response finish reason was incorrect! Finish reason: {}",
-                    choice.finish_reason.to_string()
-                );
-                if choice.message.content.is_none() {
-                    chat_message_vec.push_back(ChatMessage::Assistant(
-                        AssistantMessageBuilder::default()
-                            .content("I'm a bot and I borked! :D")
-                            .build()?,
-                    ));
+                FinishReason::ToolCalls => {
+                    // sending a placeholder response that will be edited later
+                    if self.placeholder_response.is_none() {
+                        self.placeholder_response = Some(
+                            self.bot
+                                .send_response(PLACEHOLDER_RESPONSE, *message_id, *channel_id)
+                                .await?,
+                        );
+                    }
+
+                    self.finish_reason_tool_call(choice.message.tool_calls.to_owned())
+                        .await
                 }
-                break;
+                // some catch-all
+                FinishReason::Error | FinishReason::ContentFilter => self.finish_reason_error(),
+                FinishReason::Length => self.finish_reason_length(),
             }
         }
 
         Ok(())
     }
 
-    async fn build_reply_chain(&self) -> Result<VecDeque<ChatMessage>> {
-        // container for the reply chain
-        let mut reply_chain: VecDeque<Message> = VecDeque::new();
-        let mut chat_message_vec: VecDeque<ChatMessage> = VecDeque::new();
+    async fn finish_reason_tool_call(&mut self, tool_call: Option<Vec<ToolCall>>) {
+        let tool_calls = &tool_call.unwrap_or_default();
+        let tool_call_handler = ToolCallHandler::new(self.bot.reqwest.clone());
 
-        let mut current_message = self.message.clone();
-        // will loop through the reply chain
+        // since we receive a Vec, we'll iterate, even if the chances of having multiple tools in
+        // one call are low
+        let mut tool_results: Vec<(String, String)> = vec![];
+        for tool in tool_calls.iter().take(2) {
+            let function = &tool.function;
+            let tool_id = &tool.id;
+            let args = &function.arguments;
+            if tool.id.contains("search") {
+                let result = tool_call_handler
+                    .web_search(args, &BRAVE_API_KEY)
+                    .await
+                    .unwrap_or(String::from("Empty results or tool error"));
+                tool_results.push((result, tool_id.to_owned()));
+            }
+        }
+        let assistant_message = AssistantMessage::builder()
+            .tool_calls(tool_calls.to_owned())
+            .build()
+            .into_message();
+        self.chat_message.push_back(assistant_message);
+
+        for result in tool_results {
+            let tool_message = ToolMessage::builder()
+                .content(result.0.into())
+                .tool_call_id(result.1)
+                .build()
+                .into_message();
+            self.chat_message.push_back(tool_message);
+        }
+    }
+
+    /// When the finish reason received from OpenRouter is [`FinishReason::Error`] or
+    /// [`FinishReason::ContentFilter`]
+    fn finish_reason_error(&mut self) {}
+
+    /// When the finish reason received from OpenRouter is [`FinishReason::Length`]
+    fn finish_reason_length(&mut self) {}
+
+    /// Builds the reply chain from the message at the origin of the request
+    async fn build_reply_chain(&mut self, original_message: &DiscordMessage) -> Result<()> {
+        let mut current_message = original_message.to_owned();
+        let mut reply_chain: Vec<OpenRouterMessage> = vec![];
+
+        // starts with the OG message received from the user, then checks if there's a reply
+        // if there is one, we update the current_message and we check again
         while let Some(ref_message) = current_message.referenced_message.as_ref() {
-            if let Some(cached_message) = self.bot.custom_cache.get_message(ref_message.id).await {
-                reply_chain.push_back(cached_message.into());
-            } else {
-                let msg = self
-                    .bot
-                    .get_message(ref_message.id, self.message.channel_id)
-                    .await?;
-                reply_chain.push_back(msg);
-            }
-            current_message = ref_message.as_ref().clone();
-        }
-
-        for msg in reply_chain {
-            if msg.author.bot {
-                let assistant_message = ChatMessage::Assistant(
-                    AssistantMessageBuilder::default()
-                        .content(msg.content)
-                        .build()?,
-                );
-                chat_message_vec.push_back(assistant_message);
-            } else {
-                let user_message = ChatMessage::User(create_user_message(msg)?);
-                chat_message_vec.push_back(user_message);
-            }
-        }
-
-        Ok(chat_message_vec)
-    }
-
-    async fn handle_tool_call(&self, tool: &ToolCall) -> Result<ChatMessage> {
-        let tool = tool.clone();
-        let function = tool.function.name;
-
-        let mut tool_message_builder = ToolMessageBuilder::default();
-        debug!("Tool Name: {function}");
-        if function.contains("search") {
-            let result = self
-                .handle_tool_web_search(tool.function.arguments.clone())
+            let message = self
+                .bot
+                .get_message(ref_message.id, ref_message.channel_id)
                 .await?;
-            if let Some(res) = result {
-                tool_message_builder.content(res).tool_call_id(tool.id);
-            } else {
-                error!("Cannot send empty search results!");
-            }
-        } else {
-            error!("An invalid tool name was requested: {function}");
-        }
-
-        Ok(ChatMessage::Tool(tool_message_builder.build()?))
-    }
-
-    async fn handle_tool_web_search(&self, args: String) -> Result<Option<String>> {
-        debug!("Entering handle_tool_web_search...");
-        debug!(args);
-        let mut args = serde_json::from_str::<LLMContextRequest>(&args)
-            .inspect_err(|e| error!("There was an error while serializing the search ags: {e}"))?;
-
-        if args.query.is_none() {
-            args.query = args.queries.take().unwrap_or_default().into_iter().next();
-        }
-
-        debug!(args.query);
-        let request = LLMContextRequestBodyBuilder::default()
-            .query(args.query.unwrap_or_default())
-            .build()?;
-
-        debug!("Sending the search request...");
-        let search = request.send(self.bot.reqwest.clone()).await?;
-        let formatted_results = self.format_search_results(search).await?;
-        if formatted_results.is_empty() {
-            warn!("Formatted Results for Search are empty!");
-            Ok(None)
-        } else {
-            Ok(Option::from(formatted_results))
-        }
-    }
-
-    async fn format_search_results(&self, results: LLMContextResponse) -> Result<String> {
-        let mut parts = Vec::new();
-        /* let mut source: HashMap<String, serde_json::Value> = HashMap::new();
-        if let Some(_source) = results.sources {
-            source = _source;
-        }*/
-        if let Some(items) = results.grounding {
-            if let Some(generic) = items.generic {
-                for i in generic {
-                    let title = i.title.as_deref().unwrap_or("Unknown");
-                    let url = i.url.as_deref().unwrap_or("");
-                    let snippets = i.snippets.as_deref().unwrap_or(&[]);
-                    parts.push(format!("[{title}]({url})\n{}", snippets.join("\n")));
+            if message.author.bot {
+                match message.author.id == self.bot.config.identity.id() {
+                    true => reply_chain.push(
+                        AssistantMessage::builder()
+                            .content(MessageContent::from_text(&message.content))
+                            .build()
+                            .into_message(),
+                    ),
+                    false => {
+                        let content = self.build_user_message_content(&message).await;
+                        let user_message = UserMessage::builder()
+                            .content(content.0)
+                            .name(content.1)
+                            .build()
+                            .into_message();
+                        reply_chain.push(user_message);
+                    }
                 }
             } else {
-                warn!("Empty 'generic' results received!");
-                parts.push("Empty results!".to_string());
+                let content = self.build_user_message_content(&message).await;
+                let user_message = UserMessage::builder()
+                    .content(content.0)
+                    .name(content.1)
+                    .build()
+                    .into_message();
+                reply_chain.push(user_message);
             }
-            let result = parts.join("\n\n");
-            // debug!("Formatted results: {result}");
-            Ok(result)
-        } else {
-            error!("Error while formatting the search results!");
-            Ok(String::from(
-                "There was an error with the request. Please inform the user.",
-            ))
+            current_message = message;
         }
+
+        // Current the reply chain starts with the more recent messages. But we wanna send it in
+        // the natural reading order to the LLM so we reverse the chain.
+        reply_chain.reverse();
+        for reply in reply_chain {
+            // Now that the reply chain has been constructed in the right order, we can do a
+            // simple "push back" in the VecDeque
+            self.chat_message.push_back(reply)
+        }
+        Ok(())
+    }
+
+    async fn build_user_message_content(
+        &self,
+        message: &DiscordMessage,
+    ) -> (MessageContent, String) {
+        let mut content_part_vec: Vec<ContentPart> = Vec::new();
+        let name = self
+            .bot
+            .get_user_nickname(message.author.id)
+            .await
+            .unwrap_or("".to_string());
+        content_part_vec.push(ContentPart::from_text(format!(
+            "{} (ID: {}): {}",
+            name, message.author.id, message.content
+        )));
+        // will collect all the possible attachments (audio or video) from the message
+        for att in &message.attachments {
+            if let Some(content_type) = att.content_type.as_ref() {
+                if content_type.contains("image") {
+                    content_part_vec.push(ContentPart::from_image(&att.url));
+                }
+                if content_type.contains("video") {
+                    content_part_vec.push(ContentPart::from_video(&att.url))
+                }
+            }
+        }
+
+        // will collect all the possible GIF from the message
+        // since the bot can't "see" a GIF, we only send the thumbnail
+        for emb in &message.embeds {
+            if emb.kind == "gifv" {
+                content_part_vec.push(ContentPart::from_image(
+                    &emb.thumbnail.as_ref().unwrap().url,
+                ));
+            }
+        }
+
+        (MessageContent::from_parts(content_part_vec), name)
     }
 }

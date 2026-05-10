@@ -1,9 +1,5 @@
-use crate::{
-    Bot,
-    command::Handle,
-    game,
-    util::{InteractionExt, Response},
-};
+use crate::util::interaction::{InteractionExt, Response};
+use crate::{Bot, command::Handle, game};
 use anyhow::Result;
 use std::sync::Arc;
 use twilight_interactions::command::CreateCommand;

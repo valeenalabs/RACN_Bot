@@ -1,11 +1,11 @@
-use crate::openrouter_sdk::messages::AssistantMessage;
-use derive_new::new;
-use serde::{Deserialize, Serialize};
+use crate::message::AssistantMessage;
+use serde::Deserialize;
 use strum::{AsRefStr, Display, EnumIs};
 
+pub type OpenRouterResponse = Response;
 #[allow(clippy::too_many_arguments)]
-#[derive(new, Deserialize, Clone)]
-pub struct OpenRouterResponse {
+#[derive(Deserialize, Clone, Eq, PartialEq)]
+pub struct Response {
     /// List of completion choices
     pub choices: Vec<ChatChoice>,
     /// Unix timestamp of creation
@@ -19,18 +19,16 @@ pub struct OpenRouterResponse {
     pub system_fingerprint: Option<String>,
     /// Tier used by upstream provider
     pub service_tier: Option<String>,
-    pub usage: ChatUsage,
 }
 
 /// List of completion choices
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Eq, PartialEq)]
 pub struct ChatChoice {
     /// "stop" "length" "tool_calls" "content_filter" "error"
     pub finish_reason: FinishReason,
     pub message: AssistantMessage,
 }
-
-#[derive(Deserialize, Clone, Debug, Display, PartialEq, AsRefStr, EnumIs)]
+#[derive(Deserialize, Clone, Debug, Display, PartialEq, AsRefStr, EnumIs, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum FinishReason {
     #[serde(rename = "tool_calls")]
@@ -40,11 +38,4 @@ pub enum FinishReason {
     #[serde(rename = "content_filter")]
     ContentFilter,
     Error,
-}
-
-#[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
-pub struct ChatUsage {
-    pub prompt_tokens: u32,
-    pub completion_tokens: u32,
-    pub total_tokens: u32,
 }

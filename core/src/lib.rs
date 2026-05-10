@@ -1,5 +1,5 @@
 use crate::cache::CustomInMemoryCache;
-use crate::cache::custom_cache::cache::{Cacheable, CustomCache};
+use crate::cache::custom_cache::cache::CustomCache;
 use crate::command::register_commands;
 use crate::config::load::{BotConfig, load_config};
 use anyhow::{Context, Result};
@@ -11,8 +11,8 @@ use opentelemetry_sdk::trace::SdkTracerProvider;
 use serde::Deserialize;
 use std::sync::Arc;
 use std::time::Duration;
-use strum::{Display, EnumIs};
-use tracing::{error, warn};
+use strum::{AsRefStr, Display, EnumIs, EnumProperty};
+use tracing::warn;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::fmt::format::FmtSpan;
 use tracing_subscriber::fmt::layer;
@@ -20,14 +20,12 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use twilight_gateway::{EventTypeFlags, Shard, StreamExt};
 use twilight_http::Client as DiscordClient;
-use twilight_model::channel::Message;
 use twilight_model::gateway::event::EventType;
 use twilight_model::gateway::{Intents, ShardId};
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
+use twilight_model::id::marker::{ApplicationMarker, UserMarker};
 
 pub mod bookmark;
-pub mod brave_sdk;
 pub mod cache;
 pub mod command;
 pub mod config;
@@ -37,10 +35,9 @@ pub mod event;
 pub mod game;
 pub mod llm;
 pub mod misc;
-pub mod openrouter_sdk;
 pub mod util;
 
-#[derive(new)]
+#[derive(new, Debug)]
 pub struct Bot {
     pub http: DiscordClient,
     pub app_id: Id<ApplicationMarker>,
@@ -50,91 +47,21 @@ pub struct Bot {
     pub reqwest: reqwest::Client,
 }
 
-impl Bot {
-    async fn send_message(
-        &self,
-        content: impl Into<String>,
-        channel_id: Id<ChannelMarker>,
-    ) -> Result<Id<MessageMarker>> {
-        let msg = self
-            .http
-            .create_message(channel_id)
-            .content(&content.into())
-            .await?
-            .model()
-            .await
-            .inspect_err(|e| error!("There was an error sending the message: {e}"))?;
-
-        Ok(msg.id)
-    }
-
-    async fn send_response(
-        &self,
-        content: impl Into<String>,
-        message_id: Id<MessageMarker>,
-        channel_id: Id<ChannelMarker>,
-    ) -> Result<Id<MessageMarker>> {
-        let msg = self
-            .http
-            .create_message(channel_id)
-            .content(&content.into())
-            .reply(message_id)
-            .await?
-            .model()
-            .await
-            .inspect_err(|e| error!("There was an error sending the reply: {e}"))?;
-
-        Ok(msg.id)
-    }
-
-    async fn get_message(
-        &self,
-        message_id: Id<MessageMarker>,
-        channel_id: Id<ChannelMarker>,
-    ) -> Result<Message> {
-        if let Some(cached_message) = self.custom_cache.get_message(message_id).await {
-            Ok(cached_message.into())
-        } else {
-            let message = self
-                .http
-                .message(channel_id, message_id)
-                .await?
-                .model()
-                .await?;
-            self.custom_cache.cache_message(message.clone()).await?;
-            let bulk_messages = self
-                .http
-                .channel_messages(channel_id)
-                .limit(10)
-                .await?
-                .model()
-                .await?;
-            self.custom_cache.bulk_cache_messages(bulk_messages).await?;
-            Ok(message.clone())
-        }
-    }
-
-    async fn edit_message(
-        &self,
-        content: impl Into<String>,
-        message_id: Id<MessageMarker>,
-        channel_id: Id<ChannelMarker>,
-    ) -> Result<()> {
-        self.http
-            .update_message(channel_id, message_id)
-            .content(Some(&content.into()))
-            .await
-            .inspect_err(|e| error!("there was an error while editing the message: {e}"))?;
-
-        Ok(())
-    }
+#[derive(Clone, Display, PartialEq, EnumIs, Copy, Deserialize, Debug, EnumProperty, AsRefStr)]
+pub enum BotIdentity {
+    #[strum(props(id = "1390147658525573220"))]
+    Raccooneggs,
+    #[strum(props(id = "1397908718753943614"))]
+    Gooseeggs,
+    #[strum(props(id = "720712895029182464"))]
+    Raveneggs,
 }
 
-#[derive(Clone, Display, PartialEq, EnumIs, Copy, Deserialize)]
-pub enum BotIdentity {
-    Raccooneggs,
-    Gooseeggs,
-    Raveneggs,
+impl BotIdentity {
+    pub fn id(&self) -> Id<UserMarker> {
+        let id: u64 = self.get_str("id").unwrap().parse().unwrap();
+        Id::new(id)
+    }
 }
 
 // Handles all the bot starting boilerplate
@@ -162,7 +89,7 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
     let cache = CustomInMemoryCache::new();
     let custom_cache = CustomCache::new(db_pool);
     let app_id = http.current_user_application().await?.model().await?.id;
-    let config = load_config(bot_identity)?;
+    let config = load_config(bot_identity);
     let bot = &Arc::new(Bot::new(http, app_id, cache, custom_cache, config, reqwest));
 
     if bot_identity.is_raccooneggs() {
@@ -192,21 +119,20 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
     Ok(())
 }
 
-fn init_logging() -> Result<()> {
+fn init_logging() {
     let fmt_layer = layer()
         .with_target(false)
         .with_span_events(FmtSpan::FULL)
         .without_time()
         .compact();
 
-    let filter_layer = EnvFilter::try_new(dotenvy::var("RUST_LOG").unwrap_or("info".parse()?))?;
+    let filter_layer =
+        EnvFilter::try_new(dotenvy::var("RUST_LOG").unwrap_or("info".to_string())).unwrap();
 
     tracing_subscriber::registry()
         .with(filter_layer)
         .with(fmt_layer)
         .init();
-
-    Ok(())
 }
 
 pub fn init_tracing() -> SdkTracerProvider {

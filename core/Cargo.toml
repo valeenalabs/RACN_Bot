@@ -4,23 +4,23 @@ version = "0.1.0"
 edition = "2024"
 
 [lib]
-crate-type = ["rlib", "dylib"]
+crate-type = ["rlib"]
 
 [dependencies]
-anyhow = { version = "1.0.102"}
-tracing = { version = "0.1.44"}
-twilight-http = { version = "0.17.1"}
-twilight-model = { version = "0.17.1"}
-twilight-interactions = { version = "0.17.0"}
-twilight-util = {version = "0.17.0", features = ["full"]}
+anyhow = { version = "1.0.102" }
+tracing = { version = "0.1.44" }
+twilight-http = { version = "0.17.1" }
+twilight-model = { version = "0.17.1" }
+twilight-interactions = { version = "0.17.0" }
+twilight-util = { version = "0.17.0", features = ["full"] }
 twilight-cache-inmemory = "0.17.1"
 chrono = "0.4.44"
-confique = { version = "0.4.0", features = ["toml"]}
+confique = { version = "0.4.0", features = ["toml"] }
 regex = "1.12.3"
 fastrand = "2.4.1"
 strum = { version = "0.28.0", features = ["strum_macros", "derive"] }
-tokio = { version = "1.52.2", features = ["full"] }
-reqwest = { version = "0.13.3", features = ["json", "stream", "query", "gzip"]}
+tokio = { version = "1.52.3", features = ["full"] }
+reqwest = { version = "0.13.3", features = ["json", "stream", "query", "gzip"] }
 serde_json = "1.0.149"
 dotenvy = "0.15.7"
 derive-new = "0.7.0"
@@ -28,14 +28,16 @@ serde = { version = "1.0.228", features = ["derive"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter", "registry"] }
 rustls = { version = "*", features = ["ring"] }
 twilight-gateway = "0.17.1"
-derive_builder = "0.20.2"
-serde-inline-default = "1.0.1"
 toml = "1.1.2"
-opentelemetry-otlp = { version = "0.31.1", features = ["http-proto", "reqwest-client", "grpc-tonic"] }
-opentelemetry_sdk = { version = "0.31.0", features = ["rt-tokio"] }
-opentelemetry = "0.31.0"
+opentelemetry-otlp = { version = "0.32.0", features = ["http-proto", "reqwest-client", "grpc-tonic"] }
+opentelemetry_sdk = { version = "0.32.0", features = ["rt-tokio"] }
+opentelemetry = "0.32.0"
 tracing-opentelemetry = "0.32.1"
-opentelemetry-stdout = "0.31.0"
+opentelemetry-stdout = "0.32.0"
 sqlx = { version = "0.8.6", features = ["sqlite", "runtime-tokio-rustls", "derive", "macros", "migrate", "chrono",
 	"json"] }
 thiserror = "2.0.18"
+openrouter_sdk = { path = "../openrouter_sdk" }
+racn_brave_sdk = { path = "../racn_brave_sdk" }
+bon = "3.9.1"
+serde_test = "1.0.177"

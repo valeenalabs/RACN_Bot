@@ -1,6 +1,6 @@
 use crate::cache::custom_cache::cache::Cacheable;
 use crate::llm::request::LLMRequestHandler;
-use crate::misc::request_cat_fact;
+use crate::misc::get_cat_fact;
 use crate::{Bot, bookmark, command};
 use anyhow::Result;
 use regex::Regex;
@@ -81,8 +81,8 @@ async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
     fastrand::shuffle(&mut choice);
     match fastrand::choice(choice) {
         Some(1) => Ok(()),
-        Some(2) => Ok(LLMRequestHandler::new(bot.clone(), message.clone())
-            .create()
+        Some(2) => Ok(LLMRequestHandler::new(bot.clone())
+            .create(message.clone())
             .await?),
         Some(3) => {
             let mut meow_msg = [
@@ -112,7 +112,7 @@ async fn send_meow(bot: &Arc<Bot>, message: &Message) -> Result<()> {
             Ok(())
         }
         Some(4) => {
-            let cat_fact = request_cat_fact(bot.reqwest.clone()).await;
+            let cat_fact = get_cat_fact(bot.reqwest.clone()).await;
             let _ = bot.send_message(cat_fact, message.channel_id).await;
             Ok(())
         }
@@ -127,8 +127,8 @@ async fn handle_message_update(bot: &Arc<Bot>, message: Box<MessageUpdate>) -> R
 }
 
 async fn bot_mentioned(bot: &Arc<Bot>, message: &Message) -> Result<()> {
-    LLMRequestHandler::new(bot.clone(), message.clone())
-        .create()
+    LLMRequestHandler::new(bot.clone())
+        .create(message.clone())
         .await?;
     Ok(())
 }

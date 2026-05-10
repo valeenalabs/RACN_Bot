@@ -1,7 +1,5 @@
-use crate::{
-    Bot,
-    util::{InteractionExt, Response},
-};
+use crate::Bot;
+use crate::util::interaction::{InteractionExt, Response};
 use anyhow::{Context, Result};
 use std::sync::Arc;
 use twilight_interactions::command::{CommandModel, CreateCommand};
