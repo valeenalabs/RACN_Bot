@@ -16,7 +16,7 @@ use openrouter_sdk::response::FinishReason;
 use openrouter_sdk::tool::ToolCall;
 use std::collections::VecDeque;
 use std::sync::{Arc, LazyLock};
-use tracing::{debug, error};
+use tracing::{Instrument, debug, error, warn};
 use twilight_model::channel::Message as DiscordMessage;
 use twilight_model::id::Id;
 use twilight_model::id::marker::MessageMarker;
@@ -44,87 +44,107 @@ impl LLMRequestHandler {
     }
 
     pub async fn create(&mut self, message: DiscordMessage) -> Result<()> {
-        debug!("Received user request...");
-        let message_id = &message.id;
-        let channel_id = &message.channel_id;
-
-        self.chat_message.push_front(
-            SystemMessage::builder()
-                .content(self.bot.config.prompt.clone().into())
-                .build()
-                .into_message(),
-        );
-        self.build_reply_chain(&message).await?;
-        let user_msg_tuple = self.build_user_message_content(&message).await;
-        self.chat_message.push_back(
-            UserMessage::builder()
-                .content(user_msg_tuple.0)
-                .name(user_msg_tuple.1)
-                .build()
-                .into_message(),
+        let span = tracing::info_span!(
+            "llm_request",
+            session_id = %message.id,
+            channel_id = %message.channel_id,
+            bot = %self.bot.config.identity
         );
 
-        loop {
-            debug!("Entering the loop");
-            let client = OpenRouterClient::builder()
-                .messages(self.chat_message.clone())
-                .model_parameters(self.bot.config.parameters.clone())
-                .reqwest(self.bot.reqwest.clone())
-                .api_key(&*OPENROUTER_API_KEY)
-                .build();
+        async move {
+            debug!("Received request from {}", message.author.id);
+            let message_id = &message.id;
+            let channel_id = &message.channel_id;
 
-            // Response received from OpenRouter.
-            let response = client.send().await.inspect_err(|e| error!("{e}"))?;
+            self.chat_message.push_front(
+                SystemMessage::builder()
+                    .content(self.bot.config.prompt.clone().into())
+                    .build()
+                    .into_message(),
+            );
+            self.build_reply_chain(&message).await?;
+            let user_msg_tuple = self.build_user_message_content(&message).await;
+            self.chat_message.push_back(
+                UserMessage::builder()
+                    .content(user_msg_tuple.0)
+                    .name(user_msg_tuple.1)
+                    .build()
+                    .into_message(),
+            );
 
-            // The LLM choice. Will always be the first.
-            let choice = response
-                .choices
-                .first()
-                .ok_or_else(|| HandlerError::NoChoice {
-                    model: self.bot.config.parameters.model.clone(),
-                    identity: self.bot.config.identity.to_string(),
-                    message_id: message.id.to_string(),
-                })
-                .inspect_err(|e| error!("{e}"))?;
+            let mut iteration = 0_u32;
+            loop {
+                iteration += 1;
+                let loop_span = tracing::debug_span!("llm_loop_operation", iteration);
+                let _guard = loop_span.enter();
 
-            debug!("Finish reason: {}", choice.finish_reason.to_string());
-            let finish_reason = &choice.finish_reason;
-            match finish_reason {
-                FinishReason::Stop => {
-                    let message_content = choice.message.content.to_owned().unwrap();
-                    let text = message_content.get_text();
-                    // if a placeholder response has been sent (like for tool call), we update it.
-                    // otherwise, send a new message
-                    if let Some(response_id) = self.placeholder_response {
-                        let _ = self.bot.edit_message(text, response_id, *channel_id).await;
-                    } else {
-                        let _ = self.bot.send_response(text, *message_id, *channel_id).await;
+                debug!("Entering the loop");
+                let client = OpenRouterClient::builder()
+                    .messages(self.chat_message.clone())
+                    .model_parameters(self.bot.config.parameters.clone())
+                    .reqwest(self.bot.reqwest.clone())
+                    .api_key(&*OPENROUTER_API_KEY)
+                    .build();
+
+                // Response received from OpenRouter.
+                let response = client
+                    .send()
+                    .instrument(tracing::debug_span!("openrouter_send"))
+                    .await
+                    .inspect_err(|e| error!("{e}"))?;
+
+                // The LLM choice. Will always be the first.
+                let choice = response
+                    .choices
+                    .first()
+                    .ok_or_else(|| HandlerError::NoChoice {
+                        model: self.bot.config.parameters.model.clone(),
+                        identity: self.bot.config.identity.to_string(),
+                        message_id: message.id.to_string(),
+                    })
+                    .inspect_err(|e| error!("{e}"))?;
+
+                debug!("Finish reason: {}", choice.finish_reason.to_string());
+                let finish_reason = &choice.finish_reason;
+                match finish_reason {
+                    FinishReason::Stop => {
+                        let message_content = choice.message.content.to_owned().unwrap();
+                        let text = message_content.get_text();
+                        // if a placeholder response has been sent (like for tool call), we update it.
+                        // otherwise, send a new message
+                        if let Some(response_id) = self.placeholder_response {
+                            let _ = self.bot.edit_message(text, response_id, *channel_id).await;
+                        } else {
+                            let _ = self.bot.send_response(text, *message_id, *channel_id).await;
+                        }
+                        break;
                     }
-                    break;
-                }
-                FinishReason::ToolCalls => {
-                    // sending a placeholder response that will be edited later
-                    if self.placeholder_response.is_none() {
-                        self.placeholder_response = Some(
-                            self.bot
-                                .send_response(PLACEHOLDER_RESPONSE, *message_id, *channel_id)
-                                .await?,
-                        );
-                    }
+                    FinishReason::ToolCalls => {
+                        // sending a placeholder response that will be edited later
+                        if self.placeholder_response.is_none() {
+                            self.placeholder_response = Some(
+                                self.bot
+                                    .send_response(PLACEHOLDER_RESPONSE, *message_id, *channel_id)
+                                    .await?,
+                            );
+                        }
 
-                    self.finish_reason_tool_call(choice.message.tool_calls.to_owned())
-                        .await
+                        self.finish_reason_tool_call(choice.message.tool_calls.to_owned())
+                            .await?
+                    }
+                    // some catch-all
+                    FinishReason::Error | FinishReason::ContentFilter => self.finish_reason_error(),
+                    FinishReason::Length => self.finish_reason_length(),
                 }
-                // some catch-all
-                FinishReason::Error | FinishReason::ContentFilter => self.finish_reason_error(),
-                FinishReason::Length => self.finish_reason_length(),
             }
-        }
 
-        Ok(())
+            Ok(())
+        }
+        .instrument(span)
+        .await
     }
 
-    async fn finish_reason_tool_call(&mut self, tool_call: Option<Vec<ToolCall>>) {
+    async fn finish_reason_tool_call(&mut self, tool_call: Option<Vec<ToolCall>>) -> Result<()> {
         let tool_calls = &tool_call.unwrap_or_default();
         let tool_call_handler = ToolCallHandler::new(self.bot.reqwest.clone());
 
@@ -135,13 +155,17 @@ impl LLMRequestHandler {
             let function = &tool.function;
             let tool_id = &tool.id;
             let args = &function.arguments;
-            if tool.id.contains("search") {
-                let result = tool_call_handler
+            let result = match function.name.as_str() {
+                "google_search" | "brave_search" | "search" => tool_call_handler
                     .web_search(args, &BRAVE_API_KEY)
                     .await
-                    .unwrap_or(String::from("Empty results or tool error"));
-                tool_results.push((result, tool_id.to_owned()));
-            }
+                    .unwrap_or_else(|e| format!("Tool error: {e}")),
+                _ => {
+                    warn!("Unknown tool name: {}", function.name);
+                    "Unknown tool name".to_string()
+                }
+            };
+            tool_results.push((result, tool_id.to_owned()));
         }
         let assistant_message = AssistantMessage::builder()
             .tool_calls(tool_calls.to_owned())
@@ -149,14 +173,16 @@ impl LLMRequestHandler {
             .into_message();
         self.chat_message.push_back(assistant_message);
 
-        for result in tool_results {
+        for (content, id) in tool_results {
             let tool_message = ToolMessage::builder()
-                .content(result.0.into())
-                .tool_call_id(result.1)
+                .content(content.into())
+                .tool_call_id(id)
                 .build()
                 .into_message();
             self.chat_message.push_back(tool_message);
         }
+
+        Ok(())
     }
 
     /// When the finish reason received from OpenRouter is [`FinishReason::Error`] or
@@ -174,10 +200,9 @@ impl LLMRequestHandler {
         // starts with the OG message received from the user, then checks if there's a reply
         // if there is one, we update the current_message and we check again
         while let Some(ref_message) = current_message.referenced_message.as_ref() {
-            let message = self
-                .bot
-                .get_message(ref_message.id, ref_message.channel_id)
-                .await?;
+            let ref_id = ref_message.id;
+            let ref_channel_id = ref_message.channel_id;
+            let message = self.bot.get_message(ref_id, ref_channel_id).await?;
             if message.author.bot {
                 match message.author.id == self.bot.config.identity.id() {
                     true => reply_chain.push(
@@ -187,20 +212,20 @@ impl LLMRequestHandler {
                             .into_message(),
                     ),
                     false => {
-                        let content = self.build_user_message_content(&message).await;
+                        let (content, name) = self.build_user_message_content(&message).await;
                         let user_message = UserMessage::builder()
-                            .content(content.0)
-                            .name(content.1)
+                            .content(content)
+                            .name(name)
                             .build()
                             .into_message();
                         reply_chain.push(user_message);
                     }
                 }
             } else {
-                let content = self.build_user_message_content(&message).await;
+                let (content, name) = self.build_user_message_content(&message).await;
                 let user_message = UserMessage::builder()
-                    .content(content.0)
-                    .name(content.1)
+                    .content(content)
+                    .name(name)
                     .build()
                     .into_message();
                 reply_chain.push(user_message);
