@@ -122,7 +122,7 @@ pub async fn run(bot_identity: BotIdentity) -> Result<()> {
 fn init_logging() {
     let fmt_layer = layer()
         .with_target(false)
-        .with_span_events(FmtSpan::FULL)
+        .with_span_events(FmtSpan::CLOSE)
         .without_time()
         .compact();
 
