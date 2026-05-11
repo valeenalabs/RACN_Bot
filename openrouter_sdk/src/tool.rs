@@ -1,12 +1,12 @@
-use bon::{Builder, bon};
+use bon::Builder;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use strum::{Display, EnumString, IntoStaticStr};
 
-#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(untagged)]
 pub enum Tool {
-    Function(FunctionTool),
+    Function(FunctionToolWrapper),
     OpenRouter(OpenRouterTool),
 }
 
@@ -18,28 +18,45 @@ pub struct OpenRouterTool {
     pub parameters: HashMap<String, String>,
 }
 
-#[derive(Builder, Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
+#[derive(Builder, Serialize, Deserialize, Debug, Clone)]
+pub struct FunctionToolWrapper {
+    #[serde(rename = "type")]
+    #[builder(default = "function".to_string(), setters(vis = ""))]
+    tool_type: String,
+    pub function: FunctionDefinition,
+}
+
+#[derive(Builder, Serialize, Deserialize, Debug, Clone)]
 #[builder(on(String, into))]
-pub struct FunctionTool {
-    pub name: String,
-    pub description: String,
-    pub required: Vec<String>,
-    #[builder(setters(vis = ""))]
+pub struct FunctionDefinition {
+    name: String,
+    description: String,
+    parameters: FunctionParameters,
+}
+
+#[derive(Builder, Serialize, Deserialize, Debug, Clone)]
+pub struct FunctionParameters {
+    #[serde(rename = "type")]
+    #[builder(default = "object".to_string(), setters(vis = ""))]
+    parameters_type: String,
     pub properties: HashMap<String, ParameterProperty>,
+    #[builder(default = vec![])]
+    pub required: Vec<String>,
 }
 
 #[derive(Builder, Serialize, Deserialize, Debug, Clone, Eq, PartialEq)]
-#[builder(on(String, into))]
 pub struct ParameterProperty {
     #[serde(rename = "type")]
     pub property_type: PropertyType,
+    #[builder(into)]
     pub description: String,
-    pub items: Option<ItemProperty>,
+    items: Option<ItemProperty>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
+#[derive(Builder, Serialize, Deserialize, Clone, Debug, Eq, PartialEq)]
 pub struct ItemProperty {
     #[serde(rename = "type")]
+    #[builder(into)]
     pub items_type: String,
 }
 
@@ -61,11 +78,12 @@ pub struct ToolCallFunction {
 }
 
 #[derive(
-    Serialize, Deserialize, Clone, Debug, EnumString, Display, IntoStaticStr, Eq, PartialEq,
+    Serialize, Deserialize, Clone, Debug, EnumString, Display, IntoStaticStr, Eq, PartialEq, Default,
 )]
 #[strum(serialize_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
 pub enum PropertyType {
+    #[default]
     String,
     Number,
     Integer,

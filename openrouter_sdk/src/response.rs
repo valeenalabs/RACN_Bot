@@ -1,7 +1,5 @@
-use crate::error::OpenRouterError;
 use crate::message::AssistantMessage;
 use serde::Deserialize;
-use std::io::Error;
 use strum::{AsRefStr, Display, EnumIs};
 
 pub type OpenRouterResponse = Response;
