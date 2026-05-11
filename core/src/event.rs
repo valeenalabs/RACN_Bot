@@ -127,6 +127,9 @@ async fn handle_message_update(bot: &Arc<Bot>, message: Box<MessageUpdate>) -> R
 }
 
 async fn bot_mentioned(bot: &Arc<Bot>, message: &Message) -> Result<()> {
+    if message.author.bot {
+        return Ok(());
+    }
     LLMRequestHandler::new(bot.clone())
         .create(message.clone())
         .await?;
