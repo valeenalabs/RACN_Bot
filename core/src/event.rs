@@ -137,7 +137,7 @@ pub async fn handle_message_create(bot: &Arc<Bot>, message: Box<MessageCreate>) 
     bot.custom_cache.cache_message(message.clone()).await?;
     //   let message = bot.twilight_cache.message(message.id).unwrap();
     // because I don't want an infinite loop of the boot answering itself
-    if message.author.bot && message.channel_id.get() != 1484952051916996819 {
+    if message.author.bot {
         return Ok(());
     }
 
