@@ -1,4 +1,12 @@
-use openrouter_sdk::tool::{FunctionTool, OpenRouterTool, ParameterProperty, PropertyType, Tool};
+use openrouter_sdk::tool::{
+    FunctionDefinition,
+    FunctionParameters,
+    FunctionToolWrapper,
+    OpenRouterTool,
+    ParameterProperty,
+    PropertyType,
+    Tool,
+};
 use std::collections::HashMap;
 
 pub fn search_tool() -> Tool {
@@ -12,41 +20,50 @@ pub fn search_tool() -> Tool {
 query.";
     const QUERIES_DESC: &str = "The search queries terms. Maximum of 400 characters and 50 words \
 	per query. Maximum 2 queries.";
-    Tool::Function(FunctionTool {
-        name: TOOL_NAME.into(),
-        description: TOOL_DESC.into(),
-        required: vec![],
-        properties: HashMap::from([
-            (
-                "query".into(),
-                ParameterProperty::builder()
-                    .property_type(PropertyType::String)
-                    .description(QUERY_DESC)
+    Tool::Function(
+        FunctionToolWrapper::builder()
+            .function(
+                FunctionDefinition::builder()
+                    .name(TOOL_NAME)
+                    .description(TOOL_DESC)
+                    .parameters(
+                        FunctionParameters::builder()
+                            .properties(HashMap::from([
+                                (
+                                    "query".into(),
+                                    ParameterProperty::builder()
+                                        .property_type(PropertyType::String)
+                                        .description(QUERY_DESC)
+                                        .build(),
+                                ),
+                                (
+                                    "queries".into(),
+                                    ParameterProperty::builder()
+                                        .property_type(PropertyType::Array)
+                                        .description(QUERIES_DESC)
+                                        .build(),
+                                ),
+                                (
+                                    "country".into(),
+                                    ParameterProperty::builder()
+                                        .property_type(PropertyType::String)
+                                        .description(COUNTRY_DESC)
+                                        .build(),
+                                ),
+                                (
+                                    "search_lang".into(),
+                                    ParameterProperty::builder()
+                                        .property_type(PropertyType::String)
+                                        .description(SEARCH_LANG_DESC)
+                                        .build(),
+                                ),
+                            ]))
+                            .build(),
+                    )
                     .build(),
-            ),
-            (
-                "queries".into(),
-                ParameterProperty::builder()
-                    .property_type(PropertyType::Array)
-                    .description(QUERIES_DESC)
-                    .build(),
-            ),
-            (
-                "country".into(),
-                ParameterProperty::builder()
-                    .property_type(PropertyType::String)
-                    .description(COUNTRY_DESC)
-                    .build(),
-            ),
-            (
-                "search_lang".into(),
-                ParameterProperty::builder()
-                    .property_type(PropertyType::String)
-                    .description(SEARCH_LANG_DESC)
-                    .build(),
-            ),
-        ]),
-    })
+            )
+            .build(),
+    )
 }
 
 pub fn datetime_tool() -> Tool {
