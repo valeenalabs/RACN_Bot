@@ -6,6 +6,7 @@ use openrouter_sdk::client::Client as OpenRouterClient;
 use openrouter_sdk::message::{
     AssistantMessage,
     ContentPart,
+    DeveloperMessage,
     Message as OpenRouterMessage,
     MessageContent,
     SystemMessage,
@@ -53,8 +54,8 @@ impl LLMRequestHandler {
 
         async move {
             debug!("Received request from {}", message.author.id);
-            let message_id = &message.id;
-            let channel_id = &message.channel_id;
+            let message_id = message.id;
+            let channel_id = message.channel_id;
 
             self.chat_message.push_front(
                 SystemMessage::builder()
@@ -62,15 +63,9 @@ impl LLMRequestHandler {
                     .build()
                     .into_message(),
             );
-            self.build_reply_chain(&message).await?;
-            let user_msg_tuple = self.build_user_message_content(&message).await;
-            self.chat_message.push_back(
-                UserMessage::builder()
-                    .content(user_msg_tuple.0)
-                    .name(user_msg_tuple.1)
-                    .build()
-                    .into_message(),
-            );
+
+            // Ownership of message is given to build_reply_chain
+            self.build_reply_chain(message).await?;
 
             let mut iteration = 0_u32;
             loop {
@@ -100,7 +95,7 @@ impl LLMRequestHandler {
                     .ok_or_else(|| HandlerError::NoChoice {
                         model: self.bot.config.parameters.model.clone(),
                         identity: self.bot.config.identity.to_string(),
-                        message_id: message.id.to_string(),
+                        message_id: message_id.to_string(),
                     })
                     .inspect_err(|e| error!("{e}"))?;
 
@@ -113,9 +108,9 @@ impl LLMRequestHandler {
                         // if a placeholder response has been sent (like for tool call), we update it.
                         // otherwise, send a new message
                         if let Some(response_id) = self.placeholder_response {
-                            let _ = self.bot.edit_message(text, response_id, *channel_id).await;
+                            let _ = self.bot.edit_message(text, response_id, channel_id).await;
                         } else {
-                            let _ = self.bot.send_response(text, *message_id, *channel_id).await;
+                            let _ = self.bot.send_response(text, message_id, channel_id).await;
                         }
                         break;
                     }
@@ -124,7 +119,7 @@ impl LLMRequestHandler {
                         if self.placeholder_response.is_none() {
                             self.placeholder_response = Some(
                                 self.bot
-                                    .send_response(PLACEHOLDER_RESPONSE, *message_id, *channel_id)
+                                    .send_response(PLACEHOLDER_RESPONSE, message_id, channel_id)
                                     .await?,
                             );
                         }
@@ -193,53 +188,42 @@ impl LLMRequestHandler {
     fn finish_reason_length(&mut self) {}
 
     /// Builds the reply chain from the message at the origin of the request
-    async fn build_reply_chain(&mut self, original_message: &DiscordMessage) -> Result<()> {
-        let mut current_message = original_message.to_owned();
-        let mut reply_chain: Vec<OpenRouterMessage> = vec![];
+    async fn build_reply_chain(&mut self, original_message: DiscordMessage) -> Result<()> {
+        let mut discord_reply_chain: Vec<DiscordMessage> = vec![];
+        discord_reply_chain.push(original_message);
 
-        // starts with the OG message received from the user, then checks if there's a reply
-        // if there is one, we update the current_message and we check again
-        while let Some(ref_message) = current_message.referenced_message.as_ref() {
-            let ref_id = ref_message.id;
-            let ref_channel_id = ref_message.channel_id;
-            let message = self.bot.get_message(ref_id, ref_channel_id).await?;
-            if message.author.bot {
-                match message.author.id == self.bot.config.identity.id() {
-                    true => reply_chain.push(
-                        AssistantMessage::builder()
-                            .content(MessageContent::from_text(&message.content))
-                            .build()
-                            .into_message(),
-                    ),
-                    false => {
-                        let (content, name) = self.build_user_message_content(&message).await;
-                        let user_message = UserMessage::builder()
-                            .content(content)
-                            .name(name)
-                            .build()
-                            .into_message();
-                        reply_chain.push(user_message);
-                    }
-                }
+        while let Some(msg) = discord_reply_chain.last() {
+            if let Some(ref_msg) = msg.referenced_message.as_ref() {
+                let ref_id = ref_msg.id;
+                let ref_channel_id = ref_msg.channel_id;
+                let discord_message = self.bot.get_message(ref_id, ref_channel_id).await?;
+                discord_reply_chain.push(discord_message);
             } else {
-                let (content, name) = self.build_user_message_content(&message).await;
-                let user_message = UserMessage::builder()
-                    .content(content)
-                    .name(name)
-                    .build()
-                    .into_message();
-                reply_chain.push(user_message);
+                break;
             }
-            current_message = message;
         }
 
-        // Current the reply chain starts with the more recent messages. But we wanna send it in
-        // the natural reading order to the LLM so we reverse the chain.
-        reply_chain.reverse();
-        for reply in reply_chain {
-            // Now that the reply chain has been constructed in the right order, we can do a
-            // simple "push back" in the VecDeque
-            self.chat_message.push_back(reply)
+        discord_reply_chain.reverse();
+        for msg in discord_reply_chain {
+            // If the message comes from the bot received the request
+            if self.bot.config.identity.id() == msg.author.id.get() {
+                let assistant_message = AssistantMessage::builder()
+                    .content(MessageContent::from_text(&msg.content))
+                    .build()
+                    .into_message();
+                self.chat_message.push_back(assistant_message);
+            } else {
+                // Receives the MessageContent and the display name of the user
+                let (content, display_name) = self.build_user_message_content(&msg).await;
+                // TODO: build a better solution eventually
+                let _msg = UserMessage::builder()
+                    .content(content)
+                    .name(display_name)
+                    .build()
+                    .into_message();
+
+                self.chat_message.push_back(_msg);
+            }
         }
         Ok(())
     }
