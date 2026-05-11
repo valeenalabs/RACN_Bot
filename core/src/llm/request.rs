@@ -19,7 +19,7 @@ use std::sync::{Arc, LazyLock};
 use tracing::{Instrument, debug, error, warn};
 use twilight_model::channel::Message as DiscordMessage;
 use twilight_model::id::Id;
-use twilight_model::id::marker::MessageMarker;
+use twilight_model::id::marker::{ChannelMarker, MessageMarker};
 
 // Yes it's not really a good way to do so. Do I care for now? No.
 static OPENROUTER_API_KEY: LazyLock<String> =
@@ -30,7 +30,7 @@ const PLACEHOLDER_RESPONSE: &str = "*cooking your answer...*";
 #[derive(Debug)]
 pub struct LLMRequestHandler {
     bot: Arc<Bot>,
-    placeholder_response: Option<Id<MessageMarker>>,
+    placeholder_response: (Option<Id<MessageMarker>>, Option<Id<ChannelMarker>>),
     chat_message: VecDeque<OpenRouterMessage>,
 }
 
@@ -38,7 +38,7 @@ impl LLMRequestHandler {
     pub fn new(bot: Arc<Bot>) -> Self {
         Self {
             bot,
-            placeholder_response: None,
+            placeholder_response: (None, None),
             chat_message: VecDeque::new(),
         }
     }
@@ -85,7 +85,7 @@ impl LLMRequestHandler {
                     .send()
                     .instrument(tracing::debug_span!("openrouter_send"))
                     .await
-	                .map_err(|arg0: anyhow::Error| HandlerError::RequestFailed)?;
+                    .inspect_err(|e| error!("{e}"))?;
 
                 // The LLM choice. Will always be the first.
                 let choice = response
@@ -96,19 +96,21 @@ impl LLMRequestHandler {
                         identity: self.bot.config.identity.to_string(),
                         message_id: message_id.to_string(),
                     })
-	                .map_err(|e| HandlerError::RequestFailed)
-                    .inspect_err(|e| error!("{e}"));
+                    .inspect_err(|e| error!("{e}"))?;
 
-                debug!("Finish reason: {}", choice.finish_reason.to_string());
                 let finish_reason = &choice.finish_reason;
+                debug!("Finish reason: {}", finish_reason.to_string());
+
                 match finish_reason {
                     FinishReason::Stop => {
                         let message_content = choice.message.content.to_owned().unwrap();
                         let text = message_content.get_text();
                         // if a placeholder response has been sent (like for tool call), we update it.
                         // otherwise, send a new message
-                        if let Some(response_id) = self.placeholder_response {
-                            let _ = self.bot.edit_message(text, response_id, channel_id).await;
+                        if let Some(res_id) = self.placeholder_response.0
+                            && let Some(channel_id) = self.placeholder_response.1
+                        {
+                            let _ = self.bot.edit_message(text, res_id, channel_id).await;
                         } else {
                             let _ = self.bot.send_response(text, message_id, channel_id).await;
                         }
@@ -116,19 +118,22 @@ impl LLMRequestHandler {
                     }
                     FinishReason::ToolCalls => {
                         // sending a placeholder response that will be edited later
-                        if self.placeholder_response.is_none() {
-                            self.placeholder_response = Some(
-                                self.bot
-                                    .send_response(PLACEHOLDER_RESPONSE, message_id, channel_id)
-                                    .await?,
-                            );
+                        if self.placeholder_response.0.is_none() {
+                            let res = self
+                                .bot
+                                .send_response(PLACEHOLDER_RESPONSE, message_id, channel_id)
+                                .await?;
+                            self.placeholder_response = (Some(res), Some(channel_id));
                         }
 
                         self.finish_reason_tool_call(choice.message.tool_calls.to_owned())
                             .await?
                     }
                     // some catch-all
-                    FinishReason::Error => self.finish_reason_error(),
+                    FinishReason::Error => {
+                        self.finish_reason_error(choice.message.to_owned()).await
+                    }
+                    FinishReason::ContentFilter => {}
                     FinishReason::Length => self.finish_reason_length(),
                 }
             }
@@ -151,18 +156,20 @@ impl LLMRequestHandler {
             let tool_id = &tool.id;
             let args = &function.arguments;
             debug!("function name: {}", function.name);
-            let result = match function.name.as_str() {
-                "google_search" | "brave_search" | "search" | "web_search" | "tool_web_search" => {
-                    tool_call_handler
-                        .web_search(args, &BRAVE_API_KEY)
-                        .await
-                        .unwrap_or_else(|e| format!("Tool error: {e}"))
-                }
-                _ => {
-                    warn!("Unknown tool name: {}", function.name);
-                    "Unknown tool name".to_string()
-                }
+            // I know it isn't a good way to find the function name but Gemini always manages to
+            // fail the more structured way and I can't document every stupid tool name it can
+            // invent.
+            let result = if function.name.as_str().contains("search") {
+                debug!("Calling web search...");
+                tool_call_handler
+                    .web_search(args, &BRAVE_API_KEY)
+                    .await
+                    .unwrap_or_else(|e| format!("Tool error: {e}"))
+            } else {
+                warn!("Unknown tool name: {}", function.name);
+                "Unknown tool name".to_string()
             };
+
             tool_results.push((result, tool_id.to_owned()));
         }
         let assistant_message = AssistantMessage::builder()
@@ -185,8 +192,16 @@ impl LLMRequestHandler {
 
     /// When the finish reason received from OpenRouter is [`FinishReason::Error`] or
     /// [`FinishReason::ContentFilter`]
-    fn finish_reason_error(&mut self, e: anyhow::Error) {
-	    let message = format!("There was en error with the request: {}", e.)
+    async fn finish_reason_error(&mut self, msg: AssistantMessage) {
+        let content = msg
+            .content
+            .unwrap_or_else(|| MessageContent::from_text("Error"));
+        let text = content.get_text();
+        if let Some(res_id) = self.placeholder_response.0
+            && let Some(channel_id) = self.placeholder_response.1
+        {
+            let _ = self.bot.edit_message(text, res_id, channel_id).await;
+        }
     }
 
     /// When the finish reason received from OpenRouter is [`FinishReason::Length`]

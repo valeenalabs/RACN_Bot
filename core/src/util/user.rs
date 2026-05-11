@@ -1,5 +1,4 @@
 use crate::Bot;
-use twilight_http::Client;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
