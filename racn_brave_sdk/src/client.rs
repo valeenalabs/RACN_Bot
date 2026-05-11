@@ -6,8 +6,10 @@ use crate::llm_context::request::{
     SizeParameters,
 };
 use crate::llm_context::response;
+use anyhow::bail;
 use bon::Builder;
 use serde::{Deserialize, Serialize};
+use tracing::error;
 
 #[derive(Serialize, Deserialize, Builder, Debug)]
 pub struct BraveRequest {
@@ -32,8 +34,7 @@ impl BraveClient {
         let api_key = api_key.into();
         Self { reqwest, api_key }
     }
-    pub async fn search(&self, req: &BraveRequest) -> anyhow::Result<response::Grounding> {
-        // TODO: put the url
+    pub async fn search(&self, req: &BraveRequest) -> anyhow::Result<response::Response> {
         const API_URL: &str = "https://api.search.brave.com/res/v1/llm/context";
 
         let response = self
@@ -48,8 +49,21 @@ impl BraveClient {
             .await
             .map_err(BraveAPIError::Request)?;
 
-        let body_text = response.text().await.map_err(BraveAPIError::Request)?;
+        let body_text = response
+            .text()
+            .await
+            .map_err(BraveAPIError::Request)
+            .inspect_err(|e| error!("BRAVE ERROR: {e}"))?;
 
-        Ok(serde_json::from_str::<response::Grounding>(&body_text).map_err(BraveAPIError::Json)?)
+        //debug!(body_text);
+
+        let ser = serde_json::from_str::<response::Response>(&body_text);
+
+        //debug!("***BRAVE_CLIENT RESPONSE***: {ser:?}");
+
+        match ser {
+            Ok(res) => Ok(res),
+            Err(e) => bail!("Error with the Brave Response deserializing: {e}"),
+        }
     }
 }

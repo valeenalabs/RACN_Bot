@@ -11,7 +11,7 @@ pub type BraveFilterParameters = request::FilterParameters;
 pub type BraveLocationHeaders = request::LocationHeaders;
 
 // RESPONSE TYPES
-pub type BraveResponse = response::Grounding;
+pub type BraveResponse = response::Response;
 
 pub mod request {
     /// Context Size Guidelines
@@ -116,6 +116,12 @@ pub mod response {
     /// Map/place results (only with local recall enabled)
     pub type MapItem = GroundingItem;
 
+    #[derive(Debug, Deserialize)]
+    pub struct Response {
+        pub grounding: Grounding,
+        pub sources: Option<Sources>,
+    }
+
     /// Container for all grounding content by type
     #[derive(Debug, Deserialize, PartialEq, Eq)]
     pub struct Grounding {
@@ -129,6 +135,7 @@ pub mod response {
 
     #[derive(Debug, Deserialize, PartialEq, Eq)]
     pub struct GroundingItem {
+        pub name: Option<String>,
         /// Source URL
         pub url: Option<String>,
         /// Page title
@@ -160,7 +167,7 @@ pub mod response {
 /// disabled  No threshold filtering — return all extracted content
 /// ```
 #[derive(Default, Debug, PartialEq, Eq, Serialize, Deserialize, EnumString, EnumIs, Display)]
-#[serde(untagged, rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
 pub enum ContextThresholdMode {
     /// Higher threshold — fewer but more relevant results
     #[default]
@@ -173,7 +180,7 @@ pub enum ContextThresholdMode {
     Disabled,
 }
 #[derive(Serialize, Deserialize, Clone, Debug, EnumIter, EnumString, Display, Default)]
-#[serde(rename_all = "lowercase", untagged)]
+#[serde(rename_all = "lowercase")]
 pub enum SearchLang {
     AR,
     EU,
@@ -240,7 +247,7 @@ pub enum SearchLang {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, EnumIter, EnumString, Display, Default)]
-#[serde(rename_all = "UPPERCASE", untagged)]
+#[serde(rename_all = "UPPERCASE")]
 pub enum Country {
     AR,
     AU,
