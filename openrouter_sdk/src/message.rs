@@ -21,22 +21,6 @@ impl SystemMessage {
 
 #[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Builder)]
 #[builder(on(String, into))]
-pub struct DeveloperMessage {
-    #[builder(default = "developer")]
-    role: String,
-    pub content: MessageContent,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-}
-
-impl DeveloperMessage {
-    pub fn into_message(self) -> Message {
-        Message::Developer(self)
-    }
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Eq, PartialEq, Builder)]
-#[builder(on(String, into))]
 pub struct UserMessage {
     #[builder(default = "user")]
     role: String,
@@ -91,7 +75,6 @@ impl ToolMessage {
 #[serde(untagged)]
 pub enum Message {
     System(SystemMessage),
-    Developer(DeveloperMessage),
     User(UserMessage),
     Assistant(AssistantMessage),
     Tool(ToolMessage),
@@ -512,29 +495,6 @@ mod tests {
                 },
                 Token::Str("content"),
                 Token::Str("hello!"),
-                Token::StructEnd,
-            ],
-        );
-    }
-
-    // DeveloperMessage
-
-    #[test]
-    fn developer_message_no_name() {
-        let msg = DeveloperMessage {
-            role: "developer".to_string(),
-            content: MessageContent::from_text("dev instructions"),
-            name: None,
-        };
-        assert_tokens(
-            &msg,
-            &[
-                Token::Struct {
-                    name: "DeveloperMessage",
-                    len: 1,
-                },
-                Token::Str("content"),
-                Token::Str("dev instructions"),
                 Token::StructEnd,
             ],
         );

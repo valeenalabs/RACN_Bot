@@ -6,7 +6,6 @@ use openrouter_sdk::client::Client as OpenRouterClient;
 use openrouter_sdk::message::{
     AssistantMessage,
     ContentPart,
-    DeveloperMessage,
     Message as OpenRouterMessage,
     MessageContent,
     SystemMessage,
@@ -86,7 +85,7 @@ impl LLMRequestHandler {
                     .send()
                     .instrument(tracing::debug_span!("openrouter_send"))
                     .await
-                    .inspect_err(|e| error!("{e}"))?;
+	                .map_err(|arg0: anyhow::Error| HandlerError::RequestFailed)?;
 
                 // The LLM choice. Will always be the first.
                 let choice = response
@@ -97,7 +96,8 @@ impl LLMRequestHandler {
                         identity: self.bot.config.identity.to_string(),
                         message_id: message_id.to_string(),
                     })
-                    .inspect_err(|e| error!("{e}"))?;
+	                .map_err(|e| HandlerError::RequestFailed)
+                    .inspect_err(|e| error!("{e}"));
 
                 debug!("Finish reason: {}", choice.finish_reason.to_string());
                 let finish_reason = &choice.finish_reason;
@@ -128,7 +128,7 @@ impl LLMRequestHandler {
                             .await?
                     }
                     // some catch-all
-                    FinishReason::Error | FinishReason::ContentFilter => self.finish_reason_error(),
+                    FinishReason::Error => self.finish_reason_error(),
                     FinishReason::Length => self.finish_reason_length(),
                 }
             }
@@ -150,11 +150,14 @@ impl LLMRequestHandler {
             let function = &tool.function;
             let tool_id = &tool.id;
             let args = &function.arguments;
+            debug!("function name: {}", function.name);
             let result = match function.name.as_str() {
-                "google_search" | "brave_search" | "search" => tool_call_handler
-                    .web_search(args, &BRAVE_API_KEY)
-                    .await
-                    .unwrap_or_else(|e| format!("Tool error: {e}")),
+                "google_search" | "brave_search" | "search" | "web_search" | "tool_web_search" => {
+                    tool_call_handler
+                        .web_search(args, &BRAVE_API_KEY)
+                        .await
+                        .unwrap_or_else(|e| format!("Tool error: {e}"))
+                }
                 _ => {
                     warn!("Unknown tool name: {}", function.name);
                     "Unknown tool name".to_string()
@@ -182,7 +185,9 @@ impl LLMRequestHandler {
 
     /// When the finish reason received from OpenRouter is [`FinishReason::Error`] or
     /// [`FinishReason::ContentFilter`]
-    fn finish_reason_error(&mut self) {}
+    fn finish_reason_error(&mut self, e: anyhow::Error) {
+	    let message = format!("There was en error with the request: {}", e.)
+    }
 
     /// When the finish reason received from OpenRouter is [`FinishReason::Length`]
     fn finish_reason_length(&mut self) {}

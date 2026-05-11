@@ -130,7 +130,7 @@ name = "Zenith"
 pronouns = "he/him"
 id = "1176196454277193738"
 note = "we dont know much about him other than he's a lil weird. feel free to poke him."
-timezone = "UTC+10"
+timezone = "Eastern Time"
 
 [[lore.residents]]
 name = "Achlar"
@@ -167,6 +167,12 @@ aliases = ["HALF LIFE IS COMING OUT SOON"]
 id = "698955532891062282"
 note = "dude thinks half life 3 is coming soon"
 timezone = "somewhere in the world"
+
+[[lore.residents]]
+name = "Zenith Rifle"
+aliases = ["Zenith"]
+id = "938005604230918204"
+timezone = "UTC+10"
 
 
 [[lore.citations]]
